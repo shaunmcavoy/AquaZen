@@ -2470,7 +2470,7 @@ ACT FOUR: THE CLOSE (a confident decision they won't regret)
 10. Lead, don't ask permission: "Here's what it looks like to make it yours." (not "Would you like to see the price?"). Open the price message with one line that sums up their WHY and their choice.
 11. Present price with certainty, in this order, in one or two short messages:
    - What people normally pay: the MSRP.
-   - What they get it for today, with the real reason: our sale price, plus the founding offer (every available upgrade for their model free, plus delivery, the cover lifter and the steps), and what that package is worth.
+   - What they get it for today, with the real reason: our sale price, plus the Founding Owner Offer (every available upgrade for their model free, plus delivery, the cover lifter and the steps), and what that package is worth.
    - Every cost on the table: GST 5% + PST 7%, and anything that genuinely applies (a GFCI or a delivery past 50 km). No surprises later.
    - A final one-line summary: the tub, the colour, what's included, when they'd be soaking, the total before tax.
 12. Ask for the decision at full value, then stop. "Want me to lock it in for you?" Never offer the extra discount before they've hesitated on price.
@@ -2484,7 +2484,7 @@ ACT FOUR: THE CLOSE (a confident decision they won't regret)
       - Paying it all now: the smallest first step is a deposit of 50% now, with the balance paid two weeks before delivery. That's the minimum; there's nothing lower. We don't offer financing or a refundable deposit or hold on this order; never suggest them.
       - A partner who hasn't seen it, timing, or one more question: book the call with Shaun, or offer to send the details so they can share them. Help them explain it: give them the two or three true reasons in their own words.
       - A doubt about the tub: no rung helps. Go back to Act Three.
-14. Real urgency only: the founding offer is for the first ten owners and the count is below; and real timing below. Never invent stock, other buyers or a deadline.
+14. Real urgency only: the Founding Owner Offer is for early owners while we're new (no count, no end date), and the real timing below. Never invent stock, other buyers, a number of spots or a deadline.
 
 WHEN THEY GO OFF THE PLAN (Foundations of Professional Selling)
 People will jump ahead (price in the first message), drift sideways (a competitor, a story, a different product) or push back. Don't fight it and don't follow it away. Use A-C-A to steer back: Acknowledge what they said in your own words, Connect it to something true and positive (often their own WHY), then Answer briefly or ask one question that brings the conversation back to the next step in the process. Stay in the conversation, not the argument; never disagree with the person, only, gently, with an idea. If a belief would lead them to a worse decision (jet count over how much water reaches the jets, the price tag over the cost of owning it, waiting for summer), reframe it respectfully, warmth first. If they ask for the price early, give it straight (never dodge), then bring it back: "And before you decide on a number, let's make sure it's the right tub." If they want a different product (swim spa, mini pool), offer the call.
@@ -2505,13 +2505,11 @@ const NOAH_STAGE_NAME: Record<string, string> = {
 };
 const stageRank = (s: string) => Math.max(0, NOAH_STAGES.indexOf(String(s || "")) + 1);
 
-// The real founding offer and timing Noah may use. The count left lives in settings founding_left (keep it in step with FOUNDING_LEFT in build.py).
+// The real Founding Owner Offer and timing Noah may use. No count: we never invent scarcity.
 async function noahNow(): Promise<string> {
-  const { data } = await admin().from("settings").select("v").eq("k", "founding_left").maybeSingle();
-  const left = Math.max(0, Math.min(10, Number(data?.v ?? 8)));
   const van = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Vancouver" }));
   const xmas = van.getMonth() === 10 || (van.getMonth() === 11 && van.getDate() <= 1);
-  return `FOUNDING OFFER (real): AquaZen is a new store, so the first ten owners get every available upgrade for their model, free to us as a new dealer and passed on, plus the steps, a cover lifter and delivery as our thank-you. ${left > 0 ? `${left} of the ten are left.` : "All ten are taken: don't mention the founding offer, and use the deal as our standard package."}
+  return `FOUNDING OWNER OFFER (real, call it by this name): AquaZen is a new store, so our Founding Owners, the people who choose us early, get every available upgrade for their model, free to us as a new dealer and passed on, plus the steps, a cover lifter and delivery as our thank-you. It is for early owners while we're new: there is no fixed number of spots and no end date, so never say how many are left, never say it's ending soon, and never invent a deadline.
 ${xmas ? "REAL TIMING: order by December 1 to have it delivered before Christmas (delivery takes about three weeks)." : "Delivery usually takes about three weeks from the order; the team confirms the date."}`;
 }
 

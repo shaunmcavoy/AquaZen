@@ -41,7 +41,6 @@
   // The lessons Noah is using now, how far chats get, and which moves keep people talking.
   function learningHtml(r) {
     $('#noahLearning').checked = r.learning !== false;
-    if (document.activeElement !== $('#noahFounding')) $('#noahFounding').value = r.founding_left;
     var all = r.lessons || [], cur = all.filter(function (l) { return l.active; })[0];
     $('#noahLessons').innerHTML = cur
       ? '<p class="small"><b>Using now</b> (from ' + cur.chats + ' chats, ' + AZ.esc(AZ.dateTime(cur.created_at)) + ')' + (cur.summary ? ': ' + AZ.esc(cur.summary) : '') + '</p><ul>' + lessonList(cur) + '</ul>'
@@ -94,7 +93,6 @@
     $('#noahOn').addEventListener('change', function () { AZ.api('noah-admin', { on: $('#noahOn').checked }).then(load); });
     $('#noahNudge').addEventListener('change', function () { AZ.api('noah-admin', { nudge: $('#noahNudge').checked }).then(load); });
     $('#noahLearning').addEventListener('change', function () { AZ.api('noah-admin', { learning: $('#noahLearning').checked }).then(load); });
-    $('#noahFounding').addEventListener('change', function () { AZ.api('noah-admin', { founding_left: $('#noahFounding').value }).then(function () { $('#noahLearnMsg').textContent = 'Founding spots saved.'; load(); }); });
     $('#noahLearnNow').addEventListener('click', function () {
       var b = $('#noahLearnNow'); b.disabled = true; $('#noahLearnMsg').textContent = 'Reading the chats...';
       AZ.api('noah-admin', { learn_now: true }).then(function (x) { $('#noahLearnMsg').textContent = x.note; load(); })
