@@ -563,6 +563,34 @@ def build_legal():
         write(f"{slug}/index.html", page)
 
 
+
+def build_mpkit():
+    """Marketplace kit: JPG copies of each model's photos (Marketplace and phone photo libraries want JPG) and the data the staff page uses."""
+    from PIL import Image
+    out = os.path.join(ROOT, "assets/img/mp")
+    os.makedirs(out, exist_ok=True)
+    kit = []
+    for k, m in MODELS.items():
+        se = series_by_slug(m["series"])
+        names = [ph for ph in m["photos"] if "-site-" not in ph][:8]
+        files = []
+        for i, ph in enumerate(names, 1):
+            src = os.path.join(ROOT, "assets/img/models", ph + ".webp")
+            if not os.path.exists(src):
+                continue
+            rel = f"assets/img/mp/{k}-{i}.jpg"
+            dst = os.path.join(ROOT, rel)
+            if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+                im = Image.open(src).convert("RGB")
+                im.thumbnail((1600, 1600))
+                im.save(dst, "JPEG", quality=84, optimize=True)
+            files.append("/" + rel)
+        kit.append({"k": k, "n": m["name"], "s": m["series"], "sn": se["name"], "tag": m["tag"], "fit": m["fit"],
+                    "people": m["people"], "seats": m["seats"], "loungers": m.get("loungers", 0), "jets": m["jets"],
+                    "size": m["in"], "power": m["power"], "photos": files})
+    return kit
+
+
 def build_app():
     """Back office pages: sign-in, staff portal, online signing and customer portal. Not indexed by search engines."""
     def img_for(photos, fallback):
@@ -585,6 +613,7 @@ def build_app():
         "mini_pool": {"label": "Mini pool", "make": "AquaSolus", "groups": []},
     }
     data = f"<script>window.AZ_TUBS={json.dumps(tubs)};window.AZ_PRODUCTS={json.dumps(products)};</script>\n"
+    mpdata = f"<script>window.AZ_MP={json.dumps(build_mpkit())};</script>\n"
     for slug, title, js in [("login", "Sign in", "login"), ("staff", "Staff portal", "staff"), ("sign", "Sign your agreement", "sign"), ("portal", "Your portal", "portal"), ("pay", "Secure payment", "pay")]:
         body = open(os.path.join(ROOT, "src", "app", slug + ".html")).read()
         write(f"{slug}/index.html", f"""<!doctype html>
@@ -600,12 +629,12 @@ def build_app():
 </head>
 <body class="app app-{slug}">
 <header class="apptop"><div class="wrap"><a href="/" aria-label="AquaZen home"><img src="/assets/img/logo-word.png" alt="AquaZen" width="104" height="30"></a><a href="tel:+12363044424">236-304-4424</a></div></header>
-{data}{body}
+{data}{mpdata if slug == "staff" else ""}{body}
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
 <script src="/assets/js/app.js"></script>
 <script src="/assets/js/{js}.js"></script>
-{'<script src="/assets/js/ads.js"></script>' + chr(10) + '<script src="/assets/js/adresults.js"></script>' + chr(10) + '<script src="/assets/js/noah.js"></script>' + chr(10) if slug == "staff" else ""}</body>
+{'<script src="/assets/js/ads.js"></script>' + chr(10) + '<script src="/assets/js/adresults.js"></script>' + chr(10) + '<script src="/assets/js/noah.js"></script>' + chr(10) + '<script src="/assets/js/mpkit.js"></script>' + chr(10) if slug == "staff" else ""}</body>
 </html>
 """)
 
@@ -615,7 +644,7 @@ def stamp_assets():
     import hashlib
     import re
     ver = {}
-    for rel in ["assets/css/site.css", "assets/css/app.css", "assets/js/site.js", "assets/js/menu.js", "assets/js/tubs.js", "assets/js/finder.js", "assets/js/how.js", "assets/js/prices.js", "assets/js/app.js", "assets/js/login.js", "assets/js/staff.js", "assets/js/sign.js", "assets/js/portal.js", "assets/js/pay.js", "assets/js/ads.js", "assets/js/adresults.js", "assets/js/noah.js"]:
+    for rel in ["assets/css/site.css", "assets/css/app.css", "assets/js/site.js", "assets/js/menu.js", "assets/js/tubs.js", "assets/js/finder.js", "assets/js/how.js", "assets/js/prices.js", "assets/js/app.js", "assets/js/login.js", "assets/js/staff.js", "assets/js/sign.js", "assets/js/portal.js", "assets/js/pay.js", "assets/js/ads.js", "assets/js/adresults.js", "assets/js/noah.js", "assets/js/mpkit.js"]:
         ver[os.path.basename(rel)] = hashlib.md5(open(os.path.join(ROOT, rel), "rb").read()).hexdigest()[:8]
     pat = re.compile(r'((?:\.\./|/)?assets/(?:css|js)/)(' + "|".join(re.escape(k) for k in ver) + r')(\?v=[0-9a-f]+)?')
     for dirpath, _, files in os.walk(ROOT):

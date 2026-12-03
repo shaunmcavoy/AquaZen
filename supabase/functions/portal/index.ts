@@ -666,7 +666,7 @@ const MENU_DEFAULTS: Record<string, string[]> = {
 };
 // What an admin can give each role. Financials, Products and Team stay admin only (true costs, team settings).
 const MENU_ALLOWED: Record<string, string[]> = {
-  staff: ["customers", "sales", "new", "deliveries", "service", "resources", "ads", "adresults", "noah"],
+  staff: ["customers", "sales", "new", "deliveries", "service", "resources", "ads", "adresults", "noah", "marketplace"],
   delivery: ["deliveries", "service", "resources"],
 };
 // deno-lint-ignore no-explicit-any

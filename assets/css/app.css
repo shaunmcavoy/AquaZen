@@ -588,3 +588,19 @@ body.presenting .appbar,body.presenting #view-sale>*:not(#presentBar):not(#prese
 .steps .step small { display: block; color: #6e6e73; margin-top: 2px; font-size: 12px; line-height: 1.35; }
 .steps .step.on { border-color: #1a7f4b; background: #eaf6ef; }
 .steps .step.on b { color: #1a7f4b; }
+
+/* Marketplace kit */
+.mphow ol{margin:10px 0 8px 20px;line-height:1.6}
+.mpcount{font-weight:700;margin:8px 0 0}
+.mppost{white-space:pre-wrap;font:inherit;font-size:14px;line-height:1.5;background:var(--paper);border-radius:10px;padding:12px 14px;margin:10px 0;max-height:320px;overflow:auto}
+.mpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:16px}
+.mpcard img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;display:block}
+.mphead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:10px 0}
+.mphead h3{margin:0}
+.mpprice{font-size:18px}
+.mpbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mpbtns .btn{width:100%;text-align:center;font-size:14px;padding:10px 8px}
+.mpcard details{margin-top:10px}
+.mpcard summary{cursor:pointer;color:var(--muted);font-size:14px}
+.mpdone{display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600}
+.mpcard.is-posted{outline:2px solid #1a7f4b}
