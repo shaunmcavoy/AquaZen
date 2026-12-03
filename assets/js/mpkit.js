@@ -31,6 +31,8 @@
   var STORY = 'Why I started AquaZen: the reason people want a hot tub is they actually want a place of peace. Twenty minutes a night where nobody\'s on their phone, where you can breathe and actually talk to your family. Too many stores cut corners and skip the best options, then make it up on chemicals and service calls. We sell the best options from day one.';
   var OFFER = 'Founding Owner Offer: AquaZen is a new Burnaby hot tub store, so our first owners get every available upgrade for their model, plus steps, a cover lifter and delivery included.';
   var HOW = 'How it works: I come to your backyard first to check where it goes, how we get it there and your power. Your tub ships from AquaSolus, and our own crew delivers about three weeks after you order, anywhere from Whistler to Hope.';
+  // Shaun's wording, Dec 2026: sell the opportunity, not the hot tub.
+  var FOUNDING = 'The Founding Owner Offer\nWe\'re a new hot tub store in Burnaby, and we want to thank the people who choose AquaZen from the start. As a founding owner, you\'ll get every upgrade available for your model, plus steps, a cover lifter and delivery, all included.\n\nNot sure where to start? Send me a message. I\'ll help you find a hot tub that fits your backyard and how you\'ll actually use it.';
   var SIGN = 'Call or text 236-304-4424\nShaun, AquaZen';
 
   function seatsText(m) {
@@ -40,7 +42,7 @@
     return bits.join(', ');
   }
   function priceOf(m) { return prices['hot_tub:' + m.k] || null; }
-  function title(m) { return 'New AquaSolus ' + m.n + ' hot tub, ' + m.people + ' people, ' + m.jets + ' jets'; }
+  function title(m) { return 'Brand new hot tub, AquaSolus ' + m.n + ', delivered and installed'; }
   // Why, then How, then What. People don't buy what you do, they buy why you do it.
   var HOW_SERIES = {
     'series-one': 'Plug and play on a standard 120V outlet (or a 40 amp line), so getting started is simple.',
@@ -48,17 +50,13 @@
     'series-three': '56-frame pumps, not 48, with bigger plumbing, plus programmable massage, real-time water monitoring and the full EcoPure water system, so it looks after itself and after you.'
   };
   function desc(m) {
-    var p = priceOf(m);
     return [
       'Your phone can have the night off.',
       'We believe everyone deserves a place of peace at home. Twenty minutes in warm water at the end of the day, nowhere else to be, and the people you love right beside you. We call it Zen Time, and it\'s why I started AquaZen.',
-      'How we make sure you get it:\n• We sell the best options from day one. Too many stores cut corners, then make it up on chemicals and service calls.\n• ' + HOW_SERIES[m.s] + '\n• Clean, easy water: all of it moves through the filter and ozone in under 10 minutes.\n• AQ10 insulation keeps the heat in the water, so it\'s easy on your hydro bill.\n• I come to your backyard first to check where it goes, how we get it there and your power. Then our own crew delivers.',
-      'What you get: the AquaSolus ' + m.n + ' (' + m.sn + '). ' + m.tag + '\n' + m.people + ' people · ' + seatsText(m) + ' · ' + m.jets + ' jets · ' + m.size + ' · ' + m.power + '\nIn stock in Sterling Silver or Odyssey, with a Luna Grey cabinet.',
-      OFFER.replace('their model', 'the ' + m.n),
-      p ? money(p.zen_price) + (p.msrp > p.zen_price ? ' (AquaSolus MSRP ' + money(p.msrp) + ')' : '') + ', plus GST and PST. Delivered about three weeks after you order, anywhere from Whistler to Hope.' : '',
-      'See the whole story in ten minutes. Our presentation shows what to look for in any hot tub and ends with the two that fit you best:\n' + SITE + '?from=fbmp-' + m.k,
-      SIGN
-    ].filter(Boolean).join('\n\n');
+      'How we make sure you get it: too many stores cut corners and skip the best options, then make it up on chemicals and service calls. We do the opposite. Every hot tub is brand new with the best options from day one. We deliver it and install the cover and cover lifter, and you just tell us where you want it. (If a crane is needed, that\'s an extra cost, and we\'ll tell you up front.)',
+      FOUNDING,
+      'Shaun, founder of AquaZen\nCall or text 236-304-4424\n' + SITE.replace('https://', '') + '?from=fbmp-' + m.k
+    ].join('\n\n');
   }
   function fromPrice(series) {
     var low = null;
@@ -69,10 +67,9 @@
     return [
       'Hi neighbours! I\'m Shaun, and I just opened AquaZen, a new hot tub store in Burnaby. (Admins, please remove this if business posts aren\'t allowed here.)',
       'Your phone can have the night off. The reason people want a hot tub is they actually want a place of peace at home: twenty minutes a night where nobody\'s on their phone, where you can breathe and actually talk to your family.',
-      'How we make sure you get it: too many stores cut corners and skip the best options, then make it up on chemicals and service calls. After over twenty years in the hot tub industry, I sell AquaSolus hot tubs with the best options from day one: 56-frame pumps and bigger plumbing so the massage moves real water instead of an itchy spray, clean water that\'s easy to look after, and AQ10 insulation that keeps the heat in. And I come to your backyard first to check where it goes, how we get it there and your power.',
-      'What you get: ' + (window.AZ_MP || []).length + ' models in stock now. Series Two' + fromPrice('series-two').replace(', from', ' from') + ' and Series Three' + fromPrice('series-three').replace(', from', ' from') + ', plus tax. ' + OFFER,
-      'Curious? Take ten minutes with our presentation. It shows what to look for in any hot tub and ends with the two that fit you best: ' + SITE + '?from=fbgrp',
-      'Or call or text me at 236-304-4424. Thanks, Shaun.'
+      'How we make sure you get it: too many stores cut corners and skip the best options, then make it up on chemicals and service calls. We do the opposite. Every hot tub is brand new with the best options from day one. We deliver it and install the cover and cover lifter, and you just tell us where you want it. (If a crane is needed, that\'s an extra cost, and we\'ll tell you up front.)',
+      FOUNDING,
+      'Shaun, founder of AquaZen\nCall or text 236-304-4424\n' + SITE.replace('https://', '') + '?from=fbgrp'
     ].join('\n\n');
   }
   function groupModelPost(m) {
