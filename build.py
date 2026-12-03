@@ -564,6 +564,10 @@ def build_legal():
 
 
 
+# Marketplace only lists what's in stock at the AquaSolus warehouse (Dec 2026: every Series Two and Series Three model, both shells).
+MP_SERIES = ["series-two", "series-three"]
+
+
 def build_mpkit():
     """Marketplace kit: JPG copies of each model's photos (Marketplace and phone photo libraries want JPG) and the data the staff page uses."""
     from PIL import Image
@@ -571,6 +575,8 @@ def build_mpkit():
     os.makedirs(out, exist_ok=True)
     kit = []
     for k, m in MODELS.items():
+        if m["series"] not in MP_SERIES:
+            continue
         se = series_by_slug(m["series"])
         names = [ph for ph in m["photos"] if "-site-" not in ph][:8]
         files = []

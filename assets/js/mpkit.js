@@ -40,6 +40,7 @@
       'New AquaSolus ' + m.n + ' hot tub (' + m.sn + '). ' + m.tag,
       'Good fit for: ' + m.fit,
       m.people + ' people · ' + seatsText(m) + ' · ' + m.jets + ' jets · ' + m.size + ' · ' + m.power,
+      'In stock at the AquaSolus warehouse in your choice of shell: Sterling Silver or Odyssey, with a Luna Grey cabinet.',
       OFFER.replace('their model', 'the ' + m.n),
       p ? money(p.zen_price) + (p.msrp > p.zen_price ? ' (AquaSolus MSRP ' + money(p.msrp) + ')' : '') + ', plus GST and PST.' : '',
       STORY + ' ' + SERIES_LINE[m.s],
@@ -57,7 +58,7 @@
     return [
       'Hi neighbours! I\'m Shaun, and I just opened AquaZen, a new hot tub store in Burnaby. (Admins, please remove this if business posts aren\'t allowed here.)',
       'I\'ve spent over twenty years in the hot tub industry. The reason people want a hot tub is they actually want a place of peace: twenty minutes a night where nobody\'s on their phone. Too many stores cut corners and skip the best options, then make it up on chemicals and service calls. We sell AquaSolus hot tubs with the best options from day one.',
-      '13 models in three series:\n• Series One' + fromPrice('series-one') + ': plugs into a standard outlet\n• Series Two' + fromPrice('series-two') + ': full power, every night\n• Series Three' + fromPrice('series-three') + ': our most advanced',
+      'In stock now, ' + (window.AZ_MP || []).length + ' models in two series:\n• Series Two' + fromPrice('series-two') + ': full power, every night\n• Series Three' + fromPrice('series-three') + ': our most advanced',
       OFFER,
       'Curious? Take ten minutes with our presentation. It shows what to look for in any hot tub and ends with the two that fit you best:\n' + SITE + '?from=fbgrp',
       'Or call or text me at 236-304-4424. I\'ll come to your backyard and help you work out what fits.'
@@ -100,8 +101,8 @@
       '<li>Tap <b>Open Marketplace</b>, choose <b>Item for sale</b> and add the photos (the first one is the cover).</li>' +
       '<li>Copy the <b>title</b>, <b>price</b> and <b>description</b> into the listing. Condition: <b>New</b>. Location: <b>Burnaby</b>.</li>' +
       '<li>Publish, then tick <b>Posted</b> here so you know where you\'re at.</li></ol>' +
-      '<p class="muted small">Post a few a day rather than all 13 at once, so Facebook doesn\'t treat it as spam. Every link is tagged, so leads show which model and post they came from.</p>' +
-      '<p class="mpcount">' + n + ' of ' + kit.length + ' posted</p></div>';
+      '<p class="muted small">Post a few a day rather than all at once, so Facebook doesn\'t treat it as spam. Every link is tagged, so leads show which model and post they came from.</p>' +
+      '<p class="muted small">Only the models in stock at the AquaSolus warehouse are here: every Series Two and Series Three model, in Sterling Silver or Odyssey.</p><p class="mpcount">' + n + ' of ' + kit.length + ' posted</p></div>';
 
     h += '<div class="card"><h2>Buy and sell groups</h2>' +
       '<p class="muted">Check each group\'s rules first: many don\'t allow businesses, and some only allow a post once a week. One post per group, then a featured model every week or two. Join the group as yourself, and reply to every comment.</p>' +
