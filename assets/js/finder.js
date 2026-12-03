@@ -83,7 +83,7 @@
         { v: 'other', l: 'Other' }
       ] },
     { id: 'contact', title: 'Last step. Where can we reach you?',
-      sub: "We'll look at your answers, find the perfect model for you and call to book a quiet visit. No pressure, and no one else sees your details.",
+      sub: "We'll look at your answers, find the perfect model for you and call to book a backyard visit. No pressure, and no one else sees your details.",
       type: 'contact' }
   ];
 
@@ -318,7 +318,7 @@
     var f = TUBS[fitKey], u = TUBS[upKey];
     if (f.s === 'one') return 'The same idea in Series Two. Two pumps on a dedicated 60 amp line mean the heater and jets never take turns, so it\'s ready every night, all winter. It\'s the series we recommend most.';
     if (f.s === 'two') return 'The same layout in Series Three, with ' + u.jets + ' jets. It adds a programmable massage that runs the sequence you choose, and water monitoring that watches your water for you. If you\'ll be in it most nights, it\'s worth sitting in both.';
-    return 'Our other Series Three favourite for answers like yours: ' + u.layout + ' and ' + u.jets + ' jets. Sit in both and you\'ll know.';
+    return 'Our other Series Three favourite for answers like yours: ' + u.layout + ' and ' + u.jets + ' jets. We\'ll talk through both at your visit.';
   }
 
   function card(k, label, reasons) {
@@ -409,17 +409,17 @@
       (embedded ? '<h2' : '<h1') + ' class="fz-title sunset" tabindex="-1">Thank you, ' + first + '.' + (embedded ? '</h2>' : '</h1>');
     if (pk) {
       var three = TUBS[pk.fit].s === 'three';
-      h += '<p class="fz-sub">Here\'s where your answers point. Two hot tubs we\'d love you to sit in, because the right tub starts with how you want to live, not with what is on the floor.</p>' +
-        '<div class="fz-picks">' + card(pk.fit, 'Your best fit', whyFit(a, pk.fit)) + card(pk.up, three ? 'Also worth sitting in' : 'One series up', whyUp(pk.fit, pk.up)) + '</div>' +
+      h += '<p class="fz-sub">Here\'s where your answers point. Two hot tubs we\'d recommend, because the right tub starts with how you want to live, not with what is on the floor.</p>' +
+        '<div class="fz-picks">' + card(pk.fit, 'Your best fit', whyFit(a, pk.fit)) + card(pk.up, three ? 'Also worth a look' : 'One series up', whyUp(pk.fit, pk.up)) + '</div>' +
         '<div class="fz-curious"><h2>What a screen can\'t tell you</h2>' +
-        '<p>Specs only go so far. How the massage feels in the ' + esc(TUBS[pk.fit].name) + ' compared with the ' + esc(TUBS[pk.up].name) + ' is something you notice in the first minute, and it\'s different for everyone. At a quiet visit we\'ll show you the one detail that decides how little time you\'ll spend on your water, and we\'ll tell you honestly what we\'d leave off, so you only pay for what you\'ll use.</p>' +
+        '<p>Specs only go so far. Whether the ' + esc(TUBS[pk.fit].name) + ' or the ' + esc(TUBS[pk.up].name) + ' is right depends on your space too: where it goes, how we get it there and your power. At a backyard visit we\'ll work that out together, show you the one detail that decides how little time you\'ll spend on your water, and we\'ll tell you honestly what we\'d leave off, so you only pay for what you\'ll use.</p>' +
         '<p>We\'ll call you' + when + ' to book it. Can\'t wait? Call or text <a href="tel:+12363044424">236-304-4424</a>.</p></div>';
     } else {
-      h += '<p class="fz-sub">We have your answers. We\'ll find the perfect fit for you and call you' + when + ' to book a quiet visit, because the right choice starts with how you want to live, not with what is on the floor.</p>' +
-        '<p class="fz-sub">There\'s a lot a screen can\'t tell you: how it feels, how much room you really need, and what we\'d leave off so you only pay for what you\'ll use. That\'s what the visit is for.</p>' +
+      h += '<p class="fz-sub">We have your answers. We\'ll find the perfect fit for you and call you' + when + ' to book a backyard visit, because the right choice starts with how you want to live, not with what is on the floor.</p>' +
+        '<p class="fz-sub">There\'s a lot a screen can\'t tell you: where it fits, how much room you really need, and what we\'d leave off so you only pay for what you\'ll use. That\'s what the visit is for.</p>' +
         '<p class="fz-sub">Can\'t wait? Call or text <a href="tel:+12363044424">236-304-4424</a>.</p>';
     }
-    h += '<div class="fz-done-ctas"><a class="pill" href="sms:+12363044424">Text us to book a visit</a><button type="button" class="link-btn fz-ask-noah">Ask Noah a question</button><a class="link-btn" href="../hot-tubs/">Browse every hot tub</a></div></div>';
+    h += '<div class="fz-done-ctas"><a class="pill" href="sms:+12363044424">Text us to book a backyard visit</a><button type="button" class="link-btn fz-ask-noah">Ask Noah a question</button><a class="link-btn" href="../hot-tubs/">Browse every hot tub</a></div></div>';
     form.innerHTML = h;
     // Noah, the website chat, picks up from here with their results.
     try {

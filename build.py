@@ -249,7 +249,7 @@ FOOT = """
   <div class="wrap center">
     <img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
     <h2 id="fz-title" class="display sunset">Find your Zen.</h2>
-    <p class="lede">Not sure which one is right? Answer a few quick questions and we&rsquo;ll help you find the perfect model, then call to book a quiet visit. No pressure, no rush.</p>
+    <p class="lede">Not sure which one is right? Answer a few quick questions and we&rsquo;ll help you find the perfect model, then call to book a backyard visit. No pressure, no rush.</p>
     <div class="hero-ctas"><a class="pill" href="{fz}">Find your Zen</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
   </div>
 </section>
@@ -833,7 +833,7 @@ def llms():
     lines += ["", "## Swim spas", f"- {sw['name']} ({sw['range']}): {sw['lede']}"]
     lines += [f"  - {m['name']}: {m['tag']} {m['length']}, {m['people']} people, {m['system']}." for m in SWIM.values()]
     lines += ["", "## Key pages",
-              f"- [Find your Zen]({SITE}/find-your-zen/): answer a few questions and AquaZen recommends a model and books a quiet visit.",
+              f"- [Find your Zen]({SITE}/find-your-zen/): answer a few questions and AquaZen recommends a model and books a backyard visit.",
               f"- [How we deliver Zen]({SITE}/how-we-deliver-zen/): the massage, water flow, double ozonator, energy and insulation.",
               f"- [Visit]({SITE}/visit/): address, phone, by-appointment visits and the delivery area.",
               f"- [Hot tub questions]({SITE}/questions/): buying, installing in BC (electrical, permits, base, delivery) and owning a hot tub.",
@@ -850,15 +850,15 @@ def build_visit():
     page = head("Visit AquaZen | Hot tub store in Burnaby, BC", "Visit AquaZen at 7049 Russell Ave, Burnaby, BC V5J 4R8 by appointment. Call or text 236-304-4424. AquaSolus hot tubs and swim spas, delivered anywhere from Whistler to Hope.")
     towns = "".join(f"<li>{e(t)}</li>" for t in DELIVERY_AREA)
     page += f"""<main>
-<section class="tub-intro"><div class="wrap center"><h1 class="display">Come sit in one.</h1><p class="lede">Take your time, try the seats and bring the people you&rsquo;ll be soaking with. A good decision beats a fast one, so visits are by appointment: it&rsquo;s just you, us and the tubs, with no rush.</p></div></section>
+<section class="tub-intro"><div class="wrap center"><h1 class="display">We come to you.</h1><p class="lede">Our showroom tubs are on their way from AquaSolus, so for now I come to your place. I&rsquo;ll look at where your hot tub would go, how we&rsquo;d get it there and what you need for power, then help you choose the one that fits. Bring the people you&rsquo;ll be soaking with into the conversation. A good decision beats a fast one.</p></div></section>
 <section class="legal visitpage"><div class="wrap prose">
   <div class="vgrid">
     <div>
       <h2>AquaZen</h2>
       <p class="vaddr">7049 Russell Ave<br>Burnaby, BC V5J 4R8</p>
       <p><a href="tel:+12363044424">236-304-4424</a> (call or text)<br><a href="mailto:shaun@aquazen.ca">shaun@aquazen.ca</a></p>
-      <p><b>Hours:</b> by appointment. Call or text to book a quiet visit, often the same week.</p>
-      <p class="vbtns"><a class="pill" href="/find-your-zen/">Book a visit</a> <a class="link" href="{e(MAPS_URL)}">Open in Google Maps</a> &nbsp; <a class="link" href="https://maps.apple.com/?q=7049+Russell+Ave,+Burnaby,+BC+V5J+4R8">Apple Maps</a></p>
+      <p><b>Backyard visits:</b> by appointment. Call or text to book one, often the same week.</p>
+      <p class="vbtns"><a class="pill" href="sms:+12363044424">Text to book a backyard visit</a> <a class="link" href="{e(MAPS_URL)}">Open in Google Maps</a> &nbsp; <a class="link" href="https://maps.apple.com/?q=7049+Russell+Ave,+Burnaby,+BC+V5J+4R8">Apple Maps</a></p>
     </div>
     <div>
       <h2>We deliver from Whistler to Hope</h2>

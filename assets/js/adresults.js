@@ -84,7 +84,7 @@
       tile('Taps to your website', int(t.clicks), 'Each tap cost ' + per(t.spend, t.clicks)) +
       tile('New leads', int(o.leads), o.leads ? 'Each lead cost ' + per(t.spend, o.leads) : 'People who filled out Find your Zen') +
       tile('Qualified', int(o.qualified || 0), o.qualified ? 'Each cost ' + per(t.spend, o.qualified) : 'Real buyers, marked by the team') +
-      tile('Showroom visits', int(o.visitsHeld || 0), (o.visitsBooked || 0) + ' booked' + (o.visitsHeld ? ', each visit cost ' + per(t.spend, o.visitsHeld) : '')) +
+      tile('Visits', int(o.visitsHeld || 0), (o.visitsBooked || 0) + ' booked' + (o.visitsHeld ? ', each visit cost ' + per(t.spend, o.visitsHeld) : '')) +
       tile('Sales', int(o.sales), o.sales ? 'Each sale cost ' + per(t.spend, o.sales) + ' in ads' : 'From people who came from an ad') +
       '</div>';
 

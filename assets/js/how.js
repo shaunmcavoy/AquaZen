@@ -105,7 +105,7 @@
       b.addEventListener('click', function () {
         fzSec.dataset.ans = b.dataset.ans;
         $$(fzSec, '[data-ans]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-        $(fzSec, '.hz-ask-say').textContent = 'Let\u2019s find yours. A few quick questions about who\u2019s soaking, how often and where, and we\u2019ll show you the two hot tubs that fit you best, with why. Then we\u2019ll call to book a quiet visit so you can sit in the one that fits you.';
+        $(fzSec, '.hz-ask-say').textContent = 'Let\u2019s find yours. A few quick questions about who\u2019s soaking, how often and where, and we\u2019ll show you the two hot tubs that fit you best, with why. Then we\u2019ll call to book a backyard visit, to make sure the one that fits you fits your space too.';
         fzSec.classList.remove('asking');
         fzSec.classList.add('answered');
         var r = $(fzSec, '.hz-ask-reply');

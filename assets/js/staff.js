@@ -852,7 +852,7 @@
   }
   // Lead steps: tap to mark (or unmark) qualified, visit booked and visit held. Saves right away.
   var STEPS = [['qualified_at', 'Qualified', 'A real buyer: a place for it, the budget fits, buying in the next few months'],
-    ['visit_booked_at', 'Visit booked', 'A showroom visit is set'], ['visit_held_at', 'Visit held', 'They came in and sat in the tubs']];
+    ['visit_booked_at', 'Visit booked', 'A backyard (or showroom) visit is set'], ['visit_held_at', 'Visit held', 'We met them and looked at their space']];
   function renderSteps(c) {
     $('#custSteps').hidden = false;
     $('#custStepList').innerHTML = STEPS.map(function (s) {

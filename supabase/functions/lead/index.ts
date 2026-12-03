@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
 
   const staff = shell(`
 <h1 style="font-size:24px;margin:0 0 6px">New Find your Zen lead</h1>
-<p style="margin:0 0 20px;color:#6e6e73">Call ${esc(first)}${bestTime ? ` (best time: ${esc(bestTime)})` : ""} and book a quiet visit.</p>
+<p style="margin:0 0 20px;color:#6e6e73">Call ${esc(first)}${bestTime ? ` (best time: ${esc(bestTime)})` : ""} and book a backyard visit.</p>
 <p style="margin:0 0 4px;font-size:20px;font-weight:700">${esc(name)}</p>
 <p style="margin:0"><a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}" style="color:#347c6e">${esc(phone)}</a> &nbsp; <a href="mailto:${esc(email)}" style="color:#347c6e">${esc(email)}</a></p>
 ${city ? `<p style="margin:4px 0 0;color:#6e6e73">${esc(city)}</p>` : ""}
@@ -149,13 +149,13 @@ ${rec ? `<div style="margin:24px 0;padding:16px 18px;background:#eef6f2;border-r
 
   const pk = Array.isArray(b.picks) ? (b.picks as unknown[]).map((x) => String(x)).filter((x) => x in TUBS).slice(0, 2) : [];
   const picksHtml = pk.length === 2 ? `
-<p style="margin:0 0 12px">From your answers, these are the two I'd love you to sit in:</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr>${pickCard(pk[0], "Your best fit")}${pickCard(pk[1], TUBS[pk[0]][1] === "series-three" ? "Also worth sitting in" : "One series up")}</tr></table>
-<p style="margin:0 0 14px">Specs only go so far. How the massage feels is something you notice in the first minute, and at your visit I'll show you the one detail that decides how little time you'll spend on your water.</p>` : "";
+<p style="margin:0 0 12px">From your answers, these are the two I'd recommend:</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr>${pickCard(pk[0], "Your best fit")}${pickCard(pk[1], TUBS[pk[0]][1] === "series-three" ? "Also worth a look" : "One series up")}</tr></table>
+<p style="margin:0 0 14px">Specs only go so far. At your backyard visit we'll work out where it goes and how we get it there, and I'll show you the one detail that decides how little time you'll spend on your water.</p>` : "";
 
   const customer = shell(`
 <h1 style="font-size:24px;margin:0 0 16px">Thank you, ${esc(first)}.</h1>
-<p style="margin:0 0 14px">I've got your answers, and I'll call you${bestTime && bestTime !== "Any time" ? ` in the ${esc(bestTime.toLowerCase())}` : ""} to book a quiet visit to the showroom.</p>
+<p style="margin:0 0 14px">I've got your answers, and I'll call you${bestTime && bestTime !== "Any time" ? ` in the ${esc(bestTime.toLowerCase())}` : ""} to book a backyard visit.</p>
 ${picksHtml}
 <p style="margin:0 0 14px">Here's why I start with questions instead of a sales pitch. The reason people want a hot tub is they actually want a place of peace: twenty minutes a night where the phones stay inside and you can actually breathe and talk to the people you love. The right tub is the one that fits how you'll use it, not the biggest one on the floor.</p>
 <p style="margin:0 0 14px">So I read every answer myself. When we talk, I'll tell you honestly what I'd choose for your family, even if it's the smaller tub. I'd rather you love it for years than overspend.</p>
