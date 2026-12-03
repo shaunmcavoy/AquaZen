@@ -176,13 +176,13 @@ export function productWhat(sale: any, withMake = false): string {
   return [main, addon].filter(Boolean).join(" and ") || `your ${productNoun(sale)}`;
 }
 // ---- Delivery window ----
-// The customer picks when they'd like their tub: "asap" (in under two weeks) or a two-week window,
+// The customer picks when they'd like their tub: "asap" (about three weeks) or a two-week window,
 // stored as the window's first day (YYYY-MM-DD). The window runs 14 days from that day.
 const fmtDay = (d: Date, year = false) =>
   d.toLocaleDateString("en-CA", { timeZone: "UTC", month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
 export function windowLabel(pref?: string | null): string {
   if (!pref) return "";
-  if (pref === "asap") return "As soon as possible (under two weeks)";
+  if (pref === "asap") return "As soon as possible (about three weeks)";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(pref)) return "";
   const a = new Date(`${pref}T00:00:00Z`), b = new Date(a.getTime() + 13 * 86400_000);
   return `${fmtDay(a)} to ${fmtDay(b, true)}`;

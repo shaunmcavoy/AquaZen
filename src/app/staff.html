@@ -18,6 +18,9 @@
           <button class="chip" type="button" data-stage="all" aria-pressed="true">All <span></span></button>
           <button class="chip admin-only" type="button" data-stage="unassigned" aria-pressed="false" hidden>Needs assigning <span></span></button>
           <button class="chip" type="button" data-stage="lead" aria-pressed="false">Leads <span></span></button>
+          <button class="chip" type="button" data-stage="qualified" aria-pressed="false">Qualified <span></span></button>
+          <button class="chip" type="button" data-stage="visit_booked" aria-pressed="false">Visit booked <span></span></button>
+          <button class="chip" type="button" data-stage="visit_held" aria-pressed="false">Visited <span></span></button>
           <button class="chip" type="button" data-stage="payment_due" aria-pressed="false">Payment due <span></span></button>
           <button class="chip" type="button" data-stage="balance" aria-pressed="false">Paid, balance owing <span></span></button>
           <button class="chip" type="button" data-stage="waiting" aria-pressed="false">Waiting for delivery <span></span></button>
@@ -52,6 +55,11 @@
           <p class="formmsg" role="status" aria-live="polite"></p>
         </div>
       </form>
+      <div id="custSteps" class="card" hidden>
+        <h3>Where this lead is</h3>
+        <p class="muted small">Tap each step as it happens. It's how we see which ads bring real buyers, not just clicks.</p>
+        <div id="custStepList" class="steps"></div><p class="formmsg" id="stepMsg" role="status" aria-live="polite"></p>
+      </div>
       <div id="custAssign" class="card assigncard" hidden>
         <h3>Who's taking this lead <span class="opt">(admins only)</span></h3>
         <p class="muted small" id="assignNote">Salespeople only see the customers assigned to them. Choose someone and they'll get an email with this customer's details and a link to open them here.</p>

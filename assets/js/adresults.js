@@ -83,6 +83,8 @@
       tile('People who saw your ads', int(t.reach), 'Each person counted once') +
       tile('Taps to your website', int(t.clicks), 'Each tap cost ' + per(t.spend, t.clicks)) +
       tile('New leads', int(o.leads), o.leads ? 'Each lead cost ' + per(t.spend, o.leads) : 'People who filled out Find your Zen') +
+      tile('Qualified', int(o.qualified || 0), o.qualified ? 'Each cost ' + per(t.spend, o.qualified) : 'Real buyers, marked by the team') +
+      tile('Showroom visits', int(o.visitsHeld || 0), (o.visitsBooked || 0) + ' booked' + (o.visitsHeld ? ', each visit cost ' + per(t.spend, o.visitsHeld) : '')) +
       tile('Sales', int(o.sales), o.sales ? 'Each sale cost ' + per(t.spend, o.sales) + ' in ads' : 'From people who came from an ad') +
       '</div>';
 
@@ -133,7 +135,7 @@
     // Leads from ads
     h += '<h3 class="adr-h">People who came from an ad</h3><div class="card">';
     h += o.list.length ? '<ul class="adleads">' + o.list.map(function (l) {
-      return '<li><b>' + esc(l.name || 'Someone') + '</b><span>' + esc(AZ.dateTime(l.when)) + ' · ' + (l.where.indexOf('presentation') === 0 ? 'watched the presentation' : 'filled out Find your Zen') + '</span>' + (l.bought ? '<span class="adstate ok">Bought</span>' : '') + '</li>';
+      return '<li><b>' + esc(l.name || 'Someone') + '</b><span>' + esc(AZ.dateTime(l.when)) + ' · ' + (l.where.indexOf('presentation') === 0 ? 'watched the presentation' : 'filled out Find your Zen') + '</span>' + (l.bought ? '<span class="adstate ok">Bought</span>' : l.step ? '<span class="adstate">' + esc(l.step) + '</span>' : '') + '</li>';
     }).join('') + '</ul>' : '<p class="muted">Nobody yet ' + esc(RANGE_NAME[d.range]) + '. When someone fills out Find your Zen after tapping an ad, they show up here.</p>';
     h += '</div><details class="adhelp"><summary>How the ratings work</summary><p>Every ad gets 1 to 5 dots from our own rule of thumb: how often people who see it tap it, what each tap costs, whether it brings leads, and whether people have seen it too many times. Under 1,000 views it says "Too early". It\'s a quick guide, not a law. Leads and sales always win.</p></details>' +
       (f.canEdit ? '<div class="card adreport"><div><h3>Daily email</h3><p class="muted">A summary of the day lands in your inbox every evening at 7:30.</p></div><button class="btn btn-line btn-sm" type="button" id="adrEmail">Email me today\'s report now</button></div>' : '') +

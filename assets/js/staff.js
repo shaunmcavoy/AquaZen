@@ -753,14 +753,18 @@
 
   // ---------- Customers ----------
   var STAGES = {
-    lead: ['Lead', 'grey'], payment_due: ['Payment due', 'amber'], balance: ['Paid, balance owing', 'teal'],
+    lead: ['Lead', 'grey'], qualified: ['Qualified', 'teal'], visit_booked: ['Visit booked', 'amber'], visit_held: ['Visited', 'gold'], payment_due: ['Payment due', 'amber'], balance: ['Paid, balance owing', 'teal'],
     waiting: ['Waiting for delivery', 'gold'], delivered: ['Delivered', 'green']
   };
   var SIGNED = ['signed', 'deposit_paid', 'delivery_scheduled', 'delivered'];
   function stageOf(c) {
     var deals = (c.sales || []).filter(function (x) { return SIGNED.indexOf(x.status) >= 0; })
       .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
-    if (!deals.length) return { key: 'lead', deal: (c.sales || [])[0] || null };
+    if (!deals.length) {
+      // Before a sale: lead, then qualified, visit booked, visited (the furthest step they've reached).
+      var k = c.visit_held_at ? 'visit_held' : c.visit_booked_at ? 'visit_booked' : c.qualified_at ? 'qualified' : 'lead';
+      return { key: k, deal: (c.sales || [])[0] || null };
+    }
     var d = deals[0];
     if (d.status === 'delivered') return { key: 'delivered', deal: d };
     if (d.status === 'signed') return { key: 'payment_due', deal: d };
@@ -778,7 +782,7 @@
   function teamName(id) { var p = (teamCache || []).filter(function (x) { return x.id === id; })[0]; return p ? (p.full_name || p.email) : ''; }
   function loadCustomers() {
     if (me.profile.role === 'admin' && !teamCache) { getTeam().then(function () { if (custCache) renderCustomers(); }); }
-    sb.from('customers').select('id,name,email,cell,city_pc,created_at,created_by,sales(id,number,status,total,balance,balance_paid_at,product_type,tub_model,sauna_model,created_at,salesperson_id,profiles!sales_salesperson_id_fkey(full_name,email))')
+    sb.from('customers').select('id,name,email,cell,city_pc,created_at,created_by,qualified_at,visit_booked_at,visit_held_at,sales(id,number,status,total,balance,balance_paid_at,product_type,tub_model,sauna_model,created_at,salesperson_id,profiles!sales_salesperson_id_fkey(full_name,email))')
       .order('created_at', { ascending: false }).limit(1000).then(function (r) {
         if (r.error) { $('#custRows').innerHTML = '<tr><td colspan="7" class="empty">' + AZ.esc(r.error.message) + '</td></tr>'; return; }
         custCache = (r.data || []).map(function (c) { var st = stageOf(c); c._stage = st.key; c._deal = st.deal; return c; });
@@ -818,7 +822,7 @@
   var CFIELDS = ['name', 'email', 'cell', 'heard_about', 'address', 'city_pc', 'notes'];
   function openCustomer(id) {
     currentCust = null; cform.querySelector('.formmsg').textContent = ''; $('#custDelMsg').textContent = '';
-    $('#custDeals').hidden = true; $('#custDanger').hidden = true; $('#custNewSale').hidden = true; $('#custStage').innerHTML = ''; $('#custAssign').hidden = true; $('#assignMsg').textContent = '';
+    $('#custDeals').hidden = true; $('#custDanger').hidden = true; $('#custNewSale').hidden = true; $('#custStage').innerHTML = ''; $('#custSteps').hidden = true; $('#custAssign').hidden = true; $('#assignMsg').textContent = '';
     var del = $('#custDelete'); del.dataset.confirm = ''; del.textContent = 'Delete customer';
     if (!id) { CFIELDS.forEach(function (k) { cform[k].value = ''; }); $('#custHeading').textContent = 'New lead'; show('customer'); cform.name.focus(); return; }
     sb.from('customers').select('*, sales(id,number,status,total,balance,deposit,balance_paid_at,product_type,tub_model,sauna_model,created_at,updated_at)').eq('id', id).maybeSingle().then(function (r) {
@@ -827,6 +831,7 @@
       CFIELDS.forEach(function (k) { cform[k].value = c[k] || ''; });
       $('#custHeading').textContent = c.name; $('#custStage').innerHTML = stagePill(st.key);
       $('#custNewSale').href = '#new-c-' + c.id; $('#custNewSale').hidden = false;
+      renderSteps(c);
       var deals = (c.sales || []).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
       if (deals.length) {
         $('#custDealList').innerHTML = '<ul class="deallist">' + deals.map(function (d) {
@@ -845,6 +850,31 @@
       show('customer');
     });
   }
+  // Lead steps: tap to mark (or unmark) qualified, visit booked and visit held. Saves right away.
+  var STEPS = [['qualified_at', 'Qualified', 'A real buyer: a place for it, the budget fits, buying in the next few months'],
+    ['visit_booked_at', 'Visit booked', 'A showroom visit is set'], ['visit_held_at', 'Visit held', 'They came in and sat in the tubs']];
+  function renderSteps(c) {
+    $('#custSteps').hidden = false;
+    $('#custStepList').innerHTML = STEPS.map(function (s) {
+      var on = !!c[s[0]];
+      return '<button type="button" class="step' + (on ? ' on' : '') + '" data-step="' + s[0] + '" aria-pressed="' + on + '"><b>' + (on ? '&#10003; ' : '') + s[1] + '</b><small>' + (on ? AZ.date(c[s[0]]) : AZ.esc(s[2])) + '</small></button>';
+    }).join('');
+  }
+  $('#custStepList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-step]'), c = currentCust; if (!b || !c) return;
+    var k = b.dataset.step, d = {}, m = $('#stepMsg');
+    d[k] = c[k] ? null : new Date().toISOString();
+    // A visit held means it was booked, and both mean they're qualified.
+    if (d[k] && k === 'visit_held_at') { if (!c.visit_booked_at) d.visit_booked_at = d[k]; if (!c.qualified_at) d.qualified_at = d[k]; }
+    if (d[k] && k === 'visit_booked_at' && !c.qualified_at) d.qualified_at = d[k];
+    b.disabled = true; m.textContent = 'Saving...';
+    sb.from('customers').update(d).eq('id', c.id).then(function (r) {
+      b.disabled = false;
+      if (r.error) { m.textContent = r.error.message; return; }
+      Object.assign(c, d); m.textContent = ''; custCache = null; renderSteps(c);
+      $('#custStage').innerHTML = stagePill(stageOf(c).key); AZ.toast('Saved');
+    });
+  });
   $('#assignBtn').addEventListener('click', function () {
     var b = this, m = $('#assignMsg'), c = currentCust; if (!c) return;
     var uid = $('#assignSel').value || null;

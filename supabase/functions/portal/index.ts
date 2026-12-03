@@ -1701,8 +1701,13 @@ async function adStats(range: string, canEdit: boolean): Promise<any> {
     const emails = [...new Set(adLeads.map((l: any) => String(l.email || "").toLowerCase()).filter(Boolean))];
     // deno-lint-ignore no-explicit-any
     let sold: any[] = [];
+    // The steps between lead and sale, marked by the team on each customer.
+    // deno-lint-ignore no-explicit-any
+    const steps = new Map<string, any>();
     if (emails.length) {
-      const { data: custs } = await db.from("customers").select("id, email").in("email", emails);
+      const { data: custs } = await db.from("customers").select("id, email, qualified_at, visit_booked_at, visit_held_at").in("email", emails);
+      // deno-lint-ignore no-explicit-any
+      for (const c of custs ?? []) steps.set(String(c.email || "").toLowerCase(), c as any);
       // deno-lint-ignore no-explicit-any
       const ids = (custs ?? []).map((c: any) => c.id);
       if (ids.length) {
@@ -1712,6 +1717,9 @@ async function adStats(range: string, canEdit: boolean): Promise<any> {
     }
     // deno-lint-ignore no-explicit-any
     const soldEmails = new Set(sold.map((x: any) => String(x.customers?.email || "").toLowerCase()));
+    const stepOf = (email: string) => steps.get(String(email || "").toLowerCase()) || {};
+    // deno-lint-ignore no-explicit-any
+    const countStep = (k: string) => emails.filter((e: any) => stepOf(e)[k] || soldEmails.has(e)).length;
 
     // The ad fund: a set amount from every tub sold since the fund started, minus everything spent on ads since then.
     const { data: fs } = await db.from("settings").select("k, v").in("k", ["ad_fund_per_tub", "ad_fund_start", "ad_fund_added"]);
@@ -1726,9 +1734,9 @@ async function adStats(range: string, canEdit: boolean): Promise<any> {
       configured: true, range, account: act, advice: lastAdvice ? JSON.parse(lastAdvice) : null,
       totals: { ...stat(t), lifetime: Number(life.data?.[0]?.spend || 0) },
       // deno-lint-ignore no-explicit-any
-      ours: { leads: adLeads.length, sales: sold.length, revenue: sold.reduce((n: number, x: any) => n + Number(x.total || 0), 0),
+      ours: { leads: adLeads.length, qualified: countStep("qualified_at"), visitsBooked: countStep("visit_booked_at"), visitsHeld: countStep("visit_held_at"), sales: sold.length, revenue: sold.reduce((n: number, x: any) => n + Number(x.total || 0), 0),
         // deno-lint-ignore no-explicit-any
-        list: adLeads.slice(0, 50).map((l: any) => ({ name: [l.first_name, l.last_name].filter(Boolean).join(" "), when: l.created_at, bought: soldEmails.has(String(l.email || "").toLowerCase()), where: String(l.answers?.source ?? "") })) },
+        list: adLeads.slice(0, 50).map((l: any) => ({ name: [l.first_name, l.last_name].filter(Boolean).join(" "), when: l.created_at, bought: soldEmails.has(String(l.email || "").toLowerCase()), step: stepOf(l.email).visit_held_at ? "Visited" : stepOf(l.email).visit_booked_at ? "Visit booked" : stepOf(l.email).qualified_at ? "Qualified" : "", where: String(l.answers?.source ?? "") })) },
       fund: { perTub, start, tubs: tubs ?? 0, earned: (tubs ?? 0) * perTub, added: Number(f.ad_fund_added || 0), spent: spentSince,
         left: (tubs ?? 0) * perTub + Number(f.ad_fund_added || 0) - spentSince, canEdit },
       campaigns,

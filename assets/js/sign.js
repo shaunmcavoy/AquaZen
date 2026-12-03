@@ -34,7 +34,7 @@
     $('#delWin').insertAdjacentHTML('beforeend', (a.windows || []).map(function (w, i) {
       var asap = w.value === 'asap';
       return '<label><input type="radio" name="delwin" value="' + AZ.esc(w.value) + '"' + (a.delivery_window === w.value ? ' checked' : '') + '><span>' + AZ.esc(asap ? 'As soon as possible' : w.label) +
-        '<small>' + (asap ? 'Under two weeks, if your base and power are ready' : 'Shaun will call to set the exact day') + '</small></span></label>';
+        '<small>' + (asap ? 'About three weeks, if your base and power are ready' : 'Shaun will call to set the exact day') + '</small></span></label>';
     }).join(''));
     pad = AZ.signaturePad($('#custSig'));
   }).catch(function () { err('We couldn\'t reach the server. Check your connection and refresh.'); });

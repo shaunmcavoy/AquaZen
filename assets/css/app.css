@@ -580,3 +580,11 @@ body.presenting .appbar,body.presenting #view-sale>*:not(#presentBar):not(#prese
 .noahhist { margin-top: 10px; }
 .noahhist summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .noahhist .lh { border-top: 1px solid rgba(0,0,0,.08); padding-top: 8px; margin-top: 8px; }
+
+/* Lead steps on a customer: qualified, visit booked, visit held */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 10px; }
+.steps .step { text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(0,0,0,.14); background: #fff; font: inherit; cursor: pointer; }
+.steps .step b { display: block; font-size: 15px; }
+.steps .step small { display: block; color: #6e6e73; margin-top: 2px; font-size: 12px; line-height: 1.35; }
+.steps .step.on { border-color: #1a7f4b; background: #eaf6ef; }
+.steps .step.on b { color: #1a7f4b; }

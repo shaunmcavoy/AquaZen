@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/assets/img/icon-512.png">
-<link rel="stylesheet" href="/assets/css/app.css?v=22fcde6a">
+<link rel="stylesheet" href="/assets/css/app.css?v=3e61a807">
 <!-- seo --><meta name="robots" content="noindex, nofollow"><!-- /seo -->
 </head>
 <body class="app app-staff">
@@ -33,6 +33,9 @@
           <button class="chip" type="button" data-stage="all" aria-pressed="true">All <span></span></button>
           <button class="chip admin-only" type="button" data-stage="unassigned" aria-pressed="false" hidden>Needs assigning <span></span></button>
           <button class="chip" type="button" data-stage="lead" aria-pressed="false">Leads <span></span></button>
+          <button class="chip" type="button" data-stage="qualified" aria-pressed="false">Qualified <span></span></button>
+          <button class="chip" type="button" data-stage="visit_booked" aria-pressed="false">Visit booked <span></span></button>
+          <button class="chip" type="button" data-stage="visit_held" aria-pressed="false">Visited <span></span></button>
           <button class="chip" type="button" data-stage="payment_due" aria-pressed="false">Payment due <span></span></button>
           <button class="chip" type="button" data-stage="balance" aria-pressed="false">Paid, balance owing <span></span></button>
           <button class="chip" type="button" data-stage="waiting" aria-pressed="false">Waiting for delivery <span></span></button>
@@ -67,6 +70,11 @@
           <p class="formmsg" role="status" aria-live="polite"></p>
         </div>
       </form>
+      <div id="custSteps" class="card" hidden>
+        <h3>Where this lead is</h3>
+        <p class="muted small">Tap each step as it happens. It's how we see which ads bring real buyers, not just clicks.</p>
+        <div id="custStepList" class="steps"></div><p class="formmsg" id="stepMsg" role="status" aria-live="polite"></p>
+      </div>
       <div id="custAssign" class="card assigncard" hidden>
         <h3>Who's taking this lead <span class="opt">(admins only)</span></h3>
         <p class="muted small" id="assignNote">Salespeople only see the customers assigned to them. Choose someone and they'll get an email with this customer's details and a link to open them here.</p>
@@ -689,10 +697,10 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
-<script src="/assets/js/app.js?v=e9e700e1"></script>
-<script src="/assets/js/staff.js?v=08f019e6"></script>
+<script src="/assets/js/app.js?v=c6b3e22f"></script>
+<script src="/assets/js/staff.js?v=746b5a5d"></script>
 <script src="/assets/js/ads.js?v=40b1697b"></script>
-<script src="/assets/js/adresults.js?v=79b0c4da"></script>
+<script src="/assets/js/adresults.js?v=1089ac64"></script>
 <script src="/assets/js/noah.js?v=ed543b3c"></script>
 </body>
 </html>

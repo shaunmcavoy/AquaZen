@@ -144,7 +144,7 @@
   function day(d, year) { return d.toLocaleDateString('en-CA', { timeZone: 'UTC', month: 'long', day: 'numeric', year: year ? 'numeric' : undefined }); }
   AZ.windowLabel = function (w) {
     if (!w) return '';
-    if (w === 'asap') return 'As soon as possible (under two weeks)';
+    if (w === 'asap') return 'As soon as possible (about three weeks)';
     var a = new Date(w + 'T00:00:00Z'); if (isNaN(a)) return '';
     return day(a) + ' to ' + day(new Date(a.getTime() + 13 * 86400000), true);
   };
