@@ -41,18 +41,22 @@
   }
   function priceOf(m) { return prices['hot_tub:' + m.k] || null; }
   function title(m) { return 'New AquaSolus ' + m.n + ' hot tub, ' + m.people + ' people, ' + m.jets + ' jets'; }
+  // Why, then How, then What. People don't buy what you do, they buy why you do it.
+  var HOW_SERIES = {
+    'series-one': 'Plug and play on a standard 120V outlet (or a 40 amp line), so getting started is simple.',
+    'series-two': '56-frame pumps, not 48, with bigger plumbing, so the massage is a big volume of warm water, not an itchy spray. Two pumps on a 60 amp line, so the heater and jets run at full power together, even in January.',
+    'series-three': '56-frame pumps, not 48, with bigger plumbing, plus programmable massage, real-time water monitoring and the full EcoPure water system, so it looks after itself and after you.'
+  };
   function desc(m) {
     var p = priceOf(m);
     return [
-      'New AquaSolus ' + m.n + ' hot tub (' + m.sn + '). ' + m.tag,
-      'Good fit for: ' + m.fit,
-      m.people + ' people · ' + seatsText(m) + ' · ' + m.jets + ' jets · ' + m.size + ' · ' + m.power,
-      'In stock at the AquaSolus warehouse in your choice of shell: Sterling Silver or Odyssey, with a Luna Grey cabinet.',
+      'Your phone can have the night off.',
+      'We believe everyone deserves a place of peace at home. Twenty minutes in warm water at the end of the day, nowhere else to be, and the people you love right beside you. We call it Zen Time, and it\'s why I started AquaZen.',
+      'How we make sure you get it:\n• We sell the best options from day one. Too many stores cut corners, then make it up on chemicals and service calls.\n• ' + HOW_SERIES[m.s] + '\n• Clean, easy water: all of it moves through the filter and ozone in under 10 minutes.\n• AQ10 insulation keeps the heat in the water, so it\'s easy on your hydro bill.\n• I come to your backyard first to check where it goes, how we get it there and your power. Then our own crew delivers.',
+      'What you get: the AquaSolus ' + m.n + ' (' + m.sn + '). ' + m.tag + '\n' + m.people + ' people · ' + seatsText(m) + ' · ' + m.jets + ' jets · ' + m.size + ' · ' + m.power + '\nIn stock in Sterling Silver or Odyssey, with a Luna Grey cabinet.',
       OFFER.replace('their model', 'the ' + m.n),
-      p ? money(p.zen_price) + (p.msrp > p.zen_price ? ' (AquaSolus MSRP ' + money(p.msrp) + ')' : '') + ', plus GST and PST.' : '',
-      STORY + ' ' + SERIES_LINE[m.s],
-      'Before you message, take ten minutes with our presentation. It shows what to look for in any hot tub and ends with the two that fit you best:\n' + SITE + '?from=fbmp-' + m.k,
-      HOW,
+      p ? money(p.zen_price) + (p.msrp > p.zen_price ? ' (AquaSolus MSRP ' + money(p.msrp) + ')' : '') + ', plus GST and PST. Delivered about three weeks after you order, anywhere from Whistler to Hope.' : '',
+      'See the whole story in ten minutes. Our presentation shows what to look for in any hot tub and ends with the two that fit you best:\n' + SITE + '?from=fbmp-' + m.k,
       SIGN
     ].filter(Boolean).join('\n\n');
   }
