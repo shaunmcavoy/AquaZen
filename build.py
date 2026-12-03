@@ -384,6 +384,7 @@ def build_series(s, models=MODELS, base=None, crumbs=None, kind="tub"):
 <section class="s-lede">
   <div class="wrap center">
     <p class="lede lede-big">{e(s['lede'])}</p>
+    {f'<p class="stock-note">{e(STOCK_NOTE[s["slug"]])}</p>' if s.get("slug") in STOCK_NOTE else ""}
     <div class="stats">{stats}</div>
   </div>
 </section>
@@ -460,6 +461,7 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
     <p class="s-range">{e(s['name'])} &middot; {e(s['range'])}</p>
     <h1 class="m-name">{e(m['name'])}</h1>
     <p class="m-tag">{e(m['tag'])}</p>
+    {f'<p class="stock-note">{e(STOCK_NOTE[m.get("series")])}</p>' if m.get("series") in STOCK_NOTE else ""}
     <p class="zen-price zp-hero" data-price="{pkey(kind, m['name'])}" hidden></p>
     <div class="hero-ctas"><a class="pill" href="/find-your-zen/?model={k}">Find your Zen</a><a class="link" href="#specs">Tech specs</a></div>
   </div>
@@ -563,6 +565,9 @@ def build_legal():
         write(f"{slug}/index.html", page)
 
 
+
+# Stock note on series and model pages (Dec 2026). Keep in step with STOCK in noahNow() and finder.js.
+STOCK_NOTE = {"series-one": "Series One is out of stock right now. The next ones arrive for delivery in about three months. Every Series Two and Series Three model is in stock."}
 
 # Marketplace only lists what's in stock at the AquaSolus warehouse (Dec 2026: every Series Two and Series Three model, both shells).
 MP_SERIES = ["series-two", "series-three"]

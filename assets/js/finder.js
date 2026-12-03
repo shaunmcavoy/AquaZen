@@ -317,7 +317,7 @@
   function whyUp(fitKey, upKey) {
     var f = TUBS[fitKey], u = TUBS[upKey];
     if (f.s === 'one') return 'The same idea in Series Two. Two pumps on a dedicated 60 amp line mean the heater and jets never take turns, so it\'s ready every night, all winter. It\'s the series we recommend most.';
-    if (f.s === 'two') return 'The same layout in Series Three, with ' + u.jets + ' jets. It adds a programmable massage that runs the sequence you choose, and water monitoring that watches your water for you. If you\'ll be in it most nights, it\'s worth sitting in both.';
+    if (f.s === 'two') return 'The same layout in Series Three, with ' + u.jets + ' jets. It adds a programmable massage that runs the sequence you choose, and water monitoring that watches your water for you. If you\'ll be in it most nights, it\'s worth comparing both.';
     return 'Our other Series Three favourite for answers like yours: ' + u.layout + ' and ' + u.jets + ' jets. We\'ll talk through both at your visit.';
   }
 
@@ -328,6 +328,7 @@
       '<a class="fz-pick-img" href="' + url + '"><img src="../assets/img/models/' + k + '-quarter.webp" alt="The AquaSolus ' + esc(t.name) + '" loading="lazy"></a>' +
       '<div class="fz-pick-body"><p class="fz-pick-label">' + esc(label) + '</p>' +
       '<h2>The ' + esc(t.name) + ' <span>' + esc(se.name) + '</span></h2>' + list +
+      (t.s === 'one' ? '<p class="fz-stock">Series One is out of stock right now. The next ones arrive for delivery in about three months.</p>' : '<p class="fz-stock in">In stock now, delivered in about three weeks.</p>') +
       '<a class="link-btn" href="' + url + '">See the ' + esc(t.name) + '</a></div></article>';
   }
 

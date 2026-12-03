@@ -979,3 +979,5 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .incl-item{overflow:hidden}
 .incl-item img{display:block;width:calc(100% + 56px);margin:-28px -28px 20px;aspect-ratio:4/3;object-fit:cover}
 .hz-talk{font-size:15px;text-align:center}
+.fz-stock{font-size:14px;font-weight:600;color:#b25000;margin:6px 0 10px}.fz-stock.in{color:#1a7f4b}
+.stock-note{display:inline-block;margin:14px auto 0;padding:8px 14px;border-radius:12px;background:#fff4e5;color:#8a4b00;font-size:15px;font-weight:600}
