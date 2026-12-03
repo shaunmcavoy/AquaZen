@@ -9,6 +9,8 @@
   var box, prices = {}, loaded = false;
   var SITE = 'https://aquazen.ca/how-we-deliver-zen/';
   var DONE_KEY = 'azMpPosted';
+  // Story photos for group posts: real AquaSolus brand shoot photos (not our customers), plus AQ10 and the factory.
+  var STORY_PHOTOS = ['couple-sunset', 'soak', 'cover-lift', 'jets-water', 'handmade', 'aq10'].map(function (n) { return '/assets/img/lifestyle/' + n + '.jpg'; });
 
   function $(s, r) { return (r || document).querySelector(s); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -107,7 +109,8 @@
     h += '<div class="card"><h2>Buy and sell groups</h2>' +
       '<p class="muted">Check each group\'s rules first: many don\'t allow businesses, and some only allow a post once a week. One post per group, then a featured model every week or two. Join the group as yourself, and reply to every comment.</p>' +
       '<pre class="mppost">' + esc(groupPost()) + '</pre>' +
-      '<div class="formactions"><button class="btn btn-gold" type="button" data-copy="group">Copy group post</button><span class="muted small">Add 3 or 4 photos from any model below.</span></div></div>';
+      '<div class="formactions"><button class="btn btn-gold" type="button" data-copy="group">Copy group post</button><button class="btn btn-line" type="button" data-copy="story">Save story photos (' + STORY_PHOTOS.length + ')</button></div>' +
+      '<p class="muted small">Story photos are from AquaSolus\'s own photo shoots, so never call them our customers or a local backyard.</p></div>';
 
     h += '<div class="mpgrid">' + kit.map(function (m) {
       var p = priceOf(m), on = !!done[m.k];
@@ -133,6 +136,7 @@
   function onClick(e) {
     var b = e.target.closest('[data-act],[data-copy]'); if (!b) return;
     if (b.dataset.copy === 'group') return copy(groupPost(), b);
+    if (b.dataset.copy === 'story') return savePhotos({ k: 'story', n: 'story photos', photos: STORY_PHOTOS }, b);
     var card = b.closest('[data-k]'), m = (window.AZ_MP || []).filter(function (x) { return x.k === card.dataset.k; })[0]; if (!m) return;
     var act = b.dataset.act;
     if (act === 'title') copy(title(m), b);

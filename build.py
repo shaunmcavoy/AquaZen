@@ -178,6 +178,7 @@ def comes_with(kind):
             ("Four kinds of massage", "Targeting jets you dial for your back, a tri-impeller that kneads, a multi-arm star that spreads water across your shoulders and a twin vortex for calves and feet.", "bro-jets-hand"),
             ("Two filters, easy to rinse", "Two 50 sq ft cartridges work side by side. Rinse them with a garden hose. No special tools.", "bro-filter"),
             ("An insulated cover", "A thick, insulated cover comes with every tub to hold the heat in and keep leaves out. It works with our cover lifter.", "bro-garden-top"),
+            ("AQ10 full insulation", "Insulation wraps the cabinet walls and the base, so the pumps, heater and every line sit inside the insulated envelope. Heat the pumps make stays in and goes back into the water.", "bro-aq10"),
             ("Heat pump ready", "Ports are already in place to add an air-source heat pump later, for an even lower hydro bill. AquaSolus recommends Aquark, and we can quote one with your tub.", "bro-heatpump"),
             ("A cabinet that stays beautiful", "Luna Grey composite that won't rot, with matching steps. Inside, a composite outer frame and a 304 stainless steel inner frame carry the weight.", "bro-steps"),
             ("Two shell finishes", "Aristech acrylic in Sterling Silver (light and architectural) or Odyssey (deep graphite). Both are tough and easy to wipe clean.", "bro-relax"),

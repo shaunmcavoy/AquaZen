@@ -533,6 +533,8 @@
     "bro-s3-cup",
     "bro-s3-filter",
     "bro-night",
+    "ls-s3-inside-2",
+    "ls-s3-inside",
     "cascade-site-quarter",
     "cascade-site-overhead"
    ]
@@ -569,6 +571,8 @@
     "bro-s3-cup",
     "bro-s3-filter",
     "bro-night",
+    "ls-s3-inside-2",
+    "ls-s3-inside",
     "serenity-site-quarter",
     "serenity-site-overhead"
    ]
@@ -604,6 +608,8 @@
     "bro-s3-cup",
     "bro-s3-filter",
     "bro-night",
+    "ls-s3-inside-2",
+    "ls-s3-inside",
     "zenith-site-quarter",
     "zenith-site-overhead"
    ]
@@ -640,6 +646,8 @@
     "bro-s3-cup",
     "bro-s3-filter",
     "bro-night",
+    "ls-s3-inside-2",
+    "ls-s3-inside",
     "solstice-site-quarter",
     "solstice-site-overhead"
    ]
