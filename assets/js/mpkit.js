@@ -9,6 +9,11 @@
   var box, prices = {}, loaded = false;
   var SITE = 'https://aquazen.ca/how-we-deliver-zen/';
   var DONE_KEY = 'azMpPosted';
+  // Target market (Dec 2026): Delta, Richmond, Vancouver, New West, Burnaby, Coquitlam, North Van and West Van. Facebook lets a listing go to up to 20 groups; these are ours.
+  var GROUPS = ['Vancouver Marketplace', 'Vancouver Buy and Sell', 'Buy/Sell Richmond Vancouver British Columbia', 'The Lower Mainland Buy and Sell Anything', 'Metro Vancouver Buy & Sell',
+    'Vancouver Marketplace - Buy & Sell (British Columbia)', 'Vancouver Marketplace (Canada flag)', 'Vancouver Burnaby Tricities Buy & Sell', 'Vancouver, Richmond, Burnaby, Delta Buy & Sell Group!',
+    'New Westminster Buy And Sell MarketPlace', 'Burnaby Marketplace', 'Burnaby Swap/Buy/Sell', 'Buy & Sell East Vancouver & South Burnaby', 'Burquitlam Marketplace', 'Buy and Sell Coquitlam',
+    'Richmond buy & sell group', 'North Delta Community Buy & Sell', 'Delta, New Westminster, Surrey and Areas Buy & Sell', 'For Sale Vancouver Surrey and in between', 'Langley/Surrey/Lower Mainland Sale/Swap/Trade/Buy'];
   // Story photos for group posts: real AquaSolus brand shoot photos (not our customers), plus AQ10 and the factory.
   var STORY_PHOTOS = ['couple-sunset', 'soak', 'cover-lift', 'jets-water', 'handmade', 'aq10'].map(function (n) { return '/assets/img/lifestyle/' + n + '.jpg'; });
 
@@ -107,7 +112,8 @@
       '<p class="muted small">Only the models in stock at the AquaSolus warehouse are here: every Series Two and Series Three model, in Sterling Silver or Odyssey.</p><p class="mpcount">' + n + ' of ' + kit.length + ' posted</p></div>';
 
     h += '<div class="card"><h2>Buy and sell groups</h2>' +
-      '<p class="muted">Check each group\'s rules first: many don\'t allow businesses, and some only allow a post once a week. One post per group, then a featured model every week or two. Join the group as yourself, and reply to every comment.</p>' +
+      '<p class="muted">Our target area is Delta, Richmond, Vancouver, New West, Burnaby, Coquitlam, North Van and West Van. On the last step of a Marketplace listing, tick up to 20 of these groups (no Abbotsford, Chilliwack or Fraser Valley groups). Rotate which groups get which model so nobody sees all nine at once. Check each group\'s rules: some don\'t allow businesses.</p>' +
+      '<details><summary>Our 20 groups</summary><ol class="mpgroups">' + GROUPS.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ol></details>' +
       '<pre class="mppost">' + esc(groupPost()) + '</pre>' +
       '<div class="formactions"><button class="btn btn-gold" type="button" data-copy="group">Copy group post</button><button class="btn btn-line" type="button" data-copy="story">Save story photos (' + STORY_PHOTOS.length + ')</button></div>' +
       '<p class="muted small">Story photos are from AquaSolus\'s own photo shoots, so never call them our customers or a local backyard.</p></div>';
