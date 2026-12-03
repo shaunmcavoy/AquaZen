@@ -68,11 +68,11 @@
   function groupPost() {
     return [
       'Hi neighbours! I\'m Shaun, and I just opened AquaZen, a new hot tub store in Burnaby. (Admins, please remove this if business posts aren\'t allowed here.)',
-      'I\'ve spent over twenty years in the hot tub industry. The reason people want a hot tub is they actually want a place of peace: twenty minutes a night where nobody\'s on their phone. Too many stores cut corners and skip the best options, then make it up on chemicals and service calls. We sell AquaSolus hot tubs with the best options from day one.',
-      'In stock now, ' + (window.AZ_MP || []).length + ' models in two series:\n• Series Two' + fromPrice('series-two') + ': full power, every night\n• Series Three' + fromPrice('series-three') + ': our most advanced',
-      OFFER,
-      'Curious? Take ten minutes with our presentation. It shows what to look for in any hot tub and ends with the two that fit you best:\n' + SITE + '?from=fbgrp',
-      'Or call or text me at 236-304-4424. I\'ll come to your backyard and help you work out what fits.'
+      'Your phone can have the night off. The reason people want a hot tub is they actually want a place of peace at home: twenty minutes a night where nobody\'s on their phone, where you can breathe and actually talk to your family.',
+      'How we make sure you get it: too many stores cut corners and skip the best options, then make it up on chemicals and service calls. After over twenty years in the hot tub industry, I sell AquaSolus hot tubs with the best options from day one: 56-frame pumps and bigger plumbing so the massage moves real water instead of an itchy spray, clean water that\'s easy to look after, and AQ10 insulation that keeps the heat in. And I come to your backyard first to check where it goes, how we get it there and your power.',
+      'What you get: ' + (window.AZ_MP || []).length + ' models in stock now. Series Two' + fromPrice('series-two').replace(', from', ' from') + ' and Series Three' + fromPrice('series-three').replace(', from', ' from') + ', plus tax. ' + OFFER,
+      'Curious? Take ten minutes with our presentation. It shows what to look for in any hot tub and ends with the two that fit you best: ' + SITE + '?from=fbgrp',
+      'Or call or text me at 236-304-4424. Thanks, Shaun.'
     ].join('\n\n');
   }
   function groupModelPost(m) {
