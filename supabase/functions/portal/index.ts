@@ -123,7 +123,7 @@ async function route_send_for_signature(req: Request): Promise<Response> {
   if (b.email_customer) {
     const what = productWhat(sale, true);
     await sendEmail({
-      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Your AquaZen agreement is ready to sign`,
+      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Your Zen is ready to sign, ${firstNameOf(c.name)}`,
       html: emailShell({
         preheader: "Review your agreement and sign online in a couple of minutes.",
         body: `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p>
@@ -251,7 +251,7 @@ async function afterSigned(sale: any, c: any, pdfBytes: Uint8Array, method: "onl
   try {
     await sendEmail({
       from: `${repFirst} at AquaZen <${local}@mail.aquazen.ca>`, to: c.email, reply_to: repEmail,
-      subject: `Congratulations, ${firstNameOf(c.name)}. Your Zen Time starts here.`,
+      subject: `Congratulations, ${firstNameOf(c.name)}. You found your Zen.`,
       html: emailShell({
         preheader: "Your signed agreement, pre-delivery guide and owner's manual are attached, plus how to set up your account.",
         body: `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p>
@@ -449,7 +449,7 @@ async function route_sale_progress(req: Request): Promise<Response> {
     const c = sale.customers, day = new Date(`${patch.delivery_date}T12:00:00Z`).toLocaleDateString("en-CA", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
     try {
       await sendEmail({
-        from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Your delivery day: ${day}`,
+        from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Your Zen is coming on ${day}`,
         html: emailShell({ preheader: "Your delivery day is booked. Here's how to get ready.", body:
           `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Your ${escapeHtml(productWhat(sale))} is booked for delivery on <b>${escapeHtml(day)}</b>. I'll confirm the time with you the day before.</p>
 ${h("Before we arrive")}
@@ -764,7 +764,7 @@ async function route_qb_invoice(req: Request): Promise<Response> {
   if (b.email_customer && r.link) {
     const c = sale.customers;
     await sendEmail({
-      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Your ${payTerms(sale).noun} for agreement #${sale.number}`,
+      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Lock in your Zen: your ${payTerms(sale).noun} for agreement #${sale.number}`,
       html: emailShell({ preheader: `Pay your ${payTerms(sale).noun} securely online.`, body:
         `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p>${payWhy(sale, r.link)}<p style="color:${MUTED}">Questions? Call or text me at 236-304-4424.</p><p>Shaun</p>` }),
     });
@@ -791,7 +791,7 @@ async function route_qb_balance_invoice(req: Request): Promise<Response> {
     const c = sale.customers;
     const p = payTerms(sale);
     await sendEmail({
-      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Your balance for agreement #${sale.number}`,
+      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Your balance, then your Zen is on its way (agreement #${sale.number})`,
       html: emailShell({ preheader: "Pay your balance securely online before delivery.", body:
         `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p>
 <p>Your ${escapeHtml(productWhat(sale))} is getting close. Your remaining balance is <b>${money(sale.balance)}</b>. Paying it two weeks before delivery means delivery day is only about getting you soaking, with nothing to sort out at the door.</p>
@@ -857,7 +857,7 @@ async function markDepositPaid(sale: any, detail: Record<string, unknown>) {
   const pt = payTerms(sale);
   try {
     await sendEmail({
-      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `${pt.received}. Your ${productNoun(sale)} is on order.`,
+      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `${pt.received}. Your Zen is on order.`,
       html: emailShell({ preheader: "Thank you. Here's what happens next.", body:
         `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Thank you, we've received your ${money(sale.deposit)} ${pt.full ? "payment. You're paid in full, and your" : "deposit. Your"} ${escapeHtml(what)} is now on order with ${escapeHtml(productMaker(sale))}.</p>
 ${h("What to do while you wait")}
@@ -887,7 +887,7 @@ async function markBalancePaid(sale: any, detail: Record<string, unknown>) {
   const c = sale.customers;
   try {
     await sendEmail({
-      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Paid in full. Thank you, ${firstNameOf(c.name)}.`,
+      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Paid in full. Your Zen is almost home, ${firstNameOf(c.name)}.`,
       html: emailShell({ preheader: "Your balance is paid. All that's left is delivery day.", body:
         `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Thank you, we've received your balance of ${money(sale.balance)}. Your ${escapeHtml(productWhat(sale))} is paid in full, so delivery day is just about getting it in place and getting you into your first Zen Time.</p>
 ${sale.delivery_window ? `<p>Your delivery window: <b>${escapeHtml(windowLabel(sale.delivery_window))}</b>. I'll call you to set the exact day.</p>` : ""}
@@ -1090,7 +1090,7 @@ async function route_pay_link(req: Request): Promise<Response> {
 ${sale.delivery_window ? `<p>Your delivery window: <b>${escapeHtml(windowLabel(sale.delivery_window))}</b>.</p>` : ""}
 <p>You can pay securely online by card, right from your phone or computer:</p>${button(link, "Pay my balance")}`;
     await sendEmail({
-      from: FROM, to: c.email, reply_to: REPLY_TO, subject: due.kind === "deposit" ? `Your ${payTerms(sale).noun} for agreement #${sale.number}` : `Your balance for agreement #${sale.number}`,
+      from: FROM, to: c.email, reply_to: REPLY_TO, subject: due.kind === "deposit" ? `Lock in your Zen: your ${payTerms(sale).noun} for agreement #${sale.number}` : `Your balance, then your Zen is on its way (agreement #${sale.number})`,
       html: emailShell({ preheader: due.kind === "deposit" ? `Pay your ${payTerms(sale).noun} securely online.` : "Pay your balance securely online before delivery.", body:
         `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p>${body}<p style="color:${MUTED}">Questions? Call or text me at 236-304-4424.</p><p>Shaun</p>` }),
     });
@@ -1214,7 +1214,7 @@ async function route_delivery_record(req: Request): Promise<Response> {
     try {
       const link = await loginLink(c.email, "/portal/");
       await sendEmail({
-        from: FROM, to: c.email, reply_to: REPLY_TO, subject: "Welcome to Zen Time",
+        from: FROM, to: c.email, reply_to: REPLY_TO, subject: "Your Zen is home. Welcome to Zen Time.",
         html: emailShell({ preheader: "Your hot tub is in. Your serial number and photos are on file.", body:
           `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Your ${escapeHtml(productWhat(sale))} is in and your Zen Time starts tonight. Thank you for trusting us with it.</p>
 ${h("Your warranty details are on file")}
@@ -1290,7 +1290,7 @@ ${paths.length ? `<p>${paths.length} photo${paths.length > 1 ? "s" : ""} attache
 ${button(`${SITE_URL}/staff/#service`, "Open in the staff portal")}` }),
     });
     await sendEmail({
-      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `We got your service request (#${row.number})`,
+      from: FROM, to: c.email, reply_to: REPLY_TO, subject: `We're on it: your service request (#${row.number})`,
       html: emailShell({ preheader: "Thanks for letting us know. Here's what happens next.", body:
         `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Thanks for letting us know. Your request is in, and I'll be in touch within one business day to sort it out.</p>
 <p>The sooner we hear about something, the smaller it usually is, so you did exactly the right thing. Your serial number and delivery photos are already on file, so there's nothing else you need to find.</p>
@@ -2191,6 +2191,42 @@ ${tileCell("Ad budget left", cad(f.left), `${cad(f.spent, true)} spent so far`)}
 
   const subject = `Your ads today: ${overall.word}, ${cad(t.spend, true)} spent, ${o.leads} lead${o.leads === 1 ? "" : "s"}`;
   return { subject, html, preheader: `${cad(t.spend, true)} spent, ${t.clicks} taps, ${o.leads} leads, ${(chats ?? []).length} chats with Noah.` };
+}
+
+// One week after delivery: "How are you enjoying your Zen?" Daily from pg_cron (x-cron-secret). Each sale gets it once
+// (sales.zen_week_sent_at), 7 to 14 days after delivery, so a missed day still catches up.
+async function route_zen_week(req: Request): Promise<Response> {
+  const db = admin();
+  const { data: ok } = await db.rpc("check_cron_secret", { s: req.headers.get("x-cron-secret") ?? "" });
+  if (!ok) return new Response("Forbidden", { status: 403 });
+  const now = Date.now();
+  const { data: sales } = await db.from("sales").select("*, customers(*)").eq("status", "delivered").is("zen_week_sent_at", null)
+    .lte("delivered_at", new Date(now - 7 * 864e5).toISOString()).gte("delivered_at", new Date(now - 14 * 864e5).toISOString()).limit(50);
+  let sent = 0;
+  for (const sale of sales ?? []) {
+    const c = sale.customers;
+    await db.from("sales").update({ zen_week_sent_at: new Date().toISOString() }).eq("id", sale.id);
+    if (!c?.email) continue;
+    try {
+      const link = await loginLink(c.email, "/portal/");
+      await sendEmail({
+        from: FROM, to: c.email, reply_to: REPLY_TO, subject: `How are you enjoying your Zen, ${firstNameOf(c.name)}?`,
+        html: emailShell({ preheader: "A week in. A quick check-in, and three things that keep it easy.", body:
+          `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>It's been a week since your ${escapeHtml(productWhat(sale))} came home, and I wanted to check in. How are you enjoying your Zen?</p>
+<p>I ask because the first week is when the small questions come up, about the water, the controls or the cover, and they're much easier to sort out now than to live with. Nothing is too small to ask.</p>
+${h("Three things that keep it easy")}
+<p><b>1. Use it most nights.</b> Even twenty minutes. That's the whole point, and the water stays fresher when it's moving.<br>
+<b>2. One teaspoon after each soak.</b> Chlorine granules, and the ozone does the rest.<br>
+<b>3. Check the water once a week.</b> Your <a href="${SITE_URL}/assets/docs/aquazen-owners-manual.pdf">owner's manual</a> has the full routine, and the water care guide is in your portal.</p>
+${button(link, "Open my portal")}
+<p>And if you've got a minute, I'd love to hear how your first week went. Just hit reply. I read every one.</p>
+<p style="color:${MUTED}">Anything at all, call or text me at 236-304-4424.</p><p>Shaun</p>` }),
+      });
+      await logEvent(sale.id, "zen_week_sent", null, {});
+      sent++;
+    } catch (e) { console.error("zen-week", sale.id, e); }
+  }
+  return new Response(`sent ${sent}`);
 }
 
 // POST from pg_cron (x-cron-secret), or {now: true} from an admin in Ad results.
@@ -3289,7 +3325,7 @@ async function route_noah_admin(req: Request): Promise<Response> {
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
