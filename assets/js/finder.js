@@ -259,7 +259,7 @@
     if (series === 'one') {
       fit = small ? (seat === 'seats' ? 'brook' : 'zephyr') : big ? (seat === 'seats' ? 'cove' : 'cypress') : (seat === 'lounger' ? 'zephyr' : 'cypress');
     } else if (series === 'two') {
-      if (small) fit = seat === 'seats' ? 'harmony' : 'sierra';
+      if (small) fit = seat === 'lounger' ? 'sierra' : seat === 'seats' ? 'calma' : 'eden'; // seats are massages, not head count: the Eden suits most couples
       else if (big) fit = seat === 'seats' ? 'calma' : 'aspen';
       else fit = seat === 'lounger' ? 'harmony' : seat === 'seats' ? 'calma' : 'eden';
     } else {
