@@ -423,7 +423,8 @@
       var y = fz.getBoundingClientRect().top + window.scrollY, last = steps.length;
       try { window.fbq && fbq('trackCustom', 'PresentationPlayed', { speed: sp, voice: voiceOn }); } catch (e) {}
       glide(y, 1100, false, function () {
-        if (hasClip(last)) say(last, null, function () { setPlaying(false); }); else setPlaying(false);
+        var fin = function () { setPlaying(false); try { document.dispatchEvent(new CustomEvent('az:presdone')); } catch (e) {} };
+        if (hasClip(last)) say(last, null, fin); else fin();
       });
       return;
     }

@@ -143,7 +143,16 @@
     var end = document.getElementById('find-your-zen');
     if (end && 'IntersectionObserver' in window) {
       new IntersectionObserver(function (es, io) {
-        if (es.some(function (e) { return e.isIntersecting; })) { store('saw', 1); ctx.saw_presentation = true; show(true); io.disconnect(); }
+        if (!es.some(function (e) { return e.isIntersecting; })) return;
+        store('saw', 1); ctx.saw_presentation = true; io.disconnect();
+        // Let the close land first: if it's playing, wait for the last line of the voice, then a moment;
+        // if they scrolled there themselves, give them time to read it and tap Find mine.
+        var later = function (ms) { setTimeout(function () { show(true); }, ms); };
+        if (document.documentElement.classList.contains('hz-playing')) {
+          var done = false, once = function () { if (!done) { done = true; later(4000); } };
+          document.addEventListener('az:presdone', once);
+          setTimeout(once, 60000);
+        } else later(10000);
       }, { threshold: 0.2 }).observe(end);
     } else if (end) show(false);
   } else if (page === 'model') {
