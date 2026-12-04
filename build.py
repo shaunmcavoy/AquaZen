@@ -190,7 +190,7 @@ def comes_with(kind):
             ("Award winning", "The AquaSolus Swim Spa Series is a WhatSpa? Best Buy award winner.", "bro-swim-3"),
             ("Three ways to set it up", "Professional: a 9-speed turbine for a smooth, deep current, from an easy recovery swim up to a 0:56 per 100 m pace. Standard: three river jets for a broad current. Dual Zone: a swim lane and a separate hot tub, each at its own temperature.", "bro-swim-2"),
             ("Six-colour LED lighting", "Lights above and below the waterline, with six shades from Halo to Ember."),
-            ("Bluetooth sound with a subwoofer", "Stereo speakers and a subwoofer come standard. Drift and Solara add two transducer speakers you feel through the water.", "bro-speaker"),
+            ("Bluetooth sound with a subwoofer", "Stereo speakers and a subwoofer come standard. Drift and Solara add two transducer speakers you feel through the water.", "feat-speaker"),
             ("Two shell finishes", "Aristech acrylic in Sterling Silver or Odyssey, in a Luna Grey composite cabinet with a 304 stainless steel frame inside."),
             ("Designed in England", "AquaSolus is a Superior Wellness brand, designed and engineered in England."),
         ]
