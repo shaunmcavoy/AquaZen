@@ -1033,3 +1033,6 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
   .hz-player{bottom:14px;padding-right:10px}
   .hz-wpm-u{font-size:12px}
 }
+/* Noah's button sits above the player while it's showing */
+.hz-player-on .noahw:not(.open){bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+@media (min-width:761px){.hz-player-on .noahw:not(.open){bottom:calc(20px + env(safe-area-inset-bottom,0px))}}

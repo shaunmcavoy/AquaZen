@@ -445,6 +445,7 @@
     var past = cover ? cover.getBoundingClientRect().bottom < window.innerHeight * 0.5 : true;
     var atEnd = fz.getBoundingClientRect().top < window.innerHeight * 0.6;
     bar.classList.toggle('on', past && !atEnd);
+    document.documentElement.classList.toggle('hz-player-on', past && !atEnd);
   }
   window.addEventListener('scroll', vis, { passive: true }); vis();
 })();
