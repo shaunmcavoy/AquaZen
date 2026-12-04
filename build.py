@@ -549,6 +549,12 @@ def build_how():
     page = page.replace('<body class="tubs">', '<body class="tubs how">')
     foot = FOOT.split("</main>", 1)[1].replace('<script src="/assets/js/tubs.js"></script>', '<script src="/assets/js/how.js"></script>\n<script src="/assets/js/finder.js"></script>')
     write("how-we-deliver-zen/index.html", page + body + "\n</main>" + foot)
+    # The voice: one MP3 per screen in assets/audio/pres/NN.mp3 (cut from Shaun's narration). The manifest tells how.js which exist.
+    import hashlib, glob
+    clips = sorted(glob.glob(os.path.join(ROOT, "assets/audio/pres/[0-9][0-9].mp3")))
+    h = hashlib.md5(b"".join(open(c, "rb").read() for c in clips)).hexdigest()[:8]
+    with open(os.path.join(ROOT, "assets/audio/pres/manifest.json"), "w") as f:
+        json.dump({"v": h, "clips": [int(os.path.basename(c)[:2]) for c in clips]}, f)
 
 
 def build_legal():

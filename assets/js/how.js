@@ -334,78 +334,118 @@
   tick();
 })();
 
-/* ---------- Play: the presentation moves itself at the reading speed they choose ----------
-   Like the flash reader: pick 200, 250 or 300 words a minute and it carries them through every
-   beat, each held just long enough to read. Touching, scrolling or a key pauses it; Play resumes
+/* ---------- Play: the presentation moves itself, read aloud or read at their speed ----------
+   Like the flash reader. With the voice on (the default), each screen plays its clip of the narration
+   (assets/audio/pres/NN.mp3, one per screen in order, the last one at Find your Zen) and moves on when it
+   ends; speeds are 1x, 1.25x and 1.5x. With the voice off, or for a screen with no clip yet, each screen is
+   held for its words at 200, 250 or 300 words a minute. Touching, scrolling or a key pauses; Play resumes
    from wherever they are. It stops at Find your Zen, where they take the one step themselves. */
 (function () {
   var main = document.querySelector('main.hz'), fz = document.getElementById('find-your-zen');
   if (!main || !fz) return;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var SPEEDS = [200, 250, 300], wpm = 250;
-  try { var sv = +localStorage.getItem('az-wpm'); if (SPEEDS.indexOf(sv) > -1) wpm = sv; } catch (e) {}
+  var WPM = [200, 250, 300], RATE = [1, 1.25, 1.5], sp = 1, voiceOn = true;
+  try {
+    var sv = localStorage.getItem('az-speed'); if (sv !== null && +sv >= 0 && +sv <= 2) sp = +sv;
+    if (localStorage.getItem('az-voice') === 'off') voiceOn = false;
+  } catch (e) {}
   var steps = Array.prototype.slice.call(main.querySelectorAll('.b, .hz-panel:not(.hz-cover)')).filter(function (n) {
     return n.compareDocumentPosition(fz) & Node.DOCUMENT_POSITION_FOLLOWING;
   });
   var words = function (n) { return (n.querySelector('.b-in') || n).textContent.trim().split(/\s+/).length; };
 
-  // The controls: Play/Pause and the three speeds.
+  // The narration: which clips exist (clip i belongs to screen i; the one after the last screen is the close).
+  var clips = {}, ver = '';
+  fetch('/assets/audio/pres/manifest.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (m) {
+    ver = m.v || ''; (m.clips || []).forEach(function (c) { clips[c] = true; });
+    bar.classList.toggle('has-voice', Object.keys(clips).length > 0); labels();
+  }).catch(function () {});
+  var audio = new Audio(); audio.preload = 'auto';
+  var clipUrl = function (n) { return '/assets/audio/pres/' + (n < 10 ? '0' : '') + n + '.mp3?v=' + ver; };
+  var hasClip = function (i) { return voiceOn && clips[i + 1]; };
+
+  // The controls: Play/Pause, the voice, and three speeds.
   var bar = document.createElement('div');
   bar.className = 'hz-player'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Play the presentation');
   bar.innerHTML = '<button type="button" class="hz-play" aria-label="Play"><span class="i-play"></span></button>' +
-    SPEEDS.map(function (s) { return '<button type="button" class="hz-wpm" data-wpm="' + s + '">' + s + '</button>'; }).join('') +
-    '<span class="hz-wpm-u">words a minute</span>';
+    '<button type="button" class="hz-voice" aria-label="Voice"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path class="w" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="x" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16 9l6 6M22 9l-6 6"/></svg></button>' +
+    [0, 1, 2].map(function (i) { return '<button type="button" class="hz-wpm" data-i="' + i + '"></button>'; }).join('') +
+    '<span class="hz-wpm-u"></span>';
   document.body.appendChild(bar);
-  var playBtn = bar.querySelector('.hz-play');
-  function showSpeed() {
-    Array.prototype.forEach.call(bar.querySelectorAll('.hz-wpm'), function (b) { b.setAttribute('aria-pressed', +b.dataset.wpm === wpm ? 'true' : 'false'); });
+  var playBtn = bar.querySelector('.hz-play'), voiceBtn = bar.querySelector('.hz-voice');
+  function labels() {
+    var v = voiceOn && bar.classList.contains('has-voice');
+    Array.prototype.forEach.call(bar.querySelectorAll('.hz-wpm'), function (b) {
+      var i = +b.dataset.i;
+      b.textContent = v ? RATE[i] + 'x' : WPM[i];
+      b.setAttribute('aria-pressed', i === sp ? 'true' : 'false');
+    });
+    bar.querySelector('.hz-wpm-u').textContent = v ? '' : 'words a minute';
+    voiceBtn.classList.toggle('off', !voiceOn);
+    voiceBtn.setAttribute('aria-label', voiceOn ? 'Turn the voice off' : 'Turn the voice on');
+    audio.playbackRate = RATE[sp];
   }
-  showSpeed();
+  labels();
 
-  var playing = false, idx = 0, raf = 0, timer = 0;
+  var playing = false, idx = 0, raf = 0, timer = 0, token = 0;
   function setPlaying(on) {
-    playing = on;
+    playing = on; token++;
     document.documentElement.classList.toggle('hz-playing', on);
     playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
     playBtn.firstChild.className = on ? 'i-pause' : 'i-play';
-    if (!on) { cancelAnimationFrame(raf); clearTimeout(timer); }
+    if (!on) { cancelAnimationFrame(raf); clearTimeout(timer); audio.pause(); }
   }
   function to(y) { window.scrollTo({ top: Math.max(0, y), behavior: 'instant' }); }
-  // Glide from where we are to y over ms (linear for reading through a flash beat, eased between beats).
   function glide(y, ms, linear, done) {
-    var y0 = window.scrollY, t0 = performance.now();
+    var y0 = window.scrollY, t0 = performance.now(), my = token;
     if (reduce && !linear) { to(y); timer = setTimeout(done, 50); return; }
     (function step(now) {
-      if (!playing) return;
+      if (!playing || my !== token) return;
       var t = Math.min(1, (now - t0) / ms), k = linear ? t : t * t * (3 - 2 * t);
       to(y0 + (y - y0) * k);
       if (t < 1) raf = requestAnimationFrame(step); else done();
     })(t0);
   }
-  function readMs(n) { return Math.max(1600, words(n) / wpm * 60000); }
+  // Say clip i (0-based screen index), calling back when it ends; ms is roughly how long it takes.
+  function say(i, onStart, done) {
+    var my = token;
+    audio.src = clipUrl(i + 1); audio.playbackRate = RATE[sp];
+    audio.onended = function () { if (my === token) timer = setTimeout(done, 350); };
+    audio.onerror = function () { if (my === token) done(); };
+    audio.onloadedmetadata = function () { if (my === token && onStart) onStart(audio.duration / RATE[sp] * 1000); };
+    var p = audio.play(); if (p && p.catch) p.catch(function () { if (my === token) { voiceOn = false; labels(); done(); } });
+  }
+  function readMs(n) { return Math.max(1600, words(n) / WPM[sp] * 60000); }
   function run() {
     if (!playing) return;
-    if (idx >= steps.length) { // the end: Find your Zen, then stop
-      var y = fz.getBoundingClientRect().top + window.scrollY;
-      glide(y, 1100, false, function () { setPlaying(false); });
-      try { window.fbq && fbq('trackCustom', 'PresentationPlayed', { wpm: wpm }); } catch (e) {}
+    var H = window.innerHeight;
+    if (idx >= steps.length) { // the close: Find your Zen, its clip, then stop
+      var y = fz.getBoundingClientRect().top + window.scrollY, last = steps.length;
+      try { window.fbq && fbq('trackCustom', 'PresentationPlayed', { speed: sp, voice: voiceOn }); } catch (e) {}
+      glide(y, 1100, false, function () {
+        if (hasClip(last)) say(last, null, function () { setPlaying(false); }); else setPlaying(false);
+      });
       return;
     }
-    var n = steps[idx], H = window.innerHeight, r = n.getBoundingClientRect(), top = r.top + window.scrollY;
+    var n = steps[idx], i = idx, r = n.getBoundingClientRect(), top = r.top + window.scrollY;
     var next = function () { idx++; run(); };
-    if (n.classList.contains('flash')) { // the payoff: one word per step, read at their speed, then the whole line
+    var voiced = hasClip(i);
+    if (n.classList.contains('flash')) { // the payoff: the words flash in step with the voice (or their reading speed)
       var travel = n.offsetHeight - H, ws = Math.max(1, +getComputedStyle(n).getPropertyValue('--w') || 8);
       glide(top, 900, false, function () {
-        glide(top + travel * 0.88, ws / wpm * 60000, true, function () {
-          glide(top + travel * 0.96, 300, false, function () { timer = setTimeout(next, Math.max(1800, readMs(n) * 0.5)); });
-        });
+        var flash = function (ms, then) { glide(top + travel * 0.88, ms, true, function () { glide(top + travel * 0.96, 300, false, then); }); };
+        if (voiced) say(i, function (ms) { flash(ms * 0.92, function () {}); }, next);
+        else flash(ws / WPM[sp] * 60000, function () { timer = setTimeout(next, Math.max(1800, readMs(n) * 0.5)); });
       });
-    } else if (r.height > H * 1.05) { // taller than the screen (the quote, the table on a phone): read down through it
+    } else if (r.height > H * 1.05) { // taller than the screen: read down through it
       glide(top - 70, 900, false, function () {
-        glide(top + r.height - H + 40, readMs(n), true, function () { timer = setTimeout(next, 500); });
+        if (voiced) say(i, function (ms) { glide(top + r.height - H + 40, ms, true, function () {}); }, next);
+        else glide(top + r.height - H + 40, readMs(n), true, function () { timer = setTimeout(next, 500); });
       });
     } else {
-      glide(top + r.height / 2 - H / 2, 900, false, function () { timer = setTimeout(next, readMs(n)); });
+      glide(top + r.height / 2 - H / 2, 900, false, function () {
+        if (voiced) say(i, null, next); else timer = setTimeout(next, readMs(n));
+      });
     }
   }
   function startFromHere() {
@@ -414,18 +454,24 @@
     idx = window.scrollY < window.innerHeight * 0.6 ? 0 : best;
   }
   function play() {
+    // Unlock audio on this tap (phones only allow sound that starts from a touch).
+    try { audio.src = clipUrl(1); audio.muted = true; var u = audio.play(); if (u && u.then) u.then(function () { audio.pause(); audio.muted = false; }).catch(function () { audio.muted = false; }); else audio.muted = false; } catch (e) {}
     startFromHere(); setPlaying(true); run();
-    try { window.fbq && fbq('trackCustom', 'PresentationPlay', { wpm: wpm }); } catch (e) {}
+    try { window.fbq && fbq('trackCustom', 'PresentationPlay', { speed: sp, voice: voiceOn }); } catch (e) {}
   }
   playBtn.addEventListener('click', function () { if (playing) setPlaying(false); else play(); });
+  voiceBtn.addEventListener('click', function () {
+    voiceOn = !voiceOn; labels();
+    try { localStorage.setItem('az-voice', voiceOn ? 'on' : 'off'); } catch (e) {}
+    if (playing) { setPlaying(false); play(); }
+  });
   Array.prototype.forEach.call(bar.querySelectorAll('.hz-wpm'), function (b) {
     b.addEventListener('click', function () {
-      wpm = +b.dataset.wpm; showSpeed();
-      try { localStorage.setItem('az-wpm', wpm); } catch (e) {}
+      sp = +b.dataset.i; labels();
+      try { localStorage.setItem('az-speed', sp); } catch (e) {}
       if (!playing) play();
     });
   });
-  // The welcome screen's button plays it.
   Array.prototype.forEach.call(main.querySelectorAll('.hz-start'), function (a) {
     a.addEventListener('click', function (e) { e.preventDefault(); e.stopImmediatePropagation(); play(); }, true);
   });
@@ -435,17 +481,17 @@
   });
   window.addEventListener('keydown', function (e) {
     if (!playing || bar.contains(e.target)) return;
-    if (/^(Arrow|Page|Home|End| )/.test(e.key) || e.key === ' ') setPlaying(false);
+    if (/^(Arrow|Page|Home|End)/.test(e.key) || e.key === ' ') setPlaying(false);
   });
   document.addEventListener('click', function (e) { if (playing && !bar.contains(e.target) && !e.target.closest('.hz-start')) setPlaying(false); });
   document.addEventListener('visibilitychange', function () { if (document.hidden && playing) setPlaying(false); });
-  // Shown once they're past the welcome screen, hidden at Find your Zen.
   var cover = main.querySelector('.hz-cover');
   function vis() {
     var past = cover ? cover.getBoundingClientRect().bottom < window.innerHeight * 0.5 : true;
     var atEnd = fz.getBoundingClientRect().top < window.innerHeight * 0.6;
-    bar.classList.toggle('on', past && !atEnd);
-    document.documentElement.classList.toggle('hz-player-on', past && !atEnd);
+    var on = (past && !atEnd) || playing;
+    bar.classList.toggle('on', on);
+    document.documentElement.classList.toggle('hz-player-on', on);
   }
   window.addEventListener('scroll', vis, { passive: true }); vis();
 })();

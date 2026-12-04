@@ -1036,3 +1036,9 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 /* Noah's button sits above the player while it's showing */
 .hz-player-on .noahw:not(.open){bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 @media (min-width:761px){.hz-player-on .noahw:not(.open){bottom:calc(20px + env(safe-area-inset-bottom,0px))}}
+.hz-voice{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff!important}
+.hz-voice .x{display:none}
+.hz-voice.off{color:#8e8e93!important}
+.hz-voice.off .w{display:none}
+.hz-voice.off .x{display:block}
+.hz-player:not(.has-voice) .hz-voice{display:none}
