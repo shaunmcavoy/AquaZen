@@ -2081,6 +2081,37 @@ async function visitsSection(section: (t: string) => string): Promise<string> {
   return h;
 }
 
+// How far people get through the presentation (pres_runs, filled by how.js): today and the last 7 days.
+async function funnelSection(section: (t: string) => string): Promise<string> {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+  const from = new Date(Date.now() - 6 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+  const { data } = await admin().from("pres_runs").select("day, furthest, form_sent, booked_visit").gte("day", from).limit(5000);
+  const rows = data ?? [];
+  if (!rows.length) return section("The presentation") + `<p style="margin:0;color:#6e6e73">No one has opened the presentation yet this week.</p>`;
+  const STEPS = ["Opened it", "Why", "Efficiency", "Massage", "Clean water", "Heat control", "Why AquaZen", "Reached Find your Zen"];
+  // deno-lint-ignore no-explicit-any
+  const count = (list: any[], k: number) => list.filter((r) => r.furthest >= k).length;
+  // deno-lint-ignore no-explicit-any
+  const t = rows.filter((r: any) => r.day === today);
+  let h = section("How far people got in the presentation");
+  h += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-collapse:collapse">
+<tr style="color:#6e6e73;font-size:12px;text-transform:uppercase;letter-spacing:.05em"><td style="padding:6px 0">Step</td><td align="right">Today</td><td align="right">7 days</td><td align="right" width="40%"></td></tr>`;
+  const max = Math.max(1, rows.length);
+  STEPS.forEach((name, k) => {
+    const w = count(rows, k);
+    h += `<tr style="border-top:1px solid #e8e8ed"><td style="padding:6px 0">${name}</td><td align="right">${count(t, k)}</td><td align="right">${w}</td><td align="right"><div style="background:#f5f5f7;border-radius:999px;height:8px;margin-left:10px"><div style="background:${AZ_COLORS[k % AZ_COLORS.length]};border-radius:999px;height:8px;width:${Math.max(2, Math.round(w / max * 100))}%"></div></div></td></tr>`;
+  });
+  // deno-lint-ignore no-explicit-any
+  const forms = (l: any[]) => l.filter((r) => r.form_sent).length, booked = (l: any[]) => l.filter((r) => r.booked_visit).length;
+  h += `<tr style="border-top:1px solid #e8e8ed;font-weight:700"><td style="padding:6px 0">Sent Find your Zen</td><td align="right">${forms(t)}</td><td align="right">${forms(rows)}</td><td></td></tr>`;
+  h += `<tr style="border-top:1px solid #e8e8ed;font-weight:700"><td style="padding:6px 0">Asked for a backyard visit day</td><td align="right">${booked(t)}</td><td align="right">${booked(rows)}</td><td></td></tr></table>`;
+  // Where the biggest drop is, in plain words.
+  let worst = -1, drop = 0;
+  for (let k = 1; k < STEPS.length; k++) { const d = count(rows, k - 1) - count(rows, k); if (d > drop) { drop = d; worst = k; } }
+  if (worst > 0 && rows.length >= 10) h += `<p style="margin:8px 0 0;font-size:15px">The most people stop between <b>${STEPS[worst - 1]}</b> and <b>${STEPS[worst]}</b> (${drop} this week). That's the part to tighten next.</p>`;
+  return h;
+}
+
 async function buildAdReport(): Promise<{ subject: string; html: string; preheader: string } | null> {
   const day = await adStats("today", true);
   if (day.configured === false) return null;
@@ -2172,6 +2203,7 @@ ${tileCell("Ad budget left", cad(f.left), `${cad(f.spent, true)} spent so far`)}
   <div style="background:#f5f5f7;border-radius:999px;height:10px;margin-top:4px"><div style="background:${AZ_COLORS[[0, 4, 2, 5][i % 4]]};border-radius:999px;height:10px;width:${Math.max(3, Math.round(p.spend / max * 100))}%"></div></div></div>`).join("");
   }
 
+  html += await funnelSection(section);
   html += await visitsSection(section);
 
   // People

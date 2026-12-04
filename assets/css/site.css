@@ -761,6 +761,10 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .hz-cover-note{margin:16px 0 0;font-size:15px;color:var(--dim)}
 .hz-progress{position:fixed;top:52px;left:0;right:0;z-index:40;height:52px;background:rgba(0,0,0,.62);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(255,255,255,.08);transition:opacity .3s}
 .hz-progress[hidden]{display:block;opacity:0;pointer-events:none}
+.hz-left{position:absolute;right:12px;bottom:6px;font-size:11px;font-weight:600;color:#8e8e93;letter-spacing:.02em;pointer-events:none}
+.hz-resume{margin:18px 0 0;font-size:16px;color:var(--dim)}
+.hz-resume a{color:var(--paper);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+@media (max-width:640px){.hz-left{bottom:4px;right:8px;font-size:10px}}
 .hz-progress-bar{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:rgba(255,255,255,.08)}
 .hz-progress-bar span{display:block;height:100%;width:0;background:var(--sunset)}
 .hz-progress ol{list-style:none;margin:0 auto;padding:0 16px;height:100%;display:flex;align-items:center;justify-content:center;gap:4px;width:min(1100px,100%);overflow-x:auto;scrollbar-width:none}

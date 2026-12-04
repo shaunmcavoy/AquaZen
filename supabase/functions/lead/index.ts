@@ -89,6 +89,7 @@ Deno.serve(async (req) => {
   const phone = clip(b.phone, 40);
   const city = clip(b.city, 80);
   const bestTime = clip(b.best_time, 20);
+  const visit = clip(b.visit, 40);
   const rec = clip(b.recommendation, 500);
   const answers = typeof b.answers === "object" && b.answers ? b.answers : {};
   const readable: Record<string, string> = typeof b.readable === "object" && b.readable ? b.readable : {};
@@ -114,6 +115,7 @@ Deno.serve(async (req) => {
     const notes = [`Find your Zen (${stamp}), from the website:`,
       ...Object.entries(readable).map(([q, a]) => `- ${q}: ${a}`),
       `- Best time to call: ${bestTime || "not given"}`,
+      `- Backyard visit: ${visit ? `asked for ${visit}` : "call first to set a time"}`,
       (answers as Record<string, unknown>).interested_in ? `- Looked at: ${clip((answers as Record<string, unknown>).interested_in, 80)}` : "",
       rec ? `- Suggested (Shaun only): ${rec}` : ""].filter(Boolean).join("\n");
     const { data: existing } = await db.from("customers").select("id, notes").ilike("email", email).limit(1).maybeSingle();
@@ -139,7 +141,7 @@ Deno.serve(async (req) => {
 
   const staff = shell(`
 <h1 style="font-size:24px;margin:0 0 6px">New Find your Zen lead</h1>
-<p style="margin:0 0 20px;color:#6e6e73">Call ${esc(first)}${bestTime ? ` (best time: ${esc(bestTime)})` : ""} and book a backyard visit.</p>
+<p style="margin:0 0 20px;color:#6e6e73">${visit ? `<b style="color:#1d1d1f">Backyard visit requested: ${esc(visit)}${bestTime && bestTime !== "Any time" ? `, ${esc(bestTime.toLowerCase())}` : ""}.</b> Call ${esc(first)} to confirm the time.` : `Call ${esc(first)}${bestTime ? ` (best time: ${esc(bestTime)})` : ""} and book a backyard visit.`}</p>
 <p style="margin:0 0 4px;font-size:20px;font-weight:700">${esc(name)}</p>
 <p style="margin:0"><a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}" style="color:#347c6e">${esc(phone)}</a> &nbsp; <a href="mailto:${esc(email)}" style="color:#347c6e">${esc(email)}</a></p>
 ${city ? `<p style="margin:4px 0 0;color:#6e6e73">${esc(city)}</p>` : ""}
@@ -155,7 +157,7 @@ ${rec ? `<div style="margin:24px 0;padding:16px 18px;background:#eef6f2;border-r
 
   const customer = shell(`
 <h1 style="font-size:24px;margin:0 0 16px">Thank you, ${esc(first)}.</h1>
-<p style="margin:0 0 14px">I've got your answers, and I'll call you${bestTime && bestTime !== "Any time" ? ` in the ${esc(bestTime.toLowerCase())}` : ""} to book a backyard visit.</p>
+<p style="margin:0 0 14px">I've got your answers, and I'll call you${bestTime && bestTime !== "Any time" ? ` in the ${esc(bestTime.toLowerCase())}` : ""} ${visit ? `to confirm your backyard visit on ${esc(visit)}` : "to book your backyard visit"}.</p>
 ${picksHtml}
 <p style="margin:0 0 14px">Here's why I start with questions instead of a sales pitch. The reason people want a hot tub is they actually want a place of peace: twenty minutes a night where the phones stay inside and you can actually breathe and talk to the people you love. The right tub is the one that fits how you'll use it, not the biggest one on the floor.</p>
 <p style="margin:0 0 14px">So I read every answer myself. When we talk, I'll tell you honestly what I'd choose for your family, even if it's the smaller tub. I'd rather you love it for years than overspend.</p>
@@ -163,7 +165,7 @@ ${picksHtml}
 <p style="margin:0">Talk soon,<br><strong>Shaun McAvoy</strong><br>AquaZen, 7049 Russell Ave, Burnaby</p>`);
 
   await Promise.all([
-    sendEmail(key, { from: FROM, to: [to], reply_to: email, subject: `New lead: ${name}${city ? `, ${city}` : ""}`, html: staff }),
+    sendEmail(key, { from: FROM, to: [to], reply_to: email, subject: `New lead${visit ? " + backyard visit" : ""}: ${name}${city ? `, ${city}` : ""}${visit ? ` (${visit})` : ""}`, html: staff }),
     sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: "Thanks for finding your Zen with AquaZen", html: customer }),
   ]);
 

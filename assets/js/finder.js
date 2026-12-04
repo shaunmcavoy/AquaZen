@@ -82,10 +82,24 @@
         { v: 'months', l: 'In the next few months' },
         { v: 'other', l: 'Other' }
       ] },
+    { id: 'visit', title: 'When could I come see your backyard?',
+      sub: "Your free backyard visit takes about 30 minutes. I look at where it goes, how we get it there and your power, then help you choose the right one. I'll call to confirm the time.",
+      type: 'single', options: visitDays() },
     { id: 'contact', title: 'Last step. Where can we reach you?',
-      sub: "We'll look at your answers, find the perfect model for you and call to book a backyard visit. No pressure, and no one else sees your details.",
+      sub: "I'll look at your answers myself and call to confirm your backyard visit. No pressure, and no one else sees your details.",
       type: 'contact' }
   ];
+  // The next seven days for the backyard visit, plus "call me first".
+  function visitDays() {
+    var out = [], d = new Date();
+    for (var i = 1; i <= 7; i++) {
+      var x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i);
+      var v = x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
+      out.push({ v: v, l: x.toLocaleDateString('en-CA', { weekday: 'long', month: 'short', day: 'numeric' }) });
+    }
+    out.push({ v: 'call', l: 'Call me first to set a time' });
+    return out;
+  }
 
   var answers = {};
   // Came from How we deliver Zen with a choice of what they want most? Tick it on the Zen Time question.
@@ -161,7 +175,7 @@
         field('email', 'Email', 'email', 'email', true) +
         field('phone', 'Phone', 'tel', 'tel', true) +
         field('city', 'City', 'text', 'address-level2', false, 'For example, Burnaby') +
-        '<div class="fz-field fz-wide"><span class="fz-flabel" id="timeLbl">Best time to call</span><div class="fz-chips" role="radiogroup" aria-labelledby="timeLbl">' +
+        '<div class="fz-field fz-wide"><span class="fz-flabel" id="timeLbl">Best time for the call and visit</span><div class="fz-chips" role="radiogroup" aria-labelledby="timeLbl">' +
           ['Morning', 'Afternoon', 'Evening', 'Any time'].map(function (t, i) {
             return '<label class="fz-chip' + (contact.time === t ? ' on' : '') + '" for="t_' + i + '"><input id="t_' + i + '" type="radio" name="time" value="' + t + '"' + (contact.time === t ? ' checked' : '') + '>' + t + '</label>';
           }).join('') + '</div></div>' +
@@ -386,6 +400,7 @@
       first_name: contact.first.trim(), last_name: contact.last.trim(), email: contact.email.trim(),
       phone: contact.phone.trim(), city: contact.city.trim(), best_time: contact.time,
       email_ok: contact.emailOk, newsletter: contact.news, website: contact.website,
+      visit: a.visit && a.visit !== 'call' ? labelFor('visit', a.visit) : '',
       answers: a, readable: readable, recommendation: recommend(a), picks: (function () { var pk = picks(a); return pk ? [pk.fit, pk.up] : []; })()
     };
     fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -399,6 +414,10 @@
       });
   }
 
+  function visitLine(a, when) {
+    if (a && a.visit && a.visit !== 'call') return 'I\'ll call you' + when + ' to confirm your backyard visit on ' + esc(labelFor('visit', a.visit)) + '.';
+    return 'I\'ll call you' + when + ' to book your backyard visit.';
+  }
   var lastReadable = {};
   function done(a) {
     bar.style.width = '100%';
@@ -414,19 +433,19 @@
         '<div class="fz-picks">' + card(pk.fit, 'Your best fit', whyFit(a, pk.fit)) + card(pk.up, three ? 'Also worth a look' : 'One series up', whyUp(pk.fit, pk.up)) + '</div>' +
         '<div class="fz-curious"><h2>What a screen can\'t tell you</h2>' +
         '<p>Specs only go so far. Whether the ' + esc(TUBS[pk.fit].name) + ' or the ' + esc(TUBS[pk.up].name) + ' is right depends on your space too: where it goes, how we get it there and your power. At a backyard visit we\'ll work that out together, show you the one detail that decides how little time you\'ll spend on your water, and we\'ll tell you honestly what we\'d leave off, so you only pay for what you\'ll use.</p>' +
-        '<p>We\'ll call you' + when + ' to book it. Can\'t wait? Call or text <a href="tel:+12363044424">236-304-4424</a>.</p></div>';
+        '<p>' + visitLine(a, when) + ' Can\'t wait? Call or text <a href="tel:+12363044424">236-304-4424</a>.</p></div>';
     } else {
-      h += '<p class="fz-sub">We have your answers. We\'ll find the perfect fit for you and call you' + when + ' to book a backyard visit, because the right choice starts with how you want to live, not with what is on the floor.</p>' +
+      h += '<p class="fz-sub">We have your answers. ' + visitLine(a, when) + ' The right choice starts with how you want to live, not with what is on the floor.</p>' +
         '<p class="fz-sub">There\'s a lot a screen can\'t tell you: where it fits, how much room you really need, and what we\'d leave off so you only pay for what you\'ll use. That\'s what the visit is for.</p>' +
         '<p class="fz-sub">Can\'t wait? Call or text <a href="tel:+12363044424">236-304-4424</a>.</p>';
     }
-    h += '<div class="fz-done-ctas"><a class="pill" href="sms:+12363044424">Text us to book a backyard visit</a><button type="button" class="link-btn fz-ask-noah">Ask Noah a question</button><a class="link-btn" href="../hot-tubs/">Browse every hot tub</a></div></div>';
+    h += '<div class="fz-done-ctas"><a class="pill" href="sms:+12363044424">Text me about your visit</a><button type="button" class="link-btn fz-ask-noah">Ask Noah a question</button><a class="link-btn" href="../hot-tubs/">Browse every hot tub</a></div></div>';
     form.innerHTML = h;
     // Noah, the website chat, picks up from here with their results.
     try {
       var told = Object.keys(lastReadable).map(function (k) { return k + ': ' + lastReadable[k]; }).join('; ');
       var me = 'Name ' + contact.first.trim() + ' ' + contact.last.trim() + ', phone ' + contact.phone.trim() + ', email ' + contact.email.trim() + ', city ' + contact.city.trim() + ' (they gave these in the form, so never ask again)';
-      document.dispatchEvent(new CustomEvent('az:fzdone', { detail: { picks: pk ? TUBS[pk.fit].name + ' and ' + TUBS[pk.up].name : '', answers: me + '. ' + told, first: contact.first.trim(), best_time: contact.time && contact.time !== 'Any time' ? 'in the ' + contact.time.toLowerCase() : '' } }));
+      document.dispatchEvent(new CustomEvent('az:fzdone', { detail: { visit: !!(a && a.visit && a.visit !== 'call'), picks: pk ? TUBS[pk.fit].name + ' and ' + TUBS[pk.up].name : '', answers: me + '. ' + told, first: contact.first.trim(), best_time: contact.time && contact.time !== 'Any time' ? 'in the ' + contact.time.toLowerCase() : '' } }));
     } catch (e) {}
     var ask = form.querySelector('.fz-ask-noah');
     if (ask) ask.addEventListener('click', function () { if (window.AZNoah) window.AZNoah.open(); });

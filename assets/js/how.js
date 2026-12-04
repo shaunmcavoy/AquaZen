@@ -40,16 +40,63 @@
     var fill = $(bar, '.hz-progress-bar span');
     var links = $$(bar, '[data-t]').map(function (a) { return { a: a, t: $(document, a.getAttribute('data-t')) }; }).filter(function (l) { return l.t; });
     var cur = -1, ticking = false;
+    // Minutes left, from how far through the story they are (data-minutes on the bar = the whole presentation).
+    var total = parseFloat(bar.getAttribute('data-minutes') || '0'), left = null;
+    if (total) { left = document.createElement('span'); left.className = 'hz-left'; bar.appendChild(left); }
+    // How far they've got: saved on this device so they can pick up where they left off, sent anonymously so
+    // Shaun's evening email shows where people stop, and told to the Meta pixel for a "started, didn't finish" audience.
+    var VID = (function () { try { var v = localStorage.getItem('azVid'); if (!v) { v = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('azVid', v); } return v; } catch (e) { return ''; } })();
+    var SRC = (function () { try { var q = (new URLSearchParams(location.search).get('from') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30); return q || sessionStorage.getItem('azFrom') || ''; } catch (e) { return ''; } })();
+    var best = -1;
+    try { var saved = JSON.parse(localStorage.getItem('az-pres') || 'null'); if (saved && Date.now() - saved.t < 14 * 864e5) best = saved.i; } catch (e) {}
+    var startBest = best;
+    function tell(i, form, booked) {
+      if (!VID) return;
+      try {
+        fetch('https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/track_pres', { method: 'POST', keepalive: true,
+          headers: { apikey: 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_vid: VID, p_src: SRC, p_furthest: i + 1, p_chapter: i > -1 ? links[i].a.getAttribute('data-t').slice(1) : 'start', p_form: !!form, p_booked: !!booked }) }).catch(function () {});
+      } catch (e) {}
+    }
+    function reached(i) {
+      if (i <= best) return;
+      best = i;
+      var ch = links[i].a.getAttribute('data-t').slice(1);
+      try { localStorage.setItem('az-pres', JSON.stringify({ i: i, ch: ch, t: Date.now() })); } catch (e) {}
+      tell(i);
+      try {
+        if (window.fbq) {
+          fbq('trackCustom', 'PresentationChapter', { chapter: ch, step: i + 1 });
+          if (i === links.length - 1) fbq('trackCustom', 'PresentationFinished');
+        }
+      } catch (e) {}
+    }
+    tell(-1);
+    document.addEventListener('az:fzdone', function (e) { tell(links.length - 1, true, !!(e.detail && e.detail.visit)); });
+    // Welcome back: pick up where you left off.
+    (function () {
+      if (startBest < 1 || startBest >= links.length - 1 || location.hash) return;
+      var wrap = $(cover, '.wrap'), start = $(cover, '.hz-start');
+      if (!wrap || !start) return;
+      var name = links[startBest].a.textContent;
+      var p = document.createElement('p'); p.className = 'hz-resume';
+      p.innerHTML = 'Welcome back. <a href="' + links[startBest].a.getAttribute('data-t') + '">Pick up where you left off: ' + name + '</a>';
+      start.insertAdjacentElement('afterend', p);
+      p.querySelector('a').addEventListener('click', function (e) { e.preventDefault(); go(this.getAttribute('href')); });
+    })();
     function update() {
       ticking = false;
       var y = window.scrollY, H = window.innerHeight;
       var start = cover.offsetTop + cover.offsetHeight * 0.6, end = fz.offsetTop - H * 0.3;
       bar.hidden = y < start;
-      fill.style.width = (clamp((y - start) / Math.max(1, end - start), 0, 1) * 100).toFixed(1) + '%';
+      var frac = clamp((y - start) / Math.max(1, end - start), 0, 1);
+      fill.style.width = (frac * 100).toFixed(1) + '%';
+      if (left) left.textContent = frac > 0.97 ? 'Almost there' : 'About ' + Math.max(1, Math.ceil(total * (1 - frac))) + ' min left';
       var i = -1;
       links.forEach(function (l, k) { if (l.t.getBoundingClientRect().top < H * 0.45) i = k; });
       if (i !== cur) {
         cur = i;
+        if (i > -1) reached(i);
         links.forEach(function (l, k) {
           if (k === i) l.a.setAttribute('aria-current', 'step'); else l.a.removeAttribute('aria-current');
           l.a.classList.toggle('done', k < i);
