@@ -431,6 +431,22 @@ def build_series(s, models=MODELS, base=None, crumbs=None, kind="tub"):
 
 
 # ---------- Model: /hot-tubs/<series>/<model>/ ----------
+def choose_sec(m, noun):
+    """Why people choose this one: seats are different massages, not head count (Shaun, Dec 2026)."""
+    c = m.get("choose")
+    if not c:
+        return ""
+    pts = "".join(f"<li>{e(x)}</li>" for x in c["points"])
+    return f"""<section class="choose" aria-labelledby="ch-title">
+  <div class="wrap narrow">
+    <p class="hz-cover-eye">Why people choose the {e(m['name'])}</p>
+    <h2 id="ch-title" class="h2 choose-lead">{e(c['lead'])}</h2>
+    <ul class="choose-pts">{pts}</ul>
+  </div>
+</section>
+"""
+
+
 def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub"):
     s = s or series_by_slug(m["series"])
     base = base or "/hot-tubs/" + s["slug"] + "/"
@@ -478,6 +494,7 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
   </div>
 </section>
 
+{choose_sec(m, noun)}
 <section class="orbit orbit-one" data-orbit style="--count:1" aria-label="The {e(m['name'])} from above">
   <div class="orbit-sticky">
     <div class="orbit-stage" aria-hidden="true"><img class="orbit-img" data-i="0" src="{IMG}{ov(k, m)}.webp" alt="" loading="lazy"></div>

@@ -91,7 +91,7 @@
     [
      "bro-jets-hand",
      "Two pumps, full flow",
-     "Two 6 BHP pumps push a high volume of water through wide plumbing, so every seat gets a deep, soft massage instead of a sharp spray."
+     "Two 6 horsepower pumps push a high volume of water through wide plumbing, so every seat gets a deep, soft massage instead of a sharp spray."
     ],
     [
      "bro-relax",
@@ -219,7 +219,15 @@
     "brook-d3",
     "brook-site-quarter",
     "brook-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "Four seats doesn't have to mean four people. Each seat is a different massage, so the two of you can move around and find the one your body is asking for tonight.",
+    "points": [
+     "Plugs into a standard outlet, the easiest way to start.",
+     "Fits a smaller patio or yard.",
+     "Room for the kids or a friend when they join you."
+    ]
+   }
   },
   "zephyr": {
    "name": "Zephyr",
@@ -254,7 +262,15 @@
     "zephyr-d2",
     "zephyr-site-quarter",
     "zephyr-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "Two loungers means nobody has to give one up. Made for a couple who both want to stretch out, with three more seats for when company comes.",
+    "points": [
+     "Two of you lying back, side by side.",
+     "Plug and play on a standard outlet.",
+     "Seats for the kids or friends on a Friday night."
+    ]
+   }
   },
   "cypress": {
    "name": "Cypress",
@@ -289,7 +305,15 @@
     "cypress-d2",
     "cypress-site-quarter",
     "cypress-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "One lounger and five different seats. Most nights it's perfect for a couple trading between the lounger and the seat that hits the spot, with room for the whole family on the weekend.",
+    "points": [
+     "A lounger to stretch out, without giving up seats.",
+     "Room for up to six when everyone joins.",
+     "Runs on a standard outlet."
+    ]
+   }
   },
   "cove": {
    "name": "Cove",
@@ -324,7 +348,15 @@
     "cove-d2",
     "cove-site-quarter",
     "cove-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "Seven upright seats means seven different massages. Everyone sits face to face, which means you actually talk.",
+    "points": [
+     "The most room in Series One.",
+     "Made for the house everyone ends up at.",
+     "Plug and play on a standard outlet."
+    ]
+   }
   },
   "sierra": {
    "name": "Sierra",
@@ -357,7 +389,15 @@
     "bro-filter",
     "sierra-site-quarter",
     "sierra-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "Built for two. Two loungers side by side plus a seat, which means you both lie back and float under the sky, every night.",
+    "points": [
+     "40 jets for just two or three people.",
+     "Two pumps on a dedicated line, so the jets and heater run at full power together.",
+     "A smaller footprint for a smaller space."
+    ]
+   }
   },
   "harmony": {
    "name": "Harmony",
@@ -392,7 +432,15 @@
     "bro-filter",
     "harmony-site-quarter",
     "harmony-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "Five seats is five different massages, not five people you need to fit. Two loungers and three seats means a couple never has to share the best spot, with room for family when they join.",
+    "points": [
+     "Two loungers for the two of you.",
+     "42 jets across five different massage seats.",
+     "Full power on a dedicated 60 amp line."
+    ]
+   }
   },
   "eden": {
    "name": "Eden",
@@ -425,7 +473,15 @@
     "bro-filter",
     "eden-site-quarter",
     "eden-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "Six seats doesn't mean six people. It means six different massages. For a couple, the Eden is perfect: move from the lounger to the seat your body is craving tonight, with plenty of room when guests come over.",
+    "points": [
+     "A lounger to stretch out, and five seats to choose your massage.",
+     "42 jets on two 6 horsepower pumps.",
+     "Room for the family on the weekend."
+    ]
+   }
   },
   "aspen": {
    "name": "Aspen",
@@ -463,7 +519,15 @@
     "aspen-d3",
     "aspen-site-quarter",
     "aspen-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "The Eden's layout with 48 jets, the most in Series Two, which means the deepest massage in the series. Perfect for a couple who want a different massage every night, with room for four more.",
+    "points": [
+     "48 jets, the most in Series Two.",
+     "A lounger plus five different massage seats.",
+     "Room for six when you want company."
+    ]
+   }
   },
   "calma": {
    "name": "Calma",
@@ -499,7 +563,15 @@
     "calma-d2",
     "calma-site-quarter",
     "calma-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "Seven upright seats means seven different massages. Everyone sits face to face, which means family night actually feels like family night.",
+    "points": [
+     "Room for the whole family.",
+     "Full power for every seat on a dedicated line.",
+     "Made for people who love having friends over."
+    ]
+   }
   },
   "cascade": {
    "name": "Cascade",
@@ -537,7 +609,15 @@
     "ls-s3-inside",
     "cascade-site-quarter",
     "cascade-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "Two loungers and a programmable massage, which means a couple can each lie back and let the tub run the sequence they love. Three more seats for when friends come over.",
+    "points": [
+     "Two loungers for the two of you.",
+     "Programmable massage and real-time water monitoring.",
+     "45 jets across five different massage spots."
+    ]
+   }
   },
   "serenity": {
    "name": "Serenity",
@@ -575,7 +655,15 @@
     "ls-s3-inside",
     "serenity-site-quarter",
     "serenity-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "A lounger and five different massage seats, with the best water care AquaSolus makes. Perfect for a couple who want a choice every night, with plenty of room when the family joins.",
+    "points": [
+     "49 jets and a programmable massage.",
+     "Real-time water monitoring, which means the water looks after itself.",
+     "A lounger for the end of the day."
+    ]
+   }
   },
   "zenith": {
    "name": "Zenith",
@@ -612,7 +700,15 @@
     "ls-s3-inside",
     "zenith-site-quarter",
     "zenith-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "61 jets, the most of any hot tub we carry, across a lounger and six seats. That's seven different massages, so even the two of you will never run out of new ones to try.",
+    "points": [
+     "Our largest tub, with room for seven.",
+     "61 jets and a programmable massage.",
+     "Real-time water monitoring."
+    ]
+   }
   },
   "solstice": {
    "name": "Solstice",
@@ -650,7 +746,15 @@
     "ls-s3-inside",
     "solstice-site-quarter",
     "solstice-site-overhead"
-   ]
+   ],
+   "choose": {
+    "lead": "Seven upright seats, face to face, with the best water care AquaSolus makes. Made for families and friends who soak together and actually talk.",
+    "points": [
+     "Seven different massage seats.",
+     "Programmable massage and real-time water monitoring.",
+     "Room for everyone."
+    ]
+   }
   }
  },
  "swimspas": {

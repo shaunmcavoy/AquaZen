@@ -1057,3 +1057,9 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .home-sec .pill .i-play,.hero-ctas .pill .i-play{margin-right:10px;width:12px;height:14px;vertical-align:-1px}
 @media (max-width:900px){.home-four{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:560px){.home-four{grid-template-columns:1fr;gap:12px}.home-sec{padding:80px 0}.h4t{padding:22px 20px}}
+/* Why people choose this hot tub (model pages) */
+.choose{background:var(--black);padding:100px 0 60px}
+.choose .choose-lead{font-size:clamp(26px,3.2vw,40px);line-height:1.2;letter-spacing:-.03em;font-weight:650;margin:10px 0 0;text-wrap:pretty}
+.choose-pts{list-style:none;padding:0;margin:36px 0 0;display:grid;gap:12px}
+.choose-pts li{background:#1c1c1e;border-radius:16px;padding:16px 20px;font-size:18px;font-weight:600;color:#f5f5f7}
+@media (max-width:560px){.choose{padding:72px 0 40px}.choose-pts li{font-size:17px}}
