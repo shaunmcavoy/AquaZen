@@ -1,86 +1,64 @@
 /* Find your Zen: AquaZen's intake questionnaire.
-   When they send their answers, the thank-you screen shows two hot tubs: the best fit for their answers
-   (Series Two by default, Series One only for "keep it simple" on a regular outlet, Series Three for
-   "the best of everything") and the same layout one series up, with why. Shaun also gets his own note. */
+   When they send their answers, the thank-you screen shows two hot tubs: the best fit in Series Two for
+   how many people and lounger or not, and the same layout one series up (Series Three), each with why.
+   Shaun also gets his own note. */
 (function () {
   var ENDPOINT = 'https://zfqzajshbjfmflbttabq.supabase.co/functions/v1/lead';
 
+  // Shaun's six questions (Dec 2026), each asked for their benefit, then the visit day and how to reach them.
+  // "What are you dreaming of?" only shows on the stand-alone page, where swim spas and mini pools come in too.
   var STEPS = [
     { id: 'kind', title: 'What are you dreaming of?', sub: 'Pick the one that feels closest. You can change your mind later.',
-      type: 'single', options: [
+      type: 'single', showIf: function () { return !embedded && !fromModel; }, options: [
         { v: 'hot_tub', l: 'A hot tub', d: 'Soak, unwind and reconnect' },
         { v: 'swim_spa', l: 'A swim spa', d: 'Swim, train and soak in one' },
         { v: 'mini_pool', l: 'A mini pool', d: 'Summer at home, without the full dig' },
         { v: 'unsure', l: "I'm not sure yet", d: "That's what we're here for" }
       ] },
-    { id: 'people', title: "Who's soaking with you?", sub: 'Think about a normal night, not the biggest party of the year.',
-      type: 'single', options: [
-        { v: '1', l: 'Just me' },
-        { v: '2', l: 'The two of us' },
-        { v: '3-4', l: 'A family of three or four' },
-        { v: '5+', l: 'Five or more', d: 'Big family, friends over often' }
-      ] },
-    { id: 'use', title: 'What does your Zen Time look like?', sub: 'Choose as many as you like.',
-      type: 'multi', options: [
-        { v: 'unwind', l: 'Unwinding after work' },
-        { v: 'family', l: 'Family night' },
-        { v: 'date', l: 'Date night' },
-        { v: 'recovery', l: 'Sore muscles and recovery' },
-        { v: 'sleep', l: 'Sleeping better' },
-        { v: 'swim', l: 'Swimming and exercise' },
-        { v: 'friends', l: 'Having friends over' }
-      ] },
-    { id: 'often', title: 'How often do you picture using it?',
-      type: 'single', options: [
-        { v: 'nightly', l: 'Most nights' },
-        { v: 'weekly', l: 'A few times a week' },
-        { v: 'weekends', l: 'Mostly weekends' },
-        { v: 'unsure', l: 'Not sure yet' }
-      ] },
-    { id: 'seat', title: 'Lounger, or all seats?', sub: 'A lounger lets you stretch right out. All seats fits more people face to face.',
-      type: 'single', showIf: function (a) { return a.kind === 'hot_tub' || a.kind === 'unsure'; }, options: [
-        { v: 'lounger', l: 'I want a lounger' },
-        { v: 'seats', l: 'All seats, room for everyone' },
-        { v: 'unsure', l: 'Help me decide' }
-      ] },
-    { id: 'tier', title: 'How do you like to buy?', sub: "Think about how you'd choose a car or a TV. There's no wrong answer.",
-      type: 'single', options: [
-        { v: 'good', l: 'Keep it simple', d: 'Solid and reliable, without the extras' },
-        { v: 'better', l: 'A comfortable middle', d: 'More comfort and a few nice extras' },
-        { v: 'best', l: 'The best of everything', d: 'The cleanest water and every feature' }
-      ] },
-    { id: 'place', title: 'Where will it go?',
+    { id: 'place', title: 'Where do you picture your new hot tub going?',
+      sub: 'Picture yourself stepping in after a long day. Knowing the spot lets us plan the easiest way to get it there and set it up for you.',
       type: 'single', options: [
         { v: 'deck', l: 'On a deck' },
         { v: 'patio', l: 'On a patio or concrete pad' },
-        { v: 'ground', l: 'On the lawn or gravel', d: "We'll talk about a good base" },
+        { v: 'ground', l: 'On the lawn or gravel', d: "We'll help you with a good base" },
         { v: 'covered', l: 'Under a cover or indoors' },
-        { v: 'unsure', l: 'Not sure yet' }
+        { v: 'unsure', l: 'Not sure yet', d: "We'll find the best spot together" }
       ] },
-    { id: 'power', title: 'Is there power where it will go?',
+    { id: 'people', title: 'On average, how many people will be in it at once?',
+      sub: 'Think of a normal night, not the biggest party of the year. It helps us find you a tub where everyone has a seat they love.',
       type: 'single', options: [
-        { v: 'existing', l: 'Yes, an old hot tub line is already there' },
-        { v: 'outlet', l: 'Just a regular outlet nearby' },
-        { v: 'none', l: 'No power there yet' },
-        { v: 'unsure', l: "I don't know" }
+        { v: '1-2', l: 'Just me, or the two of us' },
+        { v: '3-4', l: 'Three or four' },
+        { v: '5+', l: 'Five or more' }
       ] },
-    { id: 'line', title: 'Do you know how big the line is?', sub: 'It is usually written on the breaker in your panel. Older tubs often used 40 amp, most spas today use 50 amp.',
-      type: 'single', showIf: function (a) { return a.power === 'existing'; },
-      other: 'other', otherLabel: 'Something else', otherHint: 'For example, 30 amp',
-      options: [
-        { v: '40', l: '40 amp' },
-        { v: '50', l: '50 amp' },
-        { v: '60', l: '60 amp' },
-        { v: 'other', l: 'Something else' },
-        { v: 'unsure', l: "I don't know" }
+    { id: 'seat', title: 'Do you prefer a lounger, or no lounger?',
+      sub: 'A lounger lets you stretch right out, with jets from your shoulders to your feet. Without one, everyone sits up, face to face.',
+      type: 'single', showIf: function (a) { return a.kind !== 'swim_spa' && a.kind !== 'mini_pool'; }, options: [
+        { v: 'lounger', l: 'A lounger, please' },
+        { v: 'seats', l: 'No lounger, all seats' },
+        { v: 'unsure', l: 'Help me decide' }
       ] },
-    { id: 'when', title: 'When would you like to start your Zen Time?',
-      type: 'single', other: 'other', otherLabel: 'Other', otherHint: 'For example, before summer',
-      options: [
-        { v: 'asap', l: 'As soon as possible' },
-        { v: 'weeks', l: 'In the next few weeks' },
-        { v: 'months', l: 'In the next few months' },
-        { v: 'other', l: 'Other' }
+    { id: 'first', title: 'Will this be your first hot tub?',
+      sub: 'Either way is great. It tells us how much to walk you through, so owning it feels easy from day one.',
+      type: 'single', options: [
+        { v: 'yes', l: 'Yes, my first one' },
+        { v: 'no', l: "No, I've owned one before", d: "We'll make sure this one is better" }
+      ] },
+    { id: 'longing', title: 'How long have you wanted a hot tub?',
+      sub: 'It helps us understand what matters to you, and how soon you would like to be enjoying it.',
+      type: 'single', options: [
+        { v: 'new', l: 'I just started thinking about it' },
+        { v: 'months', l: 'A few months' },
+        { v: 'year', l: 'About a year' },
+        { v: 'years', l: "Years. It's time." }
+      ] },
+    { id: 'power', title: 'Do you have electrical set up where it will go?',
+      sub: 'No problem if not. Our electrician, Gerry Jansen, can set it up for you, and knowing now saves you a step later.',
+      type: 'single', options: [
+        { v: 'existing', l: "Yes, there's a hot tub line" },
+        { v: 'outlet', l: 'Just a regular outlet' },
+        { v: 'none', l: 'Not yet' },
+        { v: 'unsure', l: "I'm not sure" }
       ] },
     { id: 'visit', title: 'When could I come see your backyard?',
       sub: "Your free backyard visit takes about 30 minutes. I look at where it goes, how we get it there and your power, then help you choose the right one. I'll call to confirm the time.",
@@ -102,25 +80,8 @@
   }
 
   var answers = {};
-  // Came from How we deliver Zen with a choice of what they want most? Tick it on the Zen Time question.
-  (function () {
-    try {
-      var use = new URLSearchParams(location.search).get('use');
-      var ok = STEPS.filter(function (s) { return s.id === 'use'; })[0].options.some(function (o) { return o.v === use; });
-      if (ok) answers.use = [use];
-    } catch (e) {}
-  })();
-  // Built into the end of How we deliver Zen? Use what they picked as most important on the way through.
+  // Built into the end of How we deliver Zen?
   var embedded = !!document.querySelector('main.hz #fzForm');
-  var GOALUSE = { sleep: 'sleep', muscles: 'recovery', together: 'family', escape: 'unwind', all: ['unwind', 'family', 'recovery', 'sleep'] };
-  var touchedUse = false;
-  if (embedded) {
-    try { var g0 = GOALUSE[localStorage.getItem('az-goal') || '']; if (g0 && !answers.use) answers.use = [].concat(g0); } catch (e) {}
-    document.addEventListener('az-goal', function (e) {
-      if (touchedUse) return;
-      if (e.detail && e.detail.length) answers.use = [].concat(e.detail); else delete answers.use;
-    });
-  }
   var cameFrom = (function () { try { return (new URLSearchParams(location.search).get('from') || '').replace(/[^a-z]/g, '').slice(0, 20); } catch (e) { return ''; } })();
   // Came from a model page? Remember which tub caught their eye.
   var fromModel = (function () { try { return (new URLSearchParams(location.search).get('model') || '').replace(/[^a-z-]/g, '').slice(0, 30); } catch (e) { return ''; } })();
@@ -203,7 +164,6 @@
         inp.addEventListener('change', function () {
           if (s.type === 'multi') {
             answers[s.id] = Array.prototype.map.call(stage.querySelectorAll('input[name="' + s.id + '"]:checked'), function (x) { return x.value; });
-            if (s.id === 'use') touchedUse = true;
           } else {
             answers[s.id] = inp.value;
           }
@@ -293,15 +253,15 @@
   // Which hot tub fits their answers best, and the step up from it.
   function picks(a) {
     if (a.kind === 'swim_spa' || a.kind === 'mini_pool') return null;
-    var series = a.tier === 'best' ? 'three' : (a.tier === 'good' && a.power === 'outlet') ? 'one' : 'two';
-    var p = a.people, seat = a.seat || 'unsure', small = p === '1' || p === '2', big = p === '5+';
+    var series = 'two'; // Series Two is the one we recommend most; the step up shows Series Three
+    var p = a.people, seat = a.seat || 'unsure', small = p === '1-2', big = p === '5+';
     var fit;
     if (series === 'one') {
       fit = small ? (seat === 'seats' ? 'brook' : 'zephyr') : big ? (seat === 'seats' ? 'cove' : 'cypress') : (seat === 'lounger' ? 'zephyr' : 'cypress');
     } else if (series === 'two') {
       if (small) fit = seat === 'seats' ? 'harmony' : 'sierra';
       else if (big) fit = seat === 'seats' ? 'calma' : 'aspen';
-      else fit = has(a, 'use', 'recovery') ? 'aspen' : seat === 'lounger' ? 'harmony' : 'eden';
+      else fit = seat === 'lounger' ? 'harmony' : seat === 'seats' ? 'calma' : 'eden';
     } else {
       if (small) fit = 'cascade';
       else if (big) fit = seat === 'seats' ? 'solstice' : 'zenith';
@@ -311,7 +271,7 @@
   }
 
   function whoFor(a) {
-    return { '1': 'you', '2': 'the two of you', '3-4': 'your family', '5+': 'everyone' }[a.people] || 'everyone';
+    return { '1-2': 'the two of you', '3-4': 'your family', '5+': 'everyone' }[a.people] || 'everyone';
   }
 
   // Why this one, in their own words back to them.
@@ -321,10 +281,11 @@
     if (a.seat === 'lounger') r.push(t.layout + ', so you can stretch right out');
     else if (a.seat === 'seats') r.push(t.layout + ', so everyone faces each other and talks');
     else r.push(t.layout);
-    if (has(a, 'use', 'recovery')) r.push(t.jets + ' jets for sore muscles at the end of the day');
-    if (t.s === 'two') r.push('two pumps on a dedicated 60 amp line, so the heater and jets run at full power together, even on a cold night');
-    if (t.s === 'three') r.push('programmable massage and real-time water monitoring, because you told us you want the best of everything');
-    if (t.s === 'one') r.push('it runs on a standard outlet, the simplest way to start');
+    if (t.s === 'two') r.push('two pumps on a dedicated 60 amp line, which means the heater and jets run at full power together, even on a cold night');
+    if (t.s === 'three') r.push('programmable massage and real-time water monitoring, which means the water looks after itself');
+    if (a.power === 'outlet' || a.power === 'none') r.push('it needs a 60 amp line, and our electrician Gerry Jansen can set that up for you');
+    if (a.first === 'yes') r.push('your first hot tub, so we set it up and walk you through everything on delivery day');
+    if (a.first === 'no') r.push("you've owned one before, so you'll feel the difference in the massage and the water right away");
     return r;
   }
 
@@ -353,7 +314,10 @@
     var parts = [];
     if (a.seat === 'lounger') parts.push('wants a lounger');
     if (a.seat === 'seats') parts.push('wants all seats');
-    if (a.power === 'existing' && a.line) parts.push(a.line === 'other' ? 'existing line: ' + (a.line_other || 'other size') : a.line === 'unsure' ? 'existing line, size unknown' : 'existing ' + a.line + ' amp line');
+    if (a.first === 'yes') parts.push('first hot tub');
+    if (a.first === 'no') parts.push('has owned one before');
+    if (a.longing) parts.push('wanted one: ' + labelFor('longing', a.longing).toLowerCase());
+    if (a.power) parts.push('power: ' + labelFor('power', a.power).toLowerCase());
     if (a.kind === 'unsure') parts.push('unsure of product type, start with a conversation');
     var pk = picks(a);
     if (pk) parts.unshift('Shown on screen: ' + TUBS[pk.fit].name + ' (best fit, ' + SERIES[TUBS[pk.fit].s].name + ') and ' + TUBS[pk.up].name + ' (' + (TUBS[pk.fit].s === 'three' ? 'also worth sitting in' : 'one series up') + ')');
@@ -383,8 +347,6 @@
     if (embedded) {
       a.source = 'presentation' + (cameFrom ? '_' + cameFrom : '');
       readable['Came from'] = 'How we deliver Zen' + (cameFrom === 'noah' ? ', sent by Noah' : cameFrom === 'fbad' ? ', from a Facebook ad' : cameFrom ? ', from ' + cameFrom : '');
-      var GW = { sleep: 'Better sleep', muscles: 'Relief for sore muscles', together: 'Time together', escape: 'A quiet escape', all: 'All of it' };
-      try { var gw = GW[localStorage.getItem('az-goal') || '']; if (gw) readable['What they want most'] = gw; } catch (e) {}
       var sec = document.getElementById('find-your-zen');
       if (sec && sec.dataset.ans) readable['Finished the presentation'] = 'Yes, tapped Find mine';
     }
