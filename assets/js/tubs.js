@@ -87,22 +87,54 @@
     if (next) next.addEventListener('click', function () { step(1); });
   });
 
-  // Tap a photo to see it large
+  // Tap a photo to see it large, then step through the rest with the arrows, arrow keys or a swipe.
   var lb = document.getElementById('lightbox');
   if (lb) {
     var lbImg = lb.querySelector('img');
-    var lastBtn = null;
+    var items = Array.prototype.slice.call(document.querySelectorAll('.gal-item'));
+    var lastBtn = null, at = 0;
+    var mk = function (cls, label, svg) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'lb-nav ' + cls; b.setAttribute('aria-label', label);
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="' + svg + '" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      lb.appendChild(b); return b;
+    };
+    var prev = mk('lb-prev', 'Previous photo', 'M15 5l-7 7 7 7');
+    var next = mk('lb-next', 'Next photo', 'M9 5l7 7-7 7');
+    var count = document.createElement('p'); count.className = 'lb-count'; lb.appendChild(count);
+    var show = function (i) {
+      if (!items.length) return;
+      at = (i + items.length) % items.length;
+      var b = items[at];
+      lbImg.src = b.getAttribute('data-full');
+      var inner = b.querySelector('img'); lbImg.alt = inner ? inner.alt : '';
+      count.textContent = (at + 1) + ' of ' + items.length;
+      var many = items.length > 1; prev.hidden = next.hidden = count.hidden = !many;
+      var pre = new Image(); pre.src = items[(at + 1) % items.length].getAttribute('data-full');
+    };
     var close = function () { lb.hidden = true; document.body.style.overflow = ''; if (lastBtn) lastBtn.focus(); };
-    document.querySelectorAll('.gal-item').forEach(function (b) {
+    items.forEach(function (b, i) {
       b.addEventListener('click', function () {
         lastBtn = b;
-        lbImg.src = b.getAttribute('data-full');
+        show(i);
         lb.hidden = false;
         document.body.style.overflow = 'hidden';
         lb.querySelector('.lb-close').focus();
       });
     });
+    prev.addEventListener('click', function (e) { e.stopPropagation(); show(at - 1); });
+    next.addEventListener('click', function (e) { e.stopPropagation(); show(at + 1); });
     lb.addEventListener('click', function (e) { if (e.target === lb || e.target.classList.contains('lb-close')) close(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !lb.hidden) close(); });
+    document.addEventListener('keydown', function (e) {
+      if (lb.hidden) return;
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowLeft') show(at - 1);
+      else if (e.key === 'ArrowRight') show(at + 1);
+    });
+    var sx = null, sy = 0;
+    lb.addEventListener('touchstart', function (e) { var t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
+    lb.addEventListener('touchend', function (e) {
+      if (sx == null) return; var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) show(at + (dx < 0 ? 1 : -1));
+    }, { passive: true });
   }
 })();
