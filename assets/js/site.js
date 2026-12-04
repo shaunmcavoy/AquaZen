@@ -53,3 +53,18 @@
     document.querySelector('[data-rail-next]').addEventListener('click', function () { step(1); });
   }
 })();
+
+/* Homepage hero: the same grow-in as the series pages (tubs.js does it there) */
+(function () {
+  var hero = document.querySelector('.home-hero');
+  if (!hero || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var ticking = false;
+  function upd() {
+    ticking = false;
+    var r = hero.getBoundingClientRect(), total = hero.offsetHeight - window.innerHeight;
+    var p = total <= 0 ? (r.top < 0 ? 1 : 0) : Math.max(0, Math.min(1, -r.top / total));
+    hero.style.setProperty('--p', p.toFixed(4));
+  }
+  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
+  window.addEventListener('resize', upd); upd();
+})();
