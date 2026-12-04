@@ -68,3 +68,16 @@
   window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(upd); } }, { passive: true });
   window.addEventListener('resize', upd); upd();
 })();
+
+/* Homepage reveals: stripes and tiles come in as they scroll into view */
+(function () {
+  var els = document.querySelectorAll('.az-stripes, [data-reveal]');
+  if (!els.length) return;
+  if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    Array.prototype.forEach.call(els, function (el) { el.classList.add('in'); }); return;
+  }
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold: 0.2 });
+  Array.prototype.forEach.call(els, function (el) { io.observe(el); });
+})();

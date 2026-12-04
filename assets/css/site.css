@@ -1067,3 +1067,29 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .home-hero .s-name{font-size:clamp(52px,9vw,112px)}
 .home-hero .s-head{color:#f5f5f7;font-weight:600}
 .home-hero .hero-ctas{margin-top:26px;justify-content:center}
+/* Homepage zing: the logo's colour stripes sweep in from the side; tiles slide in one by one with a colour bar */
+.az-stripes{display:grid;gap:5px;width:min(220px,46vw);margin:0 auto 34px}
+.az-stripes i{display:block;height:6px;border-radius:3px;transform-origin:left center;transform:scaleX(0);transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.az-stripes i:nth-child(1){background:var(--red);transition-delay:0s}
+.az-stripes i:nth-child(2){background:var(--orange);transition-delay:.08s}
+.az-stripes i:nth-child(3){background:var(--yellow);transition-delay:.16s}
+.az-stripes i:nth-child(4){background:var(--teal);transition-delay:.24s}
+.az-stripes i:nth-child(5){background:var(--deep);transition-delay:.32s}
+.az-stripes.az-right i{transform-origin:right center}
+.az-stripes.in i{transform:scaleX(1)}
+.h4t{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.06)}
+.h4t::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--c,var(--teal));transform:scaleY(0);transform-origin:top;transition:transform .7s cubic-bezier(.2,.8,.2,1) calc(var(--i,0) * .12s + .25s)}
+.h4t::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 80% at 0% 0%,color-mix(in srgb,var(--c,#6eaa8f) 22%,transparent),transparent 60%);opacity:0;transition:opacity 1s ease calc(var(--i,0) * .12s + .3s);pointer-events:none}
+[data-reveal] .h4t{opacity:0;transform:translateX(-48px);transition:opacity .7s ease calc(var(--i,0) * .12s),transform .8s cubic-bezier(.2,.8,.2,1) calc(var(--i,0) * .12s)}
+[data-reveal].in .h4t{opacity:1;transform:none}
+[data-reveal].in .h4t::before{transform:scaleY(1)}
+[data-reveal].in .h4t::after{opacity:1}
+.h4t > *{position:relative;z-index:1}
+.h4t .h4n{background:var(--c,#fff);color:#000}
+.h4t:hover{transform:translateY(-3px)!important;transition:transform .25s ease}
+.home-bridge[data-reveal]{opacity:0;transform:translateY(20px);transition:opacity .8s ease .2s,transform .8s ease .2s}
+.home-bridge[data-reveal].in{opacity:1;transform:none}
+@media (prefers-reduced-motion: reduce){
+  .az-stripes i,[data-reveal] .h4t,.h4t::before,.home-bridge[data-reveal]{transition:none!important;transform:none!important;opacity:1!important}
+  .h4t::after{opacity:1}
+}
