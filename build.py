@@ -47,12 +47,12 @@ def header():
     tub_cols = ""
     for se in SERIES:
         items = "".join(
-            f'<li><a href="/hot-tubs/{se["slug"]}/{k}/">{e(MODELS[k]["name"])}<span>{MODELS[k]["people"]} people &middot; {MODELS[k]["jets"]} jets</span></a></li>'
+            f'<li><a href="/hot-tubs/{se["slug"]}/{k}/">{e(MODELS[k]["name"])}<span>{MODELS[k]["people"]} seats &middot; {MODELS[k]["jets"]} jets</span></a></li>'
             for k in se["models"]
         )
         tub_cols += f"""<div class="mega-col">
           <a class="mega-head" href="/hot-tubs/{se['slug']}/">{e(se['name'])}</a>
-          <p class="mega-sub">{e(se['range'])} &middot; {e(se['stats'][1][0])} people</p>
+          <p class="mega-sub">{e(se['range'])} &middot; {e(se['stats'][1][0])} seats</p>
           <ul>{items}</ul>
         </div>"""
     sw = DATA["swimspas"]
@@ -282,9 +282,10 @@ def qt(k, m):
 
 
 def seats_line(m):
-    if m["loungers"]:
-        return f'{m["seats"]} seat{"s" if m["seats"] != 1 else ""} + {m["loungers"]} lounger{"s" if m["loungers"] != 1 else ""}'
-    return f'{m["seats"]} seats'
+    """Seats aren't head count (Shaun): every seat is its own massage. The total counts the loungers."""
+    if m.get("loungers"):
+        return f'{m["seats"]} upright + {m["loungers"]} lounger{"s" if m["loungers"] != 1 else ""}'
+    return "all upright"
 
 
 def pkey(kind, name):
@@ -315,11 +316,11 @@ def build_hub():
         <span class="hub-range">{e(s['range'])}</span>
         <span class="hub-name">{e(s['name'])}</span>
         <span class="hub-head">{e(s['headline'])}</span>
-        <span class="hub-meta">{e(s['stats'][1][0])} people &middot; {e(s['stats'][2][0])} jets</span>
+        <span class="hub-meta">{e(s['stats'][1][0])} seats &middot; {e(s['stats'][2][0])} jets</span>
         <span class="hub-go">Explore {e(s['name'])}</span>
       </span>
     </a>"""
-    page = head("Hot tubs | AquaZen", "AquaSolus hot tubs in Burnaby: Series One, Two and Three, for 3 to 7 people.")
+    page = head("Hot tubs | AquaZen", "AquaSolus hot tubs in Burnaby: Series One, Two and Three, with 3 to 7 seats.")
     page += subnav([("Hot tubs", None)])
     page += f"""<main>
 <section class="tub-intro">
@@ -357,10 +358,10 @@ def build_series(s, models=MODELS, base=None, crumbs=None, kind="tub"):
 
     picks = "".join(
         f"""<a class="pick" href="{base}{k}/">
-      <img src="{IMG}{qt(k, m)}.webp" alt="{e(m['name'])} {noun}" loading="lazy">
+      <img src="{IMG}{ov(k, m) if kind == 'tub' else qt(k, m)}.webp" alt="The {e(m['name'])} {noun} from above, showing its seats" loading="lazy">
       <span class="pick-name">{e(m['name'])}</span>
       <span class="pick-tag">{e(m['tag'])}</span>
-      <span class="pick-facts">{m['people']} people &middot; {m['jets']} jets &middot; {e(seats_line(m))}</span>
+      <span class="pick-facts">{m['people']} {'seats' if kind == 'tub' else 'people'} &middot; {m['jets']} jets &middot; {e(seats_line(m))}</span>
       <span class="zen-price zp-card" data-price="{pkey(kind, m['name'])}" hidden></span>
       <span class="pick-go">See the {e(m['name'])}</span>
     </a>"""
@@ -412,7 +413,7 @@ def build_series(s, models=MODELS, base=None, crumbs=None, kind="tub"):
   <div class="wrap">
     <h2 class="h2">Compare {e(s['name'])}</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th scope="col">Model</th><th scope="col">People</th><th scope="col">Seats / loungers</th><th scope="col">Size</th><th scope="col">Water</th><th scope="col">Jets</th><th scope="col">Power</th></tr></thead>
+      <thead><tr><th scope="col">Model</th><th scope="col">Seats</th><th scope="col">Upright / loungers</th><th scope="col">Size</th><th scope="col">Water</th><th scope="col">Jets</th><th scope="col">Power</th></tr></thead>
       <tbody>{rows}</tbody>
     </table></div>
   </div>
@@ -454,7 +455,7 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
     noun = "hot tub" if kind == "tub" else "swim spa"
     swimrow = f'<div><dt>Swim system</dt><dd>{e(m["system"])}</dd><dd class="spec-sub">{e(m["length"])} long</dd></div>' if m.get("system") else ""
     sibs = [(models[x]["name"], f"{base}{x}/", x == k) for x in s["models"]]
-    page = head(f"{m['name']} {noun} | AquaZen", f"The AquaSolus {m['name']} {noun}: {m['tag']} {m['people']} people, {m['jets']} jets. See it at AquaZen in Burnaby.")
+    page = head(f"{m['name']} {noun} | AquaZen", f"The AquaSolus {m['name']} {noun}: {m['tag']} {m['people']} {'seats' if kind == 'tub' else 'people'}, {m['jets']} jets. See it at AquaZen in Burnaby.")
     page += subnav(crumbs + [(s["name"], base), (m["name"], None)], sibs)
 
     photos = m["photos"]
@@ -468,7 +469,7 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
     )
     jetmix = f'<dd class="spec-sub">{e(m["jetmix"])}</dd>' if m["jetmix"] else ""
     others = "".join(
-        f"""<a class="pick pick-sm" href="{base}{x}/"><img src="{IMG}{qt(x, models[x])}.webp" alt="" loading="lazy"><span class="pick-name">{e(models[x]['name'])}</span><span class="pick-facts">{models[x]['people']} people &middot; {models[x]['jets']} jets</span></a>"""
+        f"""<a class="pick pick-sm" href="{base}{x}/"><img src="{IMG}{ov(x, models[x]) if kind == 'tub' else qt(x, models[x])}.webp" alt="" loading="lazy"><span class="pick-name">{e(models[x]['name'])}</span><span class="pick-facts">{models[x]['people']} {'seats' if kind == 'tub' else 'people'} &middot; {models[x]['jets']} jets</span></a>"""
         for x in s["models"] if x != k
     )
 
@@ -487,7 +488,7 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
 
 <section class="m-stats">
   <div class="wrap stats stats-4">
-    <div class="stat"><span class="stat-n">{m['people']}</span><span class="stat-l">people</span></div>
+    <div class="stat"><span class="stat-n">{m['people']}</span><span class="stat-l">{'seats' if kind == 'tub' else 'people'}</span></div>
     <div class="stat"><span class="stat-n">{m['jets']}</span><span class="stat-l">jets</span></div>
     <div class="stat"><span class="stat-n">{m['loungers'] or 'All'}</span><span class="stat-l">{'lounger' + ('s' if m['loungers'] > 1 else '') if m['loungers'] else 'upright seats'}</span></div>
     <div class="stat"><span class="stat-n">{m['gal']}</span><span class="stat-l">US gallons</span></div>
@@ -526,7 +527,7 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
   <div class="wrap">
     <h2 class="h2">Tech specs</h2>
     <dl class="spec-grid">
-      {swimrow}<div><dt>Capacity</dt><dd>{m['people']} people</dd><dd class="spec-sub">{e(seats_line(m))}</dd></div>
+      {swimrow}<div><dt>{'Seats' if kind == 'tub' else 'Capacity'}</dt><dd>{m['people']} {'seats' if kind == 'tub' else 'people'}</dd><dd class="spec-sub">{e(seats_line(m))}</dd></div>
       <div><dt>Jets</dt><dd>{m['jets']} jets</dd>{jetmix}</div>
       <div><dt>Size</dt><dd>{e(m['in'])}</dd><dd class="spec-sub">{e(m['mm'])}, length x width x height</dd></div>
       <div><dt>Water</dt><dd>{m['gal']} US gallons</dd><dd class="spec-sub">{m['l']} litres</dd></div>
@@ -892,7 +893,7 @@ def llms():
         lines.append(f"- [{se['name']} ({se['range']})]({SITE}/hot-tubs/{se['slug']}/): {se['headline']} {se['lede']}")
         for k in se["models"]:
             m = MODELS[k]
-            lines.append(f"  - [{m['name']}]({SITE}/hot-tubs/{se['slug']}/{k}/): {m['tag']} {m['people']} people, {m['jets']} jets, {m['in']}, {m['power']}. Made for {m['fit'][0].lower() + m['fit'][1:]}")
+            lines.append(f"  - [{m['name']}]({SITE}/hot-tubs/{se['slug']}/{k}/): {m['tag']} {m['people']} seats, {m['jets']} jets, {m['in']}, {m['power']}. Made for {m['fit'][0].lower() + m['fit'][1:]}")
     sw = DATA["swimspas"]
     lines += ["", "## Swim spas", f"- {sw['name']} ({sw['range']}): {sw['lede']}"]
     lines += [f"  - {m['name']}: {m['tag']} {m['length']}, {m['people']} people, {m['system']}." for m in SWIM.values()]

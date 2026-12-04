@@ -7,7 +7,7 @@
    "name": "Series One",
    "range": "AquaPure",
    "headline": "Plug in. Find your Zen.",
-   "lede": "Four hot tubs for 4 to 7 people that run on a standard 120V outlet, or a 40 amp line if you have one. The simplest way to start your Zen Time.",
+   "lede": "Four hot tubs with 4 to 7 seats that run on a standard 120V outlet, or a 40 amp line if you have one. The simplest way to start your Zen Time.",
    "hero": "series-one-hero",
    "stats": [
     [
@@ -16,7 +16,7 @@
     ],
     [
      "4 to 7",
-     "people"
+     "seats"
     ],
     [
      "23 to 27",
@@ -67,7 +67,7 @@
    "name": "Series Two",
    "range": "NaturaBalance",
    "headline": "Full power, every night.",
-   "lede": "Five hot tubs for 3 to 7 people with two pumps on a dedicated 60 amp line, so the heater and the jets run at full power together. Made for nightly Zen Time, all year round.",
+   "lede": "Five hot tubs with 3 to 7 seats. Two massage pumps and a circulation pump on a dedicated 60 amp line, which means the heater and the jets run at full power together. Made for nightly Zen Time, all year round.",
    "hero": "series-two-hero",
    "stats": [
     [
@@ -76,22 +76,22 @@
     ],
     [
      "3 to 7",
-     "people"
+     "seats"
     ],
     [
      "38 to 48",
      "jets"
     ],
     [
-     "2",
+     "3",
      "pumps in every tub"
     ]
    ],
    "features": [
     [
      "bro-jets-hand",
-     "Two pumps, full flow",
-     "Two 6 horsepower pumps push a high volume of water through wide plumbing, so every seat gets a deep, soft massage instead of a sharp spray."
+     "Three pumps, full flow",
+     "Two 6 horsepower massage pumps push a high volume of water through wide plumbing, and a circulation pump keeps the water moving through the filter and ozone when the jets are off, so every seat gets a deep, soft massage instead of a sharp spray."
     ],
     [
      "bro-relax",
@@ -128,7 +128,7 @@
    "name": "Series Three",
    "range": "AquaLux",
    "headline": "The peak of Zen.",
-   "lede": "Our most advanced hot tubs. Programmable massage, real-time water monitoring and the full EcoPure water system, in four models for 5 to 7 people.",
+   "lede": "Our most advanced hot tubs. Programmable massage, real-time water monitoring and the full EcoPure water system, in four models with 5 to 7 seats.",
    "hero": "series-three-hero",
    "stats": [
     [
@@ -137,7 +137,7 @@
     ],
     [
      "5 to 7",
-     "people"
+     "seats"
     ],
     [
      "41 to 61",
@@ -232,7 +232,7 @@
   "zephyr": {
    "name": "Zephyr",
    "series": "series-one",
-   "tag": "Two loungers, three seats, room for five.",
+   "tag": "Two loungers and three seats. Five ways to soak.",
    "fit": "Two people who both want to stretch out, with room for the kids or friends.",
    "people": 5,
    "seats": 3,
@@ -394,7 +394,7 @@
     "lead": "Built for two. Two loungers side by side plus a seat, which means you both lie back and float under the sky, every night.",
     "points": [
      "40 jets for just two or three people.",
-     "Two pumps on a dedicated line, so the jets and heater run at full power together.",
+     "Two massage pumps and a circulation pump on a dedicated line, which means full power every night.",
      "A smaller footprint for a smaller space."
     ]
    }
@@ -445,7 +445,7 @@
   "eden": {
    "name": "Eden",
    "series": "series-two",
-   "tag": "Six people, one lounger, 42 jets.",
+   "tag": "Six seats, one of them a lounger, and 42 jets.",
    "fit": "Families of four to six who use the tub most nights.",
    "people": 6,
    "seats": 5,
@@ -486,7 +486,7 @@
   "aspen": {
    "name": "Aspen",
    "series": "series-two",
-   "tag": "Six people, one lounger and 48 jets, the most in Series Two.",
+   "tag": "Six seats, one of them a lounger, and 48 jets, the most in Series Two.",
    "fit": "Anyone who wants the deepest massage in the series, with room for six.",
    "people": 6,
    "seats": 5,
@@ -622,7 +622,7 @@
   "serenity": {
    "name": "Serenity",
    "series": "series-three",
-   "tag": "Six people, a full-length lounger, 49 jets.",
+   "tag": "Six seats, one of them a full-length lounger, and 49 jets.",
    "fit": "Families who want the best water care and a lounger for the end of the day.",
    "people": 6,
    "seats": 5,
@@ -668,7 +668,7 @@
   "zenith": {
    "name": "Zenith",
    "series": "series-three",
-   "tag": "Our largest tub. Seven people, 61 jets.",
+   "tag": "Our largest tub. Seven seats and 61 jets.",
    "fit": "Big families and anyone who wants the most room and the most jets.",
    "people": 7,
    "seats": 6,

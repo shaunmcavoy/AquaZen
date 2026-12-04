@@ -25,7 +25,7 @@
 
   var SERIES_LINE = {
     'series-one': 'Series One plugs into a standard 120V outlet (or a 40 amp line if you have one), so it\'s the simplest way to start.',
-    'series-two': 'Series Two runs two pumps on a dedicated 60 amp line, so the heater and jets run at full power together. We use 56-frame pumps, not 48-frame, with bigger plumbing, so the massage moves a lot of warm water instead of an itchy spray.',
+    'series-two': 'Series Two runs two massage pumps and a circulation pump on a dedicated 60 amp line, so the heater and jets run at full power together. We use 56-frame pumps, not 48-frame, with bigger plumbing, so the massage moves a lot of warm water instead of an itchy spray.',
     'series-three': 'Series Three is our most advanced: programmable massage, real-time water monitoring and the full EcoPure water system, with 56-frame pumps, not 48-frame.'
   };
   var STORY = 'Why I started AquaZen: the reason people want a hot tub is they actually want a place of peace. Twenty minutes a night where nobody\'s on their phone, where you can breathe and actually talk to your family. Too many stores cut corners and skip the best options, then make it up on chemicals and service calls. We sell the best options from day one.';

@@ -277,11 +277,11 @@
   // Why this one, in their own words back to them.
   function whyFit(a, k) {
     var t = TUBS[k], r = [];
-    r.push('Room for ' + t.people + ', so there\'s space for ' + whoFor(a) + ' on a normal night');
+    r.push(t.people + ' seats, which means room for ' + whoFor(a) + ' and a different massage in every seat');
     if (a.seat === 'lounger') r.push(t.layout + ', so you can stretch right out');
     else if (a.seat === 'seats') r.push(t.layout + ', so everyone faces each other and talks');
     else r.push(t.layout);
-    if (t.s === 'two') r.push('two pumps on a dedicated 60 amp line, which means the heater and jets run at full power together, even on a cold night');
+    if (t.s === 'two') r.push('two massage pumps and a circulation pump on a dedicated 60 amp line, which means the heater and jets run at full power together, even on a cold night');
     if (t.s === 'three') r.push('programmable massage and real-time water monitoring, which means the water looks after itself');
     if (a.power === 'outlet' || a.power === 'none') r.push('it needs a 60 amp line, and our electrician Gerry can set that up for you');
     if (a.first === 'yes') r.push('your first hot tub, so we set it up and walk you through everything on delivery day');
@@ -291,7 +291,7 @@
 
   function whyUp(fitKey, upKey) {
     var f = TUBS[fitKey], u = TUBS[upKey];
-    if (f.s === 'one') return 'The same idea in Series Two. Two pumps on a dedicated 60 amp line mean the heater and jets never take turns, so it\'s ready every night, all winter. It\'s the series we recommend most.';
+    if (f.s === 'one') return 'The same idea in Series Two. Two massage pumps and a circulation pump on a dedicated 60 amp line mean the heater and jets never take turns, so it\'s ready every night, all winter. It\'s the series we recommend most.';
     if (f.s === 'two') return 'The same layout in Series Three, with ' + u.jets + ' jets. It adds a programmable massage that runs the sequence you choose, and water monitoring that watches your water for you. If you\'ll be in it most nights, it\'s worth comparing both.';
     return 'Our other Series Three favourite for answers like yours: ' + u.layout + ' and ' + u.jets + ' jets. We\'ll talk through both at your visit.';
   }
