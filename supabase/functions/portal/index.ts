@@ -3191,7 +3191,7 @@ async function route_noah_web(req: Request): Promise<Response> {
   const skipped = !!c.skipped && !c.saw_presentation && page !== "quiz";
   const seen = page === "presentation" || page === "quiz" || !!c.saw_presentation || skipped;
   const lines = [
-    `WEBSITE CHAT. ${WEB_CTX[page]} ${start ? "" : "Your first message (already sent) was your opener: a pattern interrupt and a question. Build on whatever they answer; don't repeat it."}`,
+    `WEBSITE CHAT. ${skipped ? WEB_CTX.site : WEB_CTX[page]} ${start ? "" : "Your first message (already sent) was your opener: a pattern interrupt and a question. Build on whatever they answer; don't repeat it."}`,
     page === "model" && c.model ? `The page: the ${clip(c.model, 40)} (${clip(c.series, 30)}). They may want the price: give it straight (what people normally pay, our price, and the package that's included), then keep going with the process.` : "",
     page === "quiz" && c.picks ? `Their Find your Zen results showed: ${clip(c.picks, 160)}. Their answers: ${clip(c.answers, 900)}. The team will also call them about these, so you can help them choose between the two, answer questions, or sell the one they want right here.` : "",
     page !== "presentation" && c.saw_presentation ? "They've also been through the How we deliver Zen presentation on this website." : "",
