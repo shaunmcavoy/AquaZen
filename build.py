@@ -549,6 +549,11 @@ def build_how():
     page = page.replace('<body class="tubs">', '<body class="tubs how">')
     foot = FOOT.split("</main>", 1)[1].replace('<script src="/assets/js/tubs.js"></script>', '<script src="/assets/js/how.js"></script>\n<script src="/assets/js/finder.js"></script>')
     write("how-we-deliver-zen/index.html", page + body + "\n</main>" + foot)
+    # Private preview of the 8-minute cut (noindex, not in the sitemap): the same scene, a shorter story.
+    pv = os.path.join(ROOT, "src", "how-preview-body.html")
+    if os.path.exists(pv):
+        cut = body.index('<div class="wrap center">\n<img class="hz-cover-mark"')
+        write("how-we-deliver-zen/preview/index.html", page + body[:cut] + open(pv).read() + "\n</main>" + foot)
 
 
 def build_legal():
@@ -770,7 +775,7 @@ def seo():
         full = os.path.join(dirpath, "index.html")
         txt = open(full).read()
         txt = re.sub(r"\n?<!-- seo -->.*?<!-- /seo -->", "", txt, flags=re.S)
-        if path.strip("/").split("/")[0] in APP_DIRS:
+        if path.strip("/").split("/")[0] in APP_DIRS or path.endswith("/preview/"):
             tags = '<!-- seo --><meta name="robots" content="noindex, nofollow"><!-- /seo -->'
         else:
             urls.append(path)
