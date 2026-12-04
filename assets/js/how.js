@@ -289,3 +289,46 @@
   if (reduce) document.documentElement.classList.add('hz-still');
   requestAnimationFrame(render);
 })();
+
+/* ---------- Flash payoffs: "What this means for you" plays one big word at a time as they scroll ----------
+   Tied to scroll, not a timer, so it never makes anyone wait: the next word is one flick away.
+   "which means" travels as one small link between the big words, then the whole line settles in. */
+(function () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var beats = Array.prototype.slice.call(document.querySelectorAll('.how .b-you'));
+  if (!beats.length) return;
+  var items = beats.map(function (b) {
+    var h2 = b.querySelector('h2'), raw = h2.textContent.trim().split(/\s+/), words = [];
+    for (var i = 0; i < raw.length; i++) {
+      if (raw[i].toLowerCase() === 'which' && /^means/i.test(raw[i + 1] || '')) { words.push({ t: 'which ' + raw[i + 1], link: true }); i++; }
+      else words.push({ t: raw[i] });
+    }
+    var stage = document.createElement('p');
+    stage.className = 'flash-word'; stage.setAttribute('aria-hidden', 'true');
+    h2.parentNode.insertBefore(stage, h2);
+    b.classList.add('flash');
+    b.style.setProperty('--w', words.length);
+    return { b: b, stage: stage, words: words, at: -2 };
+  });
+  function tick() {
+    var H = window.innerHeight;
+    items.forEach(function (it) {
+      var r = it.b.getBoundingClientRect(), travel = Math.max(1, r.height - H);
+      var p = Math.min(1, Math.max(0, -r.top / travel)), END = 0.9;
+      var at = p >= END ? -1 : Math.min(it.words.length - 1, Math.floor(p / END * it.words.length));
+      if (at === it.at) return;
+      it.at = at;
+      it.b.classList.toggle('done', at === -1);
+      if (at >= 0) {
+        var w = it.words[at];
+        it.stage.textContent = w.t;
+        it.stage.classList.toggle('link', !!w.link);
+        it.stage.classList.remove('pop'); void it.stage.offsetWidth; it.stage.classList.add('pop');
+      }
+    });
+  }
+  var queued = false;
+  window.addEventListener('scroll', function () { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; tick(); }); } }, { passive: true });
+  window.addEventListener('resize', tick);
+  tick();
+})();

@@ -990,3 +990,19 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .hz-talk{font-size:15px;text-align:center}
 .fz-stock{font-size:14px;font-weight:600;color:#b25000;margin:6px 0 10px}.fz-stock.in{color:#1a7f4b}
 .stock-note{display:inline-block;margin:14px auto 0;padding:8px 14px;border-radius:12px;background:#fff4e5;color:#8a4b00;font-size:15px;font-weight:600}
+/* Flash payoffs (how.js): one big word at a time while they scroll, then the whole line */
+.b-you.flash{min-height:calc(100vh + var(--w,10) * 11vh);align-items:flex-start;padding-top:0}
+.b-you.flash .b-in{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.flash-word{font-size:clamp(64px,9vw,128px)!important;font-weight:800;letter-spacing:-.045em;line-height:1;color:#fff!important;margin:0!important;max-width:none!important;white-space:nowrap}
+.flash-word.link{font-size:clamp(26px,2.6vw,36px)!important;font-weight:600;letter-spacing:.02em;color:var(--yellow)!important}
+.flash-word.pop{animation:flashpop .22s ease-out}
+@keyframes flashpop{from{opacity:.15;transform:scale(.94)}to{opacity:1;transform:none}}
+.b-you.flash h2{display:none}
+.b-you.flash.done .flash-word{display:none}
+.b-you.flash.done h2{display:block;animation:flashpop .4s ease-out}
+@media (max-width:760px){
+  .b-you.flash{min-height:calc(100vh + var(--w,10) * 9vh)}
+  .b-you.flash .b-in{padding-top:40px}
+  .flash-word{font-size:clamp(46px,14vw,72px)!important;white-space:normal}
+  .flash-word.link{font-size:22px!important}
+}
