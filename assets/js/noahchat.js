@@ -183,7 +183,7 @@
       .then(function (r) { if (r.reply) msgs.push({ role: 'noah', text: r.reply }); })
       .catch(function () {})
       .then(function () {
-        if (!msgs.length) msgs.push({ role: 'noah', text: HI + 'Thanks for filling that out' + (ctx.first ? ', ' + ctx.first : '') + '. Shaun will call you to book a backyard visit.\n\nAny questions about the ' + ctx.picks.replace(' and ', ' or the ') + ' before then?' });
+        if (!msgs.length) msgs.push({ role: 'noah', text: HI + 'Thanks for filling that out' + (ctx.first ? ', ' + ctx.first : '') + '. Shaun will call you to book an in-home consultation.\n\nAny questions about the ' + ctx.picks.replace(' and ', ' or the ') + ' before then?' });
         starting = false; busy = false; store('msgs', msgs.slice(-60)); render();
         if (!panel.hidden) input.focus({ preventScroll: true });
       });

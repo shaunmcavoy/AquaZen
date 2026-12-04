@@ -60,14 +60,20 @@
         { v: 'none', l: 'Not yet' },
         { v: 'unsure', l: "I'm not sure" }
       ] },
-    { id: 'visit', title: 'When could I come see your backyard?',
-      sub: "Your free backyard visit takes about 30 minutes. I look at where it goes, how we get it there and your power, then help you choose the right one. I'll call to confirm the time.",
-      type: 'single', options: visitDays() },
+    { id: 'meet', title: 'How would you like to talk it through?',
+      sub: "Either way it's free, and there's no pressure.",
+      type: 'single', options: [
+        { v: 'home', l: 'An in-home consultation', d: "I come to you. We find the best hot tub for you, plan how we'll get it there, and make sure you're ready for delivery day, so there are no surprises." },
+        { v: 'phone', l: 'A phone call first', d: "We'll talk it through, and you can book an in-home consultation whenever you're ready." }
+      ] },
+    { id: 'visit', title: 'Which day suits you for your in-home consultation?',
+      sub: "It takes about 30 minutes. Together we'll find the hot tub that fits you best, plan how we'll get it there, and go over what you need ready for delivery day. Pick a day and I'll call to confirm a time.",
+      type: 'single', showIf: function (a) { return a.meet === 'home'; }, options: visitDays() },
     { id: 'contact', title: 'Last step. Where can we reach you?',
-      sub: "I'll look at your answers myself and call to confirm your backyard visit. No pressure, and no one else sees your details.",
+      sub: "I'll look at your answers myself and call you. No pressure, and no one else sees your details.",
       type: 'contact' }
   ];
-  // The next seven days for the backyard visit, plus "call me first".
+  // The next seven days for the in-home consultation, plus "call me first".
   function visitDays() {
     var out = [], d = new Date();
     for (var i = 1; i <= 7; i++) {
@@ -362,7 +368,7 @@
       first_name: contact.first.trim(), last_name: contact.last.trim(), email: contact.email.trim(),
       phone: contact.phone.trim(), city: contact.city.trim(), best_time: contact.time,
       email_ok: contact.emailOk, newsletter: contact.news, website: contact.website,
-      visit: a.visit && a.visit !== 'call' ? labelFor('visit', a.visit) : '',
+      visit: a.meet === 'home' && a.visit && a.visit !== 'call' ? labelFor('visit', a.visit) : '', meet: a.meet || '',
       answers: a, readable: readable, recommendation: recommend(a), picks: (function () { var pk = picks(a); return pk ? [pk.fit, pk.up] : []; })()
     };
     fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -377,8 +383,9 @@
   }
 
   function visitLine(a, when) {
-    if (a && a.visit && a.visit !== 'call') return 'I\'ll call you' + when + ' to confirm your backyard visit on ' + esc(labelFor('visit', a.visit)) + '.';
-    return 'I\'ll call you' + when + ' to book your backyard visit.';
+    if (a && a.meet === 'phone') return 'I\'ll call you' + when + ' to talk it through.';
+    if (a && a.visit && a.visit !== 'call') return 'I\'ll call you' + when + ' to confirm a time for your in-home consultation on ' + esc(labelFor('visit', a.visit)) + '.';
+    return 'I\'ll call you' + when + ' to set up your in-home consultation.';
   }
   var lastReadable = {};
   function done(a) {
@@ -394,7 +401,7 @@
       h += '<p class="fz-sub">Here\'s where your answers point. Two hot tubs we\'d recommend, because the right tub starts with how you want to live, not with what is on the floor.</p>' +
         '<div class="fz-picks">' + card(pk.fit, 'Your best fit', whyFit(a, pk.fit)) + card(pk.up, three ? 'Also worth a look' : 'One series up', whyUp(pk.fit, pk.up)) + '</div>' +
         '<div class="fz-curious"><h2>What a screen can\'t tell you</h2>' +
-        '<p>Specs only go so far. Whether the ' + esc(TUBS[pk.fit].name) + ' or the ' + esc(TUBS[pk.up].name) + ' is right depends on your space too: where it goes, how we get it there and your power. At a backyard visit we\'ll work that out together, show you the one detail that decides how little time you\'ll spend on your water, and we\'ll tell you honestly what we\'d leave off, so you only pay for what you\'ll use.</p>' +
+        '<p>Specs only go so far. Whether the ' + esc(TUBS[pk.fit].name) + ' or the ' + esc(TUBS[pk.up].name) + ' is right depends on your space too: where it goes, how we get it there and your power. At an in-home consultation we\'ll work that out together, show you the one detail that decides how little time you\'ll spend on your water, and we\'ll tell you honestly what we\'d leave off, so you only pay for what you\'ll use.</p>' +
         '<p>' + visitLine(a, when) + ' Can\'t wait? Call or text <a href="tel:+12363044424">236-304-4424</a>.</p></div>';
     } else {
       h += '<p class="fz-sub">We have your answers. ' + visitLine(a, when) + ' The right choice starts with how you want to live, not with what is on the floor.</p>' +

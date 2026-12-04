@@ -45,8 +45,8 @@
       { h: 'Handmade for the massage you came for.', s: 'AquaSolus hot tubs, sold and delivered by AquaZen.', cta: 'Find your Zen', post: 'Every AquaSolus hot tub is built by hand around one idea: health through water. Find the one that fits you at aquazen.ca.' }
     ] },
     { n: 'Local', hooks: [
-      { h: 'Delivered from Whistler to Hope.', s: 'By our own crew, based in Burnaby.', cta: 'Book a visit', post: 'We deliver with our own crew anywhere from Whistler to Hope. Book a backyard visit and we will work out where it goes and how we get it there.' },
-      { h: 'Let\'s see what fits your backyard.', s: 'We come to you before you order.', cta: 'Book a visit', post: 'Where does it go? How do we get it there? What do you need for power? Book a backyard visit and we will work it out together before you order.' },
+      { h: 'Delivered from Whistler to Hope.', s: 'By our own crew, based in Burnaby.', cta: 'Book a visit', post: 'We deliver with our own crew anywhere from Whistler to Hope. Book an in-home consultation and we will work out where it goes and how we get it there.' },
+      { h: 'Let\'s see what fits your backyard.', s: 'We come to you before you order.', cta: 'Book a visit', post: 'Where does it go? How do we get it there? What do you need for power? Book an in-home consultation and we will work it out together before you order.' },
       { h: 'Not sure which hot tub fits?', s: 'Answer a few quick questions. We will show you the best two.', cta: 'Find your Zen', post: 'Seats, jets, power, space. It is a lot to sort out. Answer a few quick questions at aquazen.ca and we will show you the two hot tubs that fit you best.' },
       { h: 'Twenty years of hot tubs. One honest answer.', s: 'Call or text Shaun at 236-304-4424.', cta: 'Call or text', post: 'I have spent over twenty years in this industry. Ask me anything about hot tubs and you will get a straight answer. Call or text 236-304-4424.' }
     ] }
