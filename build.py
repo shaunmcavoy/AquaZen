@@ -855,7 +855,7 @@ def seo():
                             "s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');"
                             f"fbq('init','{META_PIXEL_ID}');fbq('track','PageView');</script>")
             # Noah, the website chat: at the end of the presentation, after Find your Zen, and on model pages.
-            if path in ("/how-we-deliver-zen/", "/find-your-zen/") or (kind and kind[0] == "model"):
+            if path in ("/", "/how-we-deliver-zen/", "/find-your-zen/") or (kind and kind[0] == "model"):
                 import hashlib
                 v = hashlib.md5(open(os.path.join(ROOT, "assets/js/noahchat.js"), "rb").read()).hexdigest()[:8]
                 if kind and kind[0] == "model":

@@ -1093,3 +1093,11 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
   .az-stripes i,[data-reveal] .h4t,.h4t::before,.home-bridge[data-reveal]{transition:none!important;transform:none!important;opacity:1!important}
   .h4t::after{opacity:1}
 }
+/* "It's 8 minutes" skip line: presentation welcome screen and homepage */
+.hz-skip{margin:28px auto 0;max-width:520px;padding:18px 22px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);text-align:center}
+.hz-skip p{margin:0;color:#d1d1d6;font-size:16px;line-height:1.45}
+.hz-skip b{color:#fff}
+.hz-skip-go{margin-top:10px!important;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.hz-skip-go span{color:#86868b;font-size:14px}
+.hz-skip .link-btn{color:var(--yellow);font-weight:600;font-size:16px;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.hz-skip .link{font-size:16px}

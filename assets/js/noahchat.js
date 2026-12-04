@@ -26,7 +26,7 @@
   }
 
   var msgs = store('msgs') || [];
-  var ctx = { page: page, model: cfg.model || '', series: cfg.series || '', picks: '', answers: '', saw_presentation: !!store('saw') };
+  var ctx = { page: page, model: cfg.model || '', series: cfg.series || '', picks: '', answers: '', saw_presentation: !!store('saw'), skipped: !!store('skipped') };
   var greeting = '', openerKey = '', price = null;
   // The opener is the pattern interrupt (SCP Act One): unexpected, sincere and good to receive, then one question.
   // Main openers (about 4 in 5 visitors): gratitude at the end of the presentation, the price before they ask on a
@@ -58,11 +58,13 @@
   // The hook: what the teaser bubble shows.
   function opener() {
     chooseOpener();
+    if (openerKey === 'skip') return HI + "Short on time? Then you need this more than anyone. Let's get you set up.";
     if (openerKey === 'thanks') return HI + 'Thank you for going all the way through that. It was a lot to take in.';
     if (openerKey === 'price') return HI + "You're probably wondering about price, so here it is: the " + cfg.model + ' is ' + money(price.sale) + ' right now, normally ' + money(price.msrp) + ', with every upgrade, delivery, a cover lifter and steps included.';
     return HI + 'Did you know that ' + FACTS[openerKey.slice(5)];
   }
   function question() {
+    if (openerKey === 'skip') return 'Who will be in it with you most nights?';
     if (openerKey === 'thanks') return "What's one thing you'd still like to know?";
     if (openerKey === 'price') return 'What else would help you decide?';
     if (page === 'presentation') return 'What stood out most for you in the presentation?';
@@ -186,5 +188,16 @@
         if (!panel.hidden) input.focus({ preventScroll: true });
       });
   }
-  window.AZNoah = { open: function () { toggle(true); } };
+  // "Don't have 8 minutes?" (presentation welcome screen and homepage): skip the presentation and let Noah lead the sale.
+  function skip() {
+    store('skipped', 1); ctx.skipped = true;
+    if (!msgs.length) { openerKey = 'skip'; greeting = greet(); }
+    try { if (window.fbq) fbq('trackCustom', 'SkippedToNoah'); } catch (e) {}
+    show(false); toggle(true);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-noah-skip]');
+    if (b) { e.preventDefault(); skip(); }
+  });
+  window.AZNoah = { open: function () { toggle(true); }, skip: skip };
 })();

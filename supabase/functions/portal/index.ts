@@ -3188,12 +3188,14 @@ async function route_noah_web(req: Request): Promise<Response> {
   const c = b.ctx && typeof b.ctx === "object" ? b.ctx : {};
   const page = ["presentation", "quiz", "model"].includes(String(c.page)) ? String(c.page) : "site";
   const clip = (x: unknown, n = 120) => String(x ?? "").replace(/[\r\n]+/g, " ").slice(0, n);
-  const seen = page === "presentation" || page === "quiz" || !!c.saw_presentation;
+  const skipped = !!c.skipped && !c.saw_presentation && page !== "quiz";
+  const seen = page === "presentation" || page === "quiz" || !!c.saw_presentation || skipped;
   const lines = [
     `WEBSITE CHAT. ${WEB_CTX[page]} ${start ? "" : "Your first message (already sent) was your opener: a pattern interrupt and a question. Build on whatever they answer; don't repeat it."}`,
     page === "model" && c.model ? `The page: the ${clip(c.model, 40)} (${clip(c.series, 30)}). They may want the price: give it straight (what people normally pay, our price, and the package that's included), then keep going with the process.` : "",
     page === "quiz" && c.picks ? `Their Find your Zen results showed: ${clip(c.picks, 160)}. Their answers: ${clip(c.answers, 900)}. The team will also call them about these, so you can help them choose between the two, answer questions, or sell the one they want right here.` : "",
     page !== "presentation" && c.saw_presentation ? "They've also been through the How we deliver Zen presentation on this website." : "",
+    skipped ? "THEY SKIPPED THE PRESENTATION. They tapped \"Don't have 8 minutes?\" because they're short on time, and our line to them was: if you don't have 8 minutes for yourself, you need a hot tub more than anyone. Don't send them back to the presentation. Lead the sale directly and briskly, one step per message: at most two or three fact questions (who's in it most nights, lounger or not, is there power where it goes), then recommend ONE in-stock tub with its price, the Founding Owner Offer and a one-line why, then ask for the sale, or offer to have Shaun call them today (get their first name and phone). If they'd rather call, give 236-304-4424." : "",
     "This is a chat box on aquazen.ca, not Messenger: links to pages on aquazen.ca are fine (they open on the site), but never suggest Messenger. The team can only follow up by phone or email, so when it's natural (a question you can't answer, a call, or a yes) ask for their first name and phone number or email. Count an email as enough for handoff when they'd rather not give a phone number.",
     seen ? NOAH_CLOSE : "",
     t.handed_off_at ? "The team already has their details and will call. Keep helping warmly, and don't ask for their details again." : "",
