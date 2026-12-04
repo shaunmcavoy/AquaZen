@@ -2289,7 +2289,15 @@ async function route_meta_ad(req: Request): Promise<Response> {
   if (!token) return jsonAuth(req, { error: "Meta isn't connected yet." }, 400);
   const b = await req.json().catch(() => ({}));
   const image = okPath(b.image), video = okPath(b.video);
-  if (!image) return jsonAuth(req, { error: "No ad came through." }, 400);
+  // Carousel: 2 to 10 cards, each a photo from our own site (/assets/img/...) with its own headline.
+  // deno-lint-ignore no-explicit-any
+  const cards = (Array.isArray(b.cards) ? b.cards : []).slice(0, 10).map((c: any) => ({
+    src: /^\/assets\/img\/[\w\/.-]+\.(jpg|jpeg|png)$/i.test(String(c?.src)) ? String(c.src) : "",
+    headline: String(c?.headline ?? "").replace(/\s*[—–]\s*/g, ", ").slice(0, 45),
+    description: String(c?.description ?? "").replace(/\s*[—–]\s*/g, ", ").slice(0, 30),
+  })).filter((c: { src: string; headline: string }) => c.src && c.headline);
+  const carousel = cards.length >= 2;
+  if (!image && !carousel) return jsonAuth(req, { error: "No ad came through." }, 400);
   const s = await metaSettings();
   if (!s.adAccount || !s.page) return jsonAuth(req, { error: "Pick your Facebook Page and ad account first." }, 400);
   const headline = String(b.headline ?? "").replace(/\s*[—–]\s*/g, ", ").slice(0, 120);
@@ -2307,13 +2315,27 @@ async function route_meta_ad(req: Request): Promise<Response> {
   const day = new Date().toISOString().slice(0, 10);
   const steps: Record<string, string> = {};
   try {
-    // The image (also the video's cover).
-    const bytes = new Uint8Array(await (await admin().storage.from("ads").download(image)).data!.arrayBuffer());
-    let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    const up = await graph(`${act}/adimages`, token, { bytes: btoa(bin) }, "POST");
-    // deno-lint-ignore no-explicit-any
-    const hash = (Object.values(up.images ?? {})[0] as any)?.hash;
-    if (!hash) throw new Error("Meta didn't accept the image.");
+    const upload = async (bytes: Uint8Array) => {
+      let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const up = await graph(`${act}/adimages`, token, { bytes: btoa(bin) }, "POST");
+      // deno-lint-ignore no-explicit-any
+      const h = (Object.values(up.images ?? {})[0] as any)?.hash;
+      if (!h) throw new Error("Meta didn't accept the image.");
+      return h as string;
+    };
+    // The image (also the video's cover), or every carousel card's photo.
+    let hash = "";
+    const cardHashes: string[] = [];
+    if (carousel) {
+      for (const c of cards) {
+        const r = await fetch(`${SITE_URL}${c.src}`);
+        if (!r.ok) throw new Error(`Couldn't load ${c.src}.`);
+        cardHashes.push(await upload(new Uint8Array(await r.arrayBuffer())));
+      }
+      hash = cardHashes[0];
+    } else {
+      hash = await upload(new Uint8Array(await (await admin().storage.from("ads").download(image)).data!.arrayBuffer()));
+    }
     let videoId = "";
     if (video) videoId = (await graph(`${act}/advideos`, token, { file_url: await signedAdUrl(video), name: headline }, "POST")).id;
 
@@ -2341,6 +2363,10 @@ async function route_meta_ad(req: Request): Promise<Response> {
     const story: Record<string, unknown> = { page_id: s.page };
     if (s.ig) story.instagram_user_id = s.ig;
     if (videoId) story.video_data = { video_id: videoId, image_hash: hash, message, title: headline, call_to_action: cta };
+    else if (carousel) story.link_data = {
+      link, message, multi_share_optimized: false, multi_share_end_card: false, call_to_action: cta,
+      child_attachments: cards.map((c: { headline: string; description: string }, i: number) => ({ link, image_hash: cardHashes[i], name: c.headline, ...(c.description ? { description: c.description } : {}), call_to_action: cta })),
+    };
     else story.link_data = { image_hash: hash, link, message, name: headline, call_to_action: cta };
     const cr = await graph(`${act}/adcreatives`, token, { name: `AquaZen: ${headline}`, object_story_spec: story }, "POST");
     steps.creative = cr.id;
@@ -2355,7 +2381,7 @@ async function route_meta_ad(req: Request): Promise<Response> {
         started = true;
       } catch (e) { startError = (e as Error).message; }
     }
-    await admin().from("meta_sends").insert({ created_by: me.user.id, kind: started ? "ad_started" : "ad", headline, media_path: video || image, result: { ...steps, started, startError } });
+    await admin().from("meta_sends").insert({ created_by: me.user.id, kind: started ? "ad_started" : "ad", headline, media_path: video || image || (carousel ? cards.map((c: { src: string }) => c.src).join(",") : ""), result: { ...steps, started, startError } });
     return jsonAuth(req, { ok: true, started, startError, ...steps, manager: `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${act.replace("act_", "")}&selected_campaign_ids=${camp.id}` });
   } catch (e) {
     // Don't leave a half-built, empty campaign behind: deleting the campaign removes its ad set too.
