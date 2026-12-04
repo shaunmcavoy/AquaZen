@@ -104,3 +104,30 @@
   window.addEventListener('scroll', update, { passive: true });
   update();
 })();
+
+/* Visits from tagged links (?from=fbmp-aspen, fbgrp, noah, fbad ...). The tag is kept for the rest of the
+   visit, so every page they open counts toward the listing, post, chat or ad that sent them. Shown in the
+   evening marketing email. Nothing is recorded for visitors without a tag. */
+(function () {
+  if (!window.fetch) return;
+  var src = '';
+  try {
+    var q = (new URLSearchParams(location.search).get('from') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);
+    if (q.length >= 2) sessionStorage.setItem('azFrom', q);
+    src = q.length >= 2 ? q : (sessionStorage.getItem('azFrom') || '');
+  } catch (e) { return; }
+  if (!src) return;
+  var vid;
+  try { vid = localStorage.getItem('azVid'); if (!vid) { vid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('azVid', vid); } } catch (e) { vid = Math.random().toString(36).slice(2) + Date.now().toString(36); }
+  var URL_ = 'https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/track_visit', KEY = 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz';
+  var page = location.pathname.slice(0, 100), seen = 0, last = Date.now();
+  function tick() { if (document.visibilityState === 'visible') seen += (Date.now() - last) / 1000; last = Date.now(); }
+  function send() {
+    try { fetch(URL_, { method: 'POST', keepalive: true, headers: { apikey: KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_vid: vid, p_src: src, p_page: page, p_seconds: Math.round(seen) }) }).catch(function () {}); } catch (e) {}
+  }
+  send();
+  document.addEventListener('visibilitychange', function () { tick(); if (document.visibilityState === 'hidden') send(); });
+  window.addEventListener('pagehide', function () { tick(); send(); });
+  setInterval(function () { tick(); }, 5000);
+})();

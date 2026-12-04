@@ -2033,6 +2033,54 @@ const tileCell = (label: string, value: string, note: string) =>
   <div style="font-size:12px;color:#6e6e73;margin-top:2px">${note}</div></div></td>`;
 
 // deno-lint-ignore no-explicit-any
+// Who came to the website from a tagged link (site_visits, filled by menu.js): today and the last 7 days,
+// grouped by Marketplace listing, group posts, Messenger chats with Noah and ads.
+function srcLabel(s: string): { group: string; name: string } {
+  const cap = (x: string) => x.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  if (s.startsWith("fbmp")) return { group: "Marketplace", name: s.length > 5 ? cap(s.slice(5)) : "Marketplace" };
+  if (s.startsWith("fbgrp")) return { group: "Group posts", name: s.length > 6 ? `Group post: ${cap(s.slice(6))}` : "Group posts" };
+  if (s === "noah") return { group: "Messenger (Noah)", name: "Links Noah sent" };
+  if (s.startsWith("fbad")) return { group: "Ads", name: "Facebook and Instagram ads" };
+  return { group: "Other links", name: cap(s) };
+}
+async function visitsSection(section: (t: string) => string): Promise<string> {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+  const from = new Date(Date.now() - 6 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+  const { data } = await admin().from("site_visits").select("day, vid, src, page, seconds").gte("day", from).limit(5000);
+  const rows = data ?? [];
+  // deno-lint-ignore no-explicit-any
+  const by: Record<string, { today: Set<string>; week: Set<string>; pres: Set<string>; secs: Record<string, number> }> = {};
+  // deno-lint-ignore no-explicit-any
+  rows.forEach((r: any) => {
+    const k = r.src;
+    const b = by[k] ??= { today: new Set(), week: new Set(), pres: new Set(), secs: {} };
+    b.week.add(r.vid);
+    if (r.day === today) b.today.add(r.vid);
+    if (String(r.page).startsWith("/how-we-deliver-zen")) b.pres.add(r.vid);
+    b.secs[r.vid] = (b.secs[r.vid] ?? 0) + (r.seconds ?? 0);
+  });
+  const keys = Object.keys(by).sort((a, b) => by[b].week.size - by[a].week.size || a.localeCompare(b));
+  let h = section("Who came to the website");
+  if (!keys.length) {
+    return h + `<p style="margin:0;color:#6e6e73">No one has opened a Marketplace, group post, Messenger or ad link yet this week.</p>`;
+  }
+  const allToday = new Set<string>(), allWeek = new Set<string>();
+  keys.forEach((k) => { by[k].today.forEach((v) => allToday.add(v)); by[k].week.forEach((v) => allWeek.add(v)); });
+  h += `<p style="margin:0 0 10px">${allToday.size} ${allToday.size === 1 ? "person" : "people"} today, ${allWeek.size} this week, from your listings, posts, chats and ads.</p>`;
+  const mins = (s: number) => s < 60 ? `${Math.round(s)} sec` : `${Math.round(s / 60)} min`;
+  h += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-collapse:collapse">
+<tr style="color:#6e6e73;font-size:12px;text-transform:uppercase;letter-spacing:.05em"><td style="padding:6px 0">Where from</td><td align="right">Today</td><td align="right">7 days</td><td align="right">Saw the presentation</td><td align="right">Avg time</td></tr>`;
+  let lastGroup = "";
+  for (const k of keys) {
+    const b = by[k], l = srcLabel(k);
+    if (l.group !== lastGroup) { h += `<tr><td colspan="5" style="padding:12px 0 2px;font-weight:700">${escapeHtml(l.group)}</td></tr>`; lastGroup = l.group; }
+    const avg = Object.values(b.secs).reduce((a, c) => a + c, 0) / Math.max(1, b.week.size);
+    h += `<tr style="border-top:1px solid #e8e8ed"><td style="padding:6px 0">${escapeHtml(l.name)}</td><td align="right">${b.today.size}</td><td align="right">${b.week.size}</td><td align="right">${b.pres.size}</td><td align="right">${mins(avg)}</td></tr>`;
+  }
+  h += `</table><p style="font-size:13px;color:#6e6e73;margin:8px 0 0">Counted from the tagged links in your listings, group posts, Noah's messages and ads. One person counts once per day, however many pages they open.</p>`;
+  return h;
+}
+
 async function buildAdReport(): Promise<{ subject: string; html: string; preheader: string } | null> {
   const day = await adStats("today", true);
   if (day.configured === false) return null;
@@ -2123,6 +2171,8 @@ ${tileCell("Ad budget left", cad(f.left), `${cad(f.spent, true)} spent so far`)}
     html += plats.map((p: any, i: number) => `<div style="margin:0 0 10px"><div style="font-weight:600">${PLATFORM_NAME[p.platform] ?? p.platform} <span style="color:#6e6e73;font-weight:400">${cad(p.spend, true)} &middot; ${p.clicks} taps${p.clicks ? ` at ${cad(p.spend / p.clicks, true)}` : ""}</span></div>
   <div style="background:#f5f5f7;border-radius:999px;height:10px;margin-top:4px"><div style="background:${AZ_COLORS[[0, 4, 2, 5][i % 4]]};border-radius:999px;height:10px;width:${Math.max(3, Math.round(p.spend / max * 100))}%"></div></div></div>`).join("");
   }
+
+  html += await visitsSection(section);
 
   // People
   if (o.list.length || handed.length) {
