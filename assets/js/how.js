@@ -275,7 +275,8 @@
     // Words: each block fades with its distance from the middle, and counters run as it arrives
     beats.forEach(function (b) {
       if (!b.inner) return;
-      var r = b.r, c = r.top + r.height / 2, dist = Math.abs(c - H / 2) / H;
+      var r = b.r, fr = b.n.classList.contains('flash') ? b.inner.getBoundingClientRect() : r; // flash payoffs: the sticky inner is what's on screen
+      var c = fr.top + fr.height / 2, dist = Math.abs(c - H / 2) / H;
       b.inner.style.opacity = reduce ? 1 : (1 - smooth(0.22, 0.5, dist)).toFixed(3);
       b.cnt.forEach(function (n) {
         var ab = n.dataset.count.split('-'), u = clamp((H * 0.95 - r.top) / (H * 0.45), 0, 1);
