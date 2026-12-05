@@ -1411,7 +1411,8 @@ function adsBrief(b: any) {
     idea: clean(b.idea, 600), offer: clean(b.offer, 300), audience: clean(b.audience, 200),
     stage: ADS_STAGES[b.stage] ? b.stage : "curiosity",
     imagery: ["photos", "ai", "mix"].includes(b.imagery) ? b.imagery : "photos",
-    photos: Array.isArray(b.photos) ? b.photos.slice(0, 30).map((x: unknown) => clean(x, 40)) : [],
+    photos: Array.isArray(b.photos) ? b.photos.slice(0, 80).map((x: unknown) => clean(x, 40)) : [],
+    chosen: clean(b.chosen, 60),
     layouts: Array.isArray(b.layouts) ? b.layouts.slice(0, 8).map((x: unknown) => clean(x, 60)) : [],
     look: b.look === "creative" ? "creative" : "on brand", style: clean(b.style, 20) || "modern",
   };
@@ -1436,7 +1437,8 @@ function adsBriefText(x: ReturnType<typeof adsBrief>): string {
       : "THE FOUR ADS: the same recipe four ways. Every ad uses the chosen factors and techniques, each with a different execution (a different opener, angle and line).",
     `DESIGN: look is ${x.look}, style is ${x.style}.`,
     x.layouts.length ? `LAYOUTS (pick a key per ad): ${x.layouts.join("; ")}` : "",
-    x.imagery === "photos" ? `IMAGES: use our photos only. Pick by number: ${x.photos.map((p, i) => `${i} ${p}`).join("; ")}`
+    x.chosen ? `IMAGES: Shaun has chosen the photo for every ad: "${x.chosen}". Write each ad to fit that picture. Set photo to 0 and imagePrompt to "".`
+      : x.imagery === "photos" ? `IMAGES: use our photos only. Pick by number, a different photo for each ad, the one that best fits that ad's message (don't default to the first few): ${x.photos.map((p, i) => `${i} ${p}`).join("; ")}`
       : x.imagery === "ai" ? "IMAGES: an AI-generated image for every ad. Write an image prompt for each."
       : `IMAGES: per ad, pick one of our photos by number (${x.photos.map((p, i) => `${i} ${p}`).join("; ")}) or write an AI image prompt, whichever fits the ad better.`,
     "AI IMAGE PROMPTS show settings, moments and feelings (steam rising on a snowy night, a robe on a hook, water close up, a quiet BC backyard at dusk, stars over cedar trees). Never a full hot tub product shot, because an invented tub would misrepresent what we sell; our own photos show the product. No people's faces, no text.",

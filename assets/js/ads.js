@@ -358,6 +358,13 @@
       return '<button type="button" role="radio" aria-checked="' + (i === S.photo) + '" data-i="' + i + '" title="' + AZ.esc(p.n) + '"><img src="' + (p.t || p.src) + '" alt="' + AZ.esc(p.n) + '" loading="lazy"></button>';
     }).join('');
   }
+  function chosenNote() {
+    var n = $('#adChosen'); if (!n) return;
+    if (!S.chosen) { n.hidden = true; return; }
+    n.hidden = false;
+    n.innerHTML = 'Every ad uses <b>' + AZ.esc(photoAt(S.photo).n) + '</b>, including when the AI writes them. <button type="button" class="link-btn" id="adLetAi">Let the AI pick photos instead</button>';
+    $('#adLetAi').onclick = function () { S.chosen = false; chosenNote(); };
+  }
   function buildSets() {
     var html = SETS.map(function (s, i) { return '<button class="chip" type="button" data-set="' + i + '" aria-pressed="' + (!S.aiHooks && i === S.set) + '">' + AZ.esc(s.n) + '</button>'; }).join('');
     if (S.aiHooks) html += '<button class="chip" type="button" data-set="ai" aria-pressed="true">Written by AI</button>';
@@ -614,16 +621,17 @@
   function wire() {
     $('#adPhotos').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      S.photo = +b.dataset.i;
+      S.photo = +b.dataset.i; S.chosen = true;
       $$('#adPhotos button').forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+      chosenNote();
       S.variants.forEach(function (v, i) { v.photo = S.photo; draw(i); });
     });
     $('#adOwnPhoto').addEventListener('change', function (e) {
       var f = e.target.files[0]; if (!f) return;
       shrink(f, 2400).then(function (src) {
         S.own = (S.own || []).concat([{ src: src, n: 'Your photo', fx: 0.5, fy: 0.5 }]);
-        S.photo = PHOTOS.length + S.own.length - 1;
-        buildPhotos();
+        S.photo = PHOTOS.length + S.own.length - 1; S.chosen = true;
+        buildPhotos(); chosenNote();
         S.variants.forEach(function (v, i) { v.photo = S.photo; draw(i); });
       }).catch(function (err) { AZ.toast(err.message); });
       e.target.value = '';
@@ -751,7 +759,8 @@
       purpose: B.purpose, idea: $('#abIdea').value, offer: $('#abOffer').value, audience: $('#abAudience').value,
       factors: B.factors.slice(), techniques: B.techniques.slice(), facts: B.facts, story: $('#abStory').value,
       stage: B.stage, mode: B.mode, imagery: B.imagery, look: S.look === 'creative' ? 'creative' : 'brand', style: S.style,
-      photos: PHOTOS.map(function (p) { return p.n; }), layouts: LAYOUTS.map(function (l) { return l.k + ': ' + l.n; })
+      photos: PHOTOS.map(function (p) { return p.n; }), layouts: LAYOUTS.map(function (l) { return l.k + ': ' + l.n; }),
+      chosen: S.chosen ? (photoAt(S.photo).n || 'Your photo') : ''
     };
   }
   function nameOf(list, k) { var o = list.filter(function (x) { return x.k === k; })[0]; return o ? o.n : k; }
@@ -790,12 +799,13 @@
       S.variants.forEach(function (v, i) {
         var hk = S.aiHooks[i % S.aiHooks.length];
         if (hk.layout && LAYOUTS.some(function (l) { return l.k === hk.layout; })) v.layout = hk.layout;
+        if (S.chosen) { v.photo = S.photo; v.painting = false; return; }
         if (typeof hk.photo === 'number' && hk.photo >= 0 && hk.photo < PHOTOS.length) v.photo = hk.photo;
         v.painting = !!hk.imagePrompt;
       });
       buildVariants();
       $('#adVariants').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      var jobs = S.variants.map(function (v, i) { return { v: v, i: i, prompt: S.aiHooks[i % S.aiHooks.length].imagePrompt }; }).filter(function (j) { return j.prompt; });
+      var jobs = S.chosen ? [] : S.variants.map(function (v, i) { return { v: v, i: i, prompt: S.aiHooks[i % S.aiHooks.length].imagePrompt }; }).filter(function (j) { return j.prompt; });
       msg.textContent = jobs.length ? 'Painting ' + jobs.length + (jobs.length === 1 ? ' AI image' : ' AI images') + '...' : 'Done. Edit anything on the ads below.';
       return pool(jobs, 2, function (j) {
         return AZ.api('ads-image', { prompt: j.prompt }).then(function (res) {
