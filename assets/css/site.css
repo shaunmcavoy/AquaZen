@@ -1094,7 +1094,12 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
   .h4t::after{opacity:1}
 }
 /* "It's 8 minutes" skip line: presentation welcome screen and homepage */
-.hz-skip{margin:28px auto 0;max-width:520px;padding:18px 22px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);text-align:center}
+.hz-eight{margin:36px auto 0;max-width:780px;font-size:clamp(25px,3.2vw,38px);line-height:1.2;font-weight:700;letter-spacing:-.02em;color:#fff;text-wrap:balance}
+.hz-eight b{display:block;font-weight:800}
+.hz-eight span{color:var(--yellow)}
+.hz-eight+.pill{margin-top:26px}
+.hz-skip{margin:22px auto 0;max-width:520px;text-align:center}
+@media (max-width:820px){.hz-eight{order:1;font-size:24px;margin-top:28px}}
 .hz-skip p{margin:0;color:#d1d1d6;font-size:16px;line-height:1.45}
 .hz-skip b{color:#fff}
 .hz-skip-go{margin-top:10px!important;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
