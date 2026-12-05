@@ -177,10 +177,11 @@ def series_overview():
 
 
 def shaun_photo():
-    for ext in ("jpg", "jpeg", "png", "webp"):
-        f = os.path.join(ROOT, "assets", "img", f"shaun.{ext}")
+    # The tall portrait suits the book's full-height panel; the square shaun.jpg is for small circles on the site.
+    for name in ("shaun-portrait.jpg", "shaun.jpg", "shaun.jpeg", "shaun.png", "shaun.webp"):
+        f = os.path.join(ROOT, "assets", "img", name)
         if os.path.exists(f):
-            return f"<div class='portrait' style='background-image:url(../../assets/img/shaun.{ext})'></div>"
+            return f"<div class='portrait' style='background-image:url(../../assets/img/{name});background-position:35% 0%'></div>"
     return "<div class='portrait empty'><span>Shaun&rsquo;s photo goes here</span></div>"
 
 
