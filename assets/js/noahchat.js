@@ -58,13 +58,13 @@
   // The hook: what the teaser bubble shows.
   function opener() {
     chooseOpener();
-    if (openerKey === 'skip') return HI + "Short on time? Then you need this more than anyone. Let's get you set up.";
+    if (openerKey === 'skip') return HI + "Short on time? Then you need this more than anyone. And you picked a good time: we're a new AquaSolus dealer, so our Founding Owners get every available upgrade for their model free, plus delivery, a cover lifter and steps.";
     if (openerKey === 'thanks') return HI + 'Thank you for going all the way through that. It was a lot to take in.';
     if (openerKey === 'price') return HI + "You're probably wondering about price, so here it is: the " + cfg.model + ' is ' + money(price.sale) + ' right now, normally ' + money(price.msrp) + ', with every upgrade, delivery, a cover lifter and steps included.';
     return HI + 'Did you know that ' + FACTS[openerKey.slice(5)];
   }
   function question() {
-    if (openerKey === 'skip') return 'Who will be in it with you most nights?';
+    if (openerKey === 'skip') return 'Want the two things that make these hot tubs worth it, in one minute?';
     if (openerKey === 'thanks') return "What's one thing you'd still like to know?";
     if (openerKey === 'price') return 'What else would help you decide?';
     if (page === 'presentation') return 'What stood out most for you in the presentation?';
