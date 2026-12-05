@@ -52,10 +52,10 @@
   function desc(m) {
     return [
       'Your phone can have the night off.',
-      'We believe everyone deserves a place of peace at home. Twenty minutes in warm water at the end of the day, nowhere else to be, and the people you love right beside you. We call it Zen Time, and it\'s why I started AquaZen.',
-      'How we make sure you get it: too many stores cut corners and skip the best options, then make it up on chemicals and service calls. We do the opposite. Every hot tub is brand new with the best options from day one. We deliver it and install the cover and cover lifter, and you just tell us where you want it. (If a crane is needed, that\'s an extra cost, and we\'ll tell you up front.)',
-      FOUNDING,
-      'Shaun, founder of AquaZen\nCall or text 236-304-4424\n' + SITE.replace('https://', '') + '?from=fbmp-' + m.k
+      'A hot tub should be a place of peace at home, not another chore. That\'s why every AquaZen tub comes with the best options from day one.',
+      'Founding Owner Offer: every upgrade, steps, a cover lifter and delivery included. We install it where you want it (a crane, if needed, is extra).',
+      'How many seats are you after? Send me a message.',
+      'Shaun, AquaZen\n236-304-4424'
     ].join('\n\n');
   }
   function fromPrice(series) {
