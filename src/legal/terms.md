@@ -1,6 +1,6 @@
 ## About these terms
 
-These terms cover your use of the AquaZen website, including the customer portal, the staff portal and online agreement signing ("the services"). The services are provided by Aqua Zen Wellness Consulting, operating as AquaZen, 7049 Russell Ave, Burnaby, BC. By using them, you agree to these terms.
+These terms cover your use of the AquaZen website, including the customer portal, the staff portal and online agreement signing ("the services"). The services are provided by Aqua Zen Wellness Consulting, operating as AquaZen, based in Burnaby, BC. By using them, you agree to these terms.
 
 ## The website
 

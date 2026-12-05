@@ -102,7 +102,7 @@ def header():
       {'<button class="nav-drop" type="button" aria-expanded="false" aria-controls="mega-swim">Swim spas</button>' if SWIM_READY else '<a href="/#water">Swim spas</a>'}
       <a href="/#water">Mini pools</a>
       <a href="/how-we-deliver-zen/">How we deliver Zen</a>
-      <a href="/visit/">Visit</a>
+      <a href="/about-us/">About us</a>
       <a class="nav-signin" href="/login/">Sign in</a>
     </nav>
     <a class="pill pill-sm" href="/find-your-zen/">Find your Zen</a>
@@ -122,7 +122,7 @@ def header():
     {f'<details><summary>Swim spas</summary><ul>{m_swim}<li><a href="/swim-spas/">All swim spas</a></li></ul></details>' if SWIM_READY else '<a href="/#water">Swim spas</a>'}
     <a href="/#water">Mini pools</a>
     <a href="/how-we-deliver-zen/">How we deliver Zen</a>
-    <a href="/visit/">Visit</a>
+    <a href="/about-us/">About us</a>
     <a href="/login/">Sign in <span class="mmenu-sub">Customers and staff</span></a>
     <a class="pill" href="/find-your-zen/">Find your Zen</a>
     <a class="mmenu-call" href="tel:+12363044424">Call or text 236-304-4424</a>
@@ -259,10 +259,10 @@ FOOT = """
   <div class="wrap foot-in">
     <img src="/assets/img/logo-full.png" alt="AquaZen" width="167" height="101" loading="lazy">
     <p class="foot-tag">Your Zen is calling.</p>
-    <p>Aqua Zen Wellness Consulting, operating as AquaZen. 7049 Russell Ave, Burnaby, BC V5J 4R8.</p>
+    <p>Aqua Zen Wellness Consulting, operating as AquaZen. Burnaby, BC.</p>
     <p><a class="plain" href="tel:+12363044424">236-304-4424</a> &nbsp; <a class="plain" href="mailto:shaun@aquazen.ca">shaun@aquazen.ca</a></p>
     <p>Hot tub photos and specifications courtesy of AquaSolus. Confirm details with us before ordering. &copy; 2026 AquaZen.</p>
-    <p><a class="plain" href="/questions/">Hot tub questions</a> &nbsp; <a class="plain" href="/privacy/">Privacy</a> &nbsp; <a class="plain" href="/terms/">Terms</a> &nbsp; <a class="plain" href="/login/">Customer &amp; staff sign-in</a></p>
+    <p><a class="plain" href="/about-us/">About us</a> &nbsp; <a class="plain" href="/questions/">Hot tub questions</a> &nbsp; <a class="plain" href="/privacy/">Privacy</a> &nbsp; <a class="plain" href="/terms/">Terms</a> &nbsp; <a class="plain" href="/login/">Customer &amp; staff sign-in</a></p>
   </div>
 </footer>
 <script src="/assets/js/menu.js"></script>
@@ -740,9 +740,7 @@ STORE = {
     "description": "AquaSolus hot tubs and swim spas in Burnaby, BC, delivered anywhere from Whistler to Hope. The right equipment from day one, honest advice, and care for the life of your tub.",
     "url": SITE + "/", "telephone": "+1-236-304-4424", "email": "shaun@aquazen.ca",
     "image": SITE + "/assets/img/og-aquazen.jpg", "logo": SITE + "/assets/img/icon-512.png",
-    "address": {"@type": "PostalAddress", "streetAddress": "7049 Russell Ave", "addressLocality": "Burnaby",
-                "addressRegion": "BC", "postalCode": "V5J 4R8", "addressCountry": "CA"},
-    "hasMap": MAPS_URL,
+    "address": {"@type": "PostalAddress", "addressLocality": "Burnaby", "addressRegion": "BC", "addressCountry": "CA"},
     "contactPoint": {"@type": "ContactPoint", "telephone": "+1-236-304-4424", "email": "shaun@aquazen.ca",
                      "contactType": "sales", "areaServed": "CA-BC", "availableLanguage": "English"},
     "potentialAction": {"@type": "ReserveAction", "name": "Book a visit", "target": SITE + "/find-your-zen/"},
@@ -868,7 +866,7 @@ def seo():
         txt = txt.replace("</head>", tags + "\n</head>", 1)
         open(full, "w").write(txt)
     today = datetime.date.today().isoformat()
-    pri = lambda u: "1.0" if u == "/" else "0.9" if u in ("/find-your-zen/", "/hot-tubs/", "/questions/", "/visit/") else "0.3" if u in ("/privacy/", "/terms/") else "0.8"
+    pri = lambda u: "1.0" if u == "/" else "0.9" if u in ("/find-your-zen/", "/hot-tubs/", "/questions/", "/about-us/") else "0.3" if u in ("/privacy/", "/terms/") else "0.8"
     sm = "".join(f"<url><loc>{SITE}{u}</loc><lastmod>{today}</lastmod><priority>{pri(u)}</priority></url>\n" for u in sorted(urls))
     open(os.path.join(ROOT, "sitemap.xml"), "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + sm + "</urlset>\n")
     open(os.path.join(ROOT, "robots.txt"), "w").write("User-agent: *\nAllow: /\n" + "".join(f"Disallow: /{d}/\n" for d in APP_DIRS) + f"\nSitemap: {SITE}/sitemap.xml\n")
@@ -878,7 +876,7 @@ def seo():
 def llms():
     """llms.txt: a plain summary of AquaZen for AI assistants (ChatGPT, Claude, Gemini, Perplexity) that read the site."""
     lines = ["# AquaZen", "",
-             "> AquaZen is a hot tub and swim spa store at 7049 Russell Ave, Burnaby, BC V5J 4R8, Canada. Visits are by appointment. It delivers anywhere from Whistler to Hope: " + ", ".join(DELIVERY_AREA) + ". "
+             "> AquaZen is a hot tub and swim spa store based in Burnaby, BC, Canada, owned by Shaun and Tovi. In-home consultations by appointment. It delivers anywhere from Whistler to Hope: " + ", ".join(DELIVERY_AREA) + ". "
              "It sells AquaSolus hot tubs and swim spas, set up with the right equipment from day one, with honest advice "
              "and care for the life of the tub. Founder: Shaun McAvoy, over twenty years in the hot tub industry. "
              "Phone or text 236-304-4424, email shaun@aquazen.ca.", "",
@@ -900,7 +898,7 @@ def llms():
     lines += ["", "## Key pages",
               f"- [Find your Zen]({SITE}/find-your-zen/): answer a few questions and AquaZen recommends a model and books an in-home consultation.",
               f"- [How we deliver Zen]({SITE}/how-we-deliver-zen/): the massage, water flow, double ozonator, energy and insulation.",
-              f"- [Visit]({SITE}/visit/): address, phone, by-appointment visits and the delivery area.",
+              f"- [About us]({SITE}/about-us/): Shaun and Tovi, the owners. Shaun brings the Aqua (over twenty years in the hot tub business), Tovi brings the Zen (yoga, breathwork, meditation and Reiki).",
               f"- [Hot tub questions]({SITE}/questions/): buying, installing in BC (electrical, permits, base, delivery) and owning a hot tub.",
               "", "## Questions people ask"]
     faq = json.load(open(os.path.join(ROOT, "src", "faq.json")))
@@ -911,30 +909,54 @@ def llms():
 
 
 def build_visit():
-    """Visit: the address, phone, appointment-only note, map and delivery area. The page Google Business Profile links to."""
-    page = head("Visit AquaZen | Hot tub store in Burnaby, BC", "Visit AquaZen at 7049 Russell Ave, Burnaby, BC V5J 4R8 by appointment. Call or text 236-304-4424. AquaSolus hot tubs and swim spas, delivered anywhere from Whistler to Hope.")
-    towns = "".join(f"<li>{e(t)}</li>" for t in DELIVERY_AREA)
-    page += f"""<main>
-<section class="tub-intro"><div class="wrap center"><h1 class="display">We come to you.</h1><p class="lede">Our showroom tubs are on their way from AquaSolus, so for now I come to your place. I&rsquo;ll look at where your hot tub would go, how we&rsquo;d get it there and what you need for power, then help you choose the one that fits. Bring the people you&rsquo;ll be soaking with into the conversation. A good decision beats a fast one.</p></div></section>
-<section class="legal visitpage"><div class="wrap prose">
-  <div class="vgrid">
-    <div>
-      <h2>AquaZen</h2>
-      <p class="vaddr">7049 Russell Ave<br>Burnaby, BC V5J 4R8</p>
-      <p><a href="tel:+12363044424">236-304-4424</a> (call or text)<br><a href="mailto:shaun@aquazen.ca">shaun@aquazen.ca</a></p>
-      <p><b>In-home consultations:</b> by appointment. Call or text to book one, often the same week.</p>
-      <p class="vbtns"><a class="pill" href="sms:+12363044424">Text to book an in-home consultation</a> <a class="link" href="{e(MAPS_URL)}">Open in Google Maps</a> &nbsp; <a class="link" href="https://maps.apple.com/?q=7049+Russell+Ave,+Burnaby,+BC+V5J+4R8">Apple Maps</a></p>
-    </div>
-    <div>
-      <h2>We deliver from Whistler to Hope</h2>
-      <p>Our own crew delivers and sets up your hot tub or swim spa anywhere in between, and we look after you just the same wherever home is.</p>
-      <ul class="towns">{towns}</ul>
-    </div>
-  </div>
+    """/visit/ is retired (Dec 5, 2026: no street address on the site for now). Old links and the Google profile land on About us."""
+    page = """<!doctype html><html lang="en-CA"><head><meta charset="utf-8"><title>About us | AquaZen</title>
+<meta name="robots" content="noindex"><link rel="canonical" href="https://aquazen.ca/about-us/">
+<meta http-equiv="refresh" content="0; url=/about-us/"><script>location.replace('/about-us/'+location.search)</script></head>
+<body><p><a href="/about-us/">About us</a></p></body></html>
+"""
+    write("visit/index.html", page)
+
+def build_story():
+    """Our story: Shaun and Tovi, the owners. Shaun brings the Aqua, Tovi brings the Zen."""
+    page = head("About us: Shaun and Tovi | AquaZen", "Meet Shaun and Tovi, the owners of AquaZen in Burnaby. Shaun brings the Aqua: over twenty years in the hot tub business. Tovi brings the Zen: yoga, breathwork, meditation and Reiki.")
+    page += """<main>
+<section class="tub-intro story-hero"><div class="wrap center">
+<p class="eyebrow">About us</p>
+<h1 class="display">Shaun brings the Aqua.<br><span class="zen-y">Tovi brings the Zen.</span></h1>
+<p class="lede">AquaZen is a husband and wife who believe a hot tub should give you something rare: time that&rsquo;s truly yours. One of us makes sure your hot tub is built right. The other makes sure you know how to make it your place of peace.</p>
+</div></section>
+<section class="owners"><div class="wrap">
+<article class="owner">
+<img src="/assets/img/owners/shaun.jpg" alt="Shaun, co-owner of AquaZen" width="720" height="900" loading="lazy">
+<div class="owner-txt">
+<p class="owner-k">The Aqua</p>
+<h2>Shaun</h2>
+<p class="owner-role">Over twenty years in the hot tub business</p>
+<p>Shaun started on the floor, in showrooms and at home shows, talking with families about what they really wanted from a hot tub. Over the next twenty years he ran stores, represented manufacturers and worked alongside dealers, and for the last three years he&rsquo;s helped hot tub stores sell better and treat people better.</p>
+<p>Along the way he kept seeing the same thing. Some stores cut corners and skip the best options, then make it up later on chemicals and service calls. He thinks that&rsquo;s backwards. So he started AquaZen to do the opposite: the best options from day one, which means clean, easy water, a low hydro bill and a massage you actually feel, honest advice on the hot tub that fits you, and care long after delivery.</p>
+<blockquote>&ldquo;If a smaller tub is the better fit, I&rsquo;ll tell you. I&rsquo;d rather you love it than overspend.&rdquo;</blockquote>
+</div>
+</article>
+<article class="owner owner-flip">
+<img src="/assets/img/owners/tovi.jpg" alt="Tovi, co-owner of AquaZen" width="720" height="900" loading="lazy">
+<div class="owner-txt">
+<p class="owner-k">The Zen</p>
+<h2>Tovi</h2>
+<p class="owner-role">Yoga instructor, breathwork practitioner, meditation guide and Reiki healer</p>
+<p>Tovi brings the Zen, and she encourages every AquaZen owner to find theirs. Put down the phone. Step away from the screens, the news and the feeds. Come back to the moment and to your breath, in the healing warmth of your own hot tub.</p>
+<p>She believes owning a hot tub creates a space that&rsquo;s incredibly enjoyable, a place to find a few moments for yourself, with your partner, with your kids, or all on your own. That&rsquo;s what Zen Time is.</p>
+</div>
+</article>
+</div></section>
+<section class="story-why"><div class="wrap narrow center">
+<h2 class="h2">Aqua and Zen. You need both.</h2>
+<p class="lede">The best hot tub in the world doesn&rsquo;t help if you never get in it, and the best intentions don&rsquo;t help if the water&rsquo;s a chore. Shaun makes sure your hot tub is built right from day one. Tovi makes sure it becomes the place you go to breathe. Together, that&rsquo;s your Zen.</p>
+<div class="hero-ctas"><a class="pill" href="/how-we-deliver-zen/">Play the 8-minute presentation</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
 </div></section>
 """
     page += FOOT.format(fz="/find-your-zen/")
-    write("visit/index.html", page)
+    write("about-us/index.html", page)
 
 if __name__ == "__main__":
     build_hub()
@@ -954,6 +976,7 @@ if __name__ == "__main__":
     build_how()
     build_faq()
     build_visit()
+    build_story()
     build_app()
     socials()
     stamp_assets()

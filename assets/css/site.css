@@ -1106,3 +1106,31 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .hz-skip-go span{color:#86868b;font-size:14px}
 .hz-skip .link-btn{color:var(--yellow);font-weight:600;font-size:16px;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .hz-skip .link{font-size:16px}
+
+/* About us: Shaun and Tovi (Dec 2026) */
+.zen-y{color:var(--yellow)}
+.story-hero{padding-bottom:40px}
+.story-hero .eyebrow{color:var(--dim);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:14px;margin:0 0 14px}
+.owners{background:var(--black);padding:40px 0 100px}
+.owner{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:center;width:min(1100px,100%);margin:0 auto 90px}
+.owner:last-child{margin-bottom:0}
+.owner img{width:100%;height:auto;border-radius:28px;display:block}
+.owner-flip img{order:2}
+.owner-k{margin:0;color:var(--yellow);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:14px}
+.owner h2{font-size:clamp(40px,5vw,64px);line-height:1;letter-spacing:-.035em;margin:8px 0 6px;color:#fff}
+.owner-role{margin:0 0 22px;color:#a1a1a6;font-size:17px;font-weight:600}
+.owner-txt p:not(.owner-k):not(.owner-role){font-size:clamp(17px,1.5vw,19px);line-height:1.6;color:#d2d2d7;margin:0 0 16px}
+.owner blockquote{margin:24px 0 0;padding-left:18px;border-left:3px solid var(--yellow);font-size:clamp(19px,1.9vw,23px);line-height:1.4;color:#fff;font-weight:600}
+.story-why{background:var(--paper);color:var(--ink);padding:110px 0}
+.story-why .lede{color:#424245;margin:22px auto 0}
+.story-why .hero-ctas{margin-top:34px}
+.story-why .pill{background:var(--ink);color:#fff}
+.owners-home .oh-faces{display:flex;justify-content:center;margin-bottom:30px}
+.owners-home .oh-faces img{width:120px;height:120px;border-radius:50%;object-fit:cover;border:4px solid var(--black)}
+.owners-home .oh-faces img+img{margin-left:-18px}
+.owners-home .lede{color:#a1a1a6;margin:20px auto 22px;max-width:620px}
+@media (max-width:820px){
+  .owner{grid-template-columns:1fr;margin-bottom:64px}
+  .owner-flip img{order:0}
+  .owner img{max-width:440px;margin:0 auto}
+}

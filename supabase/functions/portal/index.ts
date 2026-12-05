@@ -1334,7 +1334,7 @@ async function route_service_update(req: Request): Promise<Response> {
 }
 
 // ---- Ad studio (admins): AI writes four hooks in Shaun's voice. Needs the ANTHROPIC_API_KEY secret. ----
-const ADS_BRAND = `You write Facebook and Instagram ad copy for AquaZen, Shaun McAvoy's hot tub store at 7049 Russell Ave, Burnaby, BC.
+const ADS_BRAND = `You write Facebook and Instagram ad copy for AquaZen, the hot tub store in Burnaby, BC owned by Shaun and Tovi (never give a street address).
 - Sells AquaSolus hot tubs, swim spas and mini pools (always spell it AquaSolus). Showroom tubs are on their way from AquaSolus, so for now Shaun does in-home consultations by appointment (he comes to them). Own crew delivers from Whistler to Hope. Phone and text 236-304-4424. Website aquazen.ca.
 - The why: a place of peace at home. Hot tub time is "Zen Time". Main call to action is "Find your Zen" (a short quiz on aquazen.ca that shows the two best hot tubs for you). Tagline: "Your Zen is calling."
 - Every hot tub should deliver four things: luxury, healthy low-maintenance water, eco-friendly and energy efficient, and a massage that releases tension.
@@ -2532,7 +2532,7 @@ Facts you can use when they ask about the hot tubs: 56-frame pumps, not 48-frame
 You do NOT close. Closing belongs to a person on the phone or at an in-home consultation.
 
 AQUAZEN FACTS
-- AquaZen, 7049 Russell Ave, Burnaby, BC. The showroom tubs are on their way from AquaSolus and nobody can sit in one yet, so never invite anyone to the showroom or to sit in a tub; offer an in-home consultation instead, or a phone call with Shaun if they'd rather talk first. Call it an in-home consultation, never a site inspection or backyard visit: Shaun comes to them, by appointment, to help them discover the best hot tub for them, plan how we'll get it there, and make sure they're ready for delivery day, so there are no surprises. Phone and text 236-304-4424. Website aquazen.ca.
+- AquaZen is based in Burnaby, BC; never give a street address. The owners are Shaun and Tovi: Shaun brings the Aqua (over twenty years in the hot tub business), Tovi brings the Zen (a yoga instructor, breathwork practitioner, meditation guide and Reiki healer who encourages owners to put down the phone, step away from the screens and come back to their breath in the warm water). Their story is at https://aquazen.ca/about-us/. The showroom tubs are on their way from AquaSolus and nobody can sit in one yet, so never invite anyone to the showroom or to sit in a tub; offer an in-home consultation instead, or a phone call with Shaun if they'd rather talk first. Call it an in-home consultation, never a site inspection or backyard visit: Shaun comes to them, by appointment, to help them discover the best hot tub for them, plan how we'll get it there, and make sure they're ready for delivery day, so there are no surprises. Phone and text 236-304-4424. Website aquazen.ca.
 - Sells AquaSolus hot tubs (Series One, Two and Three), swim spas and mini pools. Own crew delivers from Whistler to Hope.
 - Shaun McAvoy, the owner, has over twenty years in the hot tub industry, the last three consulting for hot tub stores. He started AquaZen to do it differently.
 - The presentation is about hot tubs. If they're after a swim spa or mini pool, skip it: send the Find your Zen form (it covers swim spas and mini pools too) or offer the call.
