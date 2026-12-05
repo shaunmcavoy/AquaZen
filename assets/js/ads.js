@@ -27,7 +27,47 @@
     { src: '/assets/img/aquazen-vacation-treehouse.webp', n: 'Treehouse', fx: 0.6, fy: 0.5 },
     { src: '/assets/img/aquazen-inside-corner.webp', n: 'Jets close up', fx: 0.5, fy: 0.5 },
     { src: '/assets/img/aquazen-aspen-waterfall.webp', n: 'Waterfall', fx: 0.4, fy: 0.5 },
-    { src: '/assets/img/aquazen-interior.webp', n: 'Seats', fx: 0.5, fy: 0.5 }
+    { src: '/assets/img/aquazen-interior.webp', n: 'Seats', fx: 0.5, fy: 0.5 },
+    // Added Dec 2026 from the AquaSolus brochure and lifestyle photos. Add new ones at the end so saved photo numbers stay the same.
+    { src: '/assets/img/ads/lib/couple-sunset.jpg', t: '/assets/img/ads/lib/t/couple-sunset.jpg', n: 'Couple toasting at sunset', fx: 0.5, fy: 0.5 },
+    { src: '/assets/img/ads/lib/man-soaking.jpg', t: '/assets/img/ads/lib/t/man-soaking.jpg', n: 'Man soaking, smiling', fx: 0.55, fy: 0.45 },
+    { src: '/assets/img/ads/lib/woman-relaxing.jpg', t: '/assets/img/ads/lib/t/woman-relaxing.jpg', n: 'Woman relaxing, eyes closed', fx: 0.3, fy: 0.5 },
+    { src: '/assets/img/ads/lib/couple-steps.jpg', t: '/assets/img/ads/lib/t/couple-steps.jpg', n: 'Couple in the tub, garden steps', fx: 0.5, fy: 0.5 },
+    { src: '/assets/img/ads/lib/cover-lift.jpg', t: '/assets/img/ads/lib/t/cover-lift.jpg', n: 'Cover lifter', fx: 0.5, fy: 0.5 },
+    { src: '/assets/img/ads/lib/hand-panel.jpg', t: '/assets/img/ads/lib/t/hand-panel.jpg', n: 'Hand on the control panel', fx: 0.55, fy: 0.35 },
+    { src: '/assets/img/ads/lib/touchscreen.jpg', t: '/assets/img/ads/lib/t/touchscreen.jpg', n: 'Touchscreen', fx: 0.55, fy: 0.45 },
+    { src: '/assets/img/ads/lib/hand-jets.jpg', t: '/assets/img/ads/lib/t/hand-jets.jpg', n: 'Hand on the jets', fx: 0.55, fy: 0.45 },
+    { src: '/assets/img/ads/lib/steps.jpg', t: '/assets/img/ads/lib/t/steps.jpg', n: 'Steps up to the tub', fx: 0.5, fy: 0.6 },
+    { src: '/assets/img/ads/lib/golden-field.jpg', t: '/assets/img/ads/lib/t/golden-field.jpg', n: 'Golden hour, open field', fx: 0.55, fy: 0.6 },
+    { src: '/assets/img/ads/lib/sunset-lawn.jpg', t: '/assets/img/ads/lib/t/sunset-lawn.jpg', n: 'Sunset lawn and deck', fx: 0.45, fy: 0.6 },
+    { src: '/assets/img/ads/lib/garden-deck.jpg', t: '/assets/img/ads/lib/t/garden-deck.jpg', n: 'Garden deck, morning sun', fx: 0.55, fy: 0.6 },
+    { src: '/assets/img/ads/lib/dusk-modern.jpg', t: '/assets/img/ads/lib/t/dusk-modern.jpg', n: 'Dusk, modern home', fx: 0.5, fy: 0.65 },
+    { src: '/assets/img/ads/lib/mountain-stone.jpg', t: '/assets/img/ads/lib/t/mountain-stone.jpg', n: 'Mountains, stone patio', fx: 0.45, fy: 0.6 },
+    { src: '/assets/img/ads/lib/morning-garden.jpg', t: '/assets/img/ads/lib/t/morning-garden.jpg', n: 'Morning sun, garden', fx: 0.3, fy: 0.6 },
+    { src: '/assets/img/ads/lib/mountain-house.jpg', t: '/assets/img/ads/lib/t/mountain-house.jpg', n: 'Mountain house', fx: 0.5, fy: 0.55 },
+    { src: '/assets/img/ads/lib/terrace-view.jpg', t: '/assets/img/ads/lib/t/terrace-view.jpg', n: 'Terrace with a view', fx: 0.5, fy: 0.6 },
+    { src: '/assets/img/ads/lib/walled-garden.jpg', t: '/assets/img/ads/lib/t/walled-garden.jpg', n: 'Walled garden', fx: 0.5, fy: 0.6 },
+    { src: '/assets/img/ads/lib/courtyard.jpg', t: '/assets/img/ads/lib/t/courtyard.jpg', n: 'Courtyard', fx: 0.55, fy: 0.55 },
+    { src: '/assets/img/ads/lib/glass-house.jpg', t: '/assets/img/ads/lib/t/glass-house.jpg', n: 'Glass house lawn', fx: 0.5, fy: 0.6 },
+    { src: '/assets/img/ads/lib/above-patio.jpg', t: '/assets/img/ads/lib/t/above-patio.jpg', n: 'From above, patio', fx: 0.5, fy: 0.5 },
+    { src: '/assets/img/ads/lib/above-forest.jpg', t: '/assets/img/ads/lib/t/above-forest.jpg', n: 'From above, forest', fx: 0.5, fy: 0.5 },
+    { src: '/assets/img/ads/lib/steam-stone.jpg', t: '/assets/img/ads/lib/t/steam-stone.jpg', n: 'Steam, stone wall', fx: 0.5, fy: 0.55 },
+    { src: '/assets/img/ads/lib/sunrise-deck.jpg', t: '/assets/img/ads/lib/t/sunrise-deck.jpg', n: 'Sunrise deck', fx: 0.5, fy: 0.55 },
+    { src: '/assets/img/ads/lib/blue-night.jpg', t: '/assets/img/ads/lib/t/blue-night.jpg', n: 'Blue lights at night', fx: 0.5, fy: 0.6 },
+    { src: '/assets/img/ads/lib/evening-deck.jpg', t: '/assets/img/ads/lib/t/evening-deck.jpg', n: 'Evening deck, lounge chair', fx: 0.45, fy: 0.65 },
+    { src: '/assets/img/ads/lib/golden-deck.jpg', t: '/assets/img/ads/lib/t/golden-deck.jpg', n: 'Golden deck, chairs', fx: 0.5, fy: 0.6 },
+    { src: '/assets/img/ads/lib/garden-above.jpg', t: '/assets/img/ads/lib/t/garden-above.jpg', n: 'Garden from above', fx: 0.45, fy: 0.4 },
+    { src: '/assets/img/ads/lib/patio-towels.jpg', t: '/assets/img/ads/lib/t/patio-towels.jpg', n: 'Patio with towels', fx: 0.4, fy: 0.5 },
+    { src: '/assets/img/ads/lib/lit-dusk.jpg', t: '/assets/img/ads/lib/t/lit-dusk.jpg', n: 'Lit up at dusk', fx: 0.45, fy: 0.6 },
+    { src: '/assets/img/ads/lib/swim-mountains.jpg', t: '/assets/img/ads/lib/t/swim-mountains.jpg', n: 'Swim spa, mountains', fx: 0.45, fy: 0.6 },
+    { src: '/assets/img/ads/lib/swim-lawn.jpg', t: '/assets/img/ads/lib/t/swim-lawn.jpg', n: 'Swim spa on the lawn', fx: 0.55, fy: 0.6 },
+    { src: '/assets/img/ads/lib/swim-deck.jpg', t: '/assets/img/ads/lib/t/swim-deck.jpg', n: 'Swim spa deck', fx: 0.5, fy: 0.6 },
+    { src: '/assets/img/ads/lib/swim-dawn.jpg', t: '/assets/img/ads/lib/t/swim-dawn.jpg', n: 'Swim spa at dawn', fx: 0.5, fy: 0.55 },
+    { src: '/assets/img/ads/lib/mini-meadow.jpg', t: '/assets/img/ads/lib/t/mini-meadow.jpg', n: 'Mini pool, meadow', fx: 0.5, fy: 0.6 },
+    { src: '/assets/img/ads/lib/mini-deck.jpg', t: '/assets/img/ads/lib/t/mini-deck.jpg', n: 'Mini pool deck', fx: 0.4, fy: 0.6 },
+    { src: '/assets/img/ads/lib/jets-water.jpg', t: '/assets/img/ads/lib/t/jets-water.jpg', n: 'Jets in the water', fx: 0.5, fy: 0.5 },
+    { src: '/assets/img/ads/lib/jets-lit.jpg', t: '/assets/img/ads/lib/t/jets-lit.jpg', n: 'Jets lit up', fx: 0.5, fy: 0.5 },
+    { src: '/assets/img/ads/lib/handmade.jpg', t: '/assets/img/ads/lib/t/handmade.jpg', n: 'Handmade in the factory', fx: 0.5, fy: 0.5 }
   ];
 
   // Our own hooks, in Shaun's voice. h: headline, s: supporting line, cta: button, post: text above the ad on Facebook.
@@ -315,7 +355,7 @@
   function buildPhotos() {
     var all = PHOTOS.concat(S.own || []);
     $('#adPhotos').innerHTML = all.map(function (p, i) {
-      return '<button type="button" role="radio" aria-checked="' + (i === S.photo) + '" data-i="' + i + '" title="' + AZ.esc(p.n) + '"><img src="' + p.src + '" alt="' + AZ.esc(p.n) + '" loading="lazy"></button>';
+      return '<button type="button" role="radio" aria-checked="' + (i === S.photo) + '" data-i="' + i + '" title="' + AZ.esc(p.n) + '"><img src="' + (p.t || p.src) + '" alt="' + AZ.esc(p.n) + '" loading="lazy"></button>';
     }).join('');
   }
   function buildSets() {
