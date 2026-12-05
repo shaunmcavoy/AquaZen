@@ -1149,3 +1149,15 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .fz-follow{margin:26px 0 0;color:#a1a1a6;font-size:15px}
 .fz-follow a{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 @media (max-width:600px){.follow{padding:64px 0}.follow-btn{width:100%;justify-content:center}}
+
+/* Ad arrivals (?from=fbad): a quick welcome, big Play button first (Dec 2026) */
+.hz-quick .hz-cover-lede,.hz-quick .hz-cover-steps,.hz-quick .hz-resume{display:none}
+.hz-quick .hz-cover-mark{order:0}
+.hz-quick .hz-cover-eye{order:1}
+.hz-quick .hz-title{order:2}
+.hz-quick .hz-start{order:3;margin-top:36px;font-size:26px;padding:22px 64px;box-shadow:0 10px 40px rgba(240,191,51,.25)}
+.hz-quick .hz-start .i-play{transform:scale(1.25);margin-right:6px}
+.hz-quick .hz-cover-note{order:4;margin-top:16px}
+.hz-quick .hz-eight{order:5;margin-top:44px;font-size:clamp(21px,2.6vw,30px)}
+.hz-quick .hz-skip{order:6}
+@media (max-width:820px){.hz-quick .hz-start{order:3;width:min(320px,100%);margin-top:28px}.hz-quick .hz-eight{order:5;font-size:21px}}

@@ -19,6 +19,16 @@
   if (/^(noah|messenger|instagram)$/.test(from)) {
     var eye = $(main, '.hz-cover-eye'); if (eye) eye.textContent = 'Noah sent you? Welcome.';
   }
+  // From an ad: they just watched Shaun's video, so skip the reading and put a big Play button front and centre.
+  if (/^fbad/.test(from)) {
+    var qc = $(main, '.hz-cover');
+    if (qc) {
+      qc.classList.add('hz-quick');
+      var qe = $(qc, '.hz-cover-eye'); if (qe) qe.textContent = 'You saw the video. Here\u2019s the whole story.';
+      var qs = $(qc, '.hz-start'); if (qs) qs.innerHTML = '<span class="i-play" aria-hidden="true"></span>Play';
+      var qn = $(qc, '.hz-cover-note'); if (qn) qn.textContent = 'Narrated, about 8 minutes. Tap Play and sit back. Pause any time.';
+    }
+  }
   var go = function (sel) {
     var t = $(document, sel); if (!t) return;
     t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
