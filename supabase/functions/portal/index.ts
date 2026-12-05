@@ -1340,7 +1340,12 @@ const ADS_BRAND = `You write Facebook and Instagram ad copy for AquaZen, Shaun M
 - Every hot tub should deliver four things: luxury, healthy low-maintenance water, eco-friendly and energy efficient, and a massage that releases tension.
 - Facts you may use: 56-frame pumps, not 48-frame. AQ10 insulation keeps 100% of the water insulated 100% of the time (full foam leaves the pumps, heater and lines bare). Double ozonator, so care is one teaspoon of chlorine after each soak. Shaun has over twenty years in the industry. Some stores cut corners and skip the best options, then make it up on chemicals and service calls; AquaZen sells the best options from day one.
 - Voice: warm, plain, confident, like Shaun talking to a neighbour. Canadian spelling. Never use em dashes or en dashes. No hype words, no emojis, no hashtags.
-- Never invent prices, discounts, statistics, reviews, awards or customer stories. Only mention an offer if the user gives one, worded exactly as given. Never mention other stores by name. Never write "Stop going. Start being."`;
+- The people: Shaun McAvoy, founder, and Tovi, co-owner (Shaun calls her the Zen in AquaZen). Say only what the brief says about them; never invent their history, credentials or quotes beyond it.
+- Never invent prices, discounts, statistics, reviews, awards or customer stories. Only mention an offer if the user gives one, worded exactly as given. Never mention other stores by name. Never write "Stop going. Start being."
+- The why above is background so you understand us. It is not a script. Don't fall back on our slogans: every ad should sound like it was written fresh for this brief.`;
+
+// Lines we've used so often they've gone stale. The AI must not reuse them or close variations.
+const ADS_WORN = ["Your Zen is calling", "Choose a better evening", "Disconnect on purpose", "The massage you keep putting off", "The massage you've been missing", "A place of peace, right in your own backyard", "Nowhere else to be", "Twenty minutes of Zen Time", "Put the phone down", "Your phone can have the night off", "Built for BC winters", "Healthy water, made simple", "56-frame pumps. Not 48"];
 
 // The SCP ad language. Drawn only from SCP Core (Act One, Core Skill 1: The Pattern Interrupt; Act Two: The Presentation)
 // and Foundations of Professional Selling. Shaun picks factors and techniques in the Ad Brief; these are what the AI is told.
@@ -1413,15 +1418,18 @@ function adsBrief(b: any) {
     imagery: ["photos", "ai", "mix"].includes(b.imagery) ? b.imagery : "photos",
     photos: Array.isArray(b.photos) ? b.photos.slice(0, 80).map((x: unknown) => clean(x, 40)) : [],
     chosen: clean(b.chosen, 60),
-    layouts: Array.isArray(b.layouts) ? b.layouts.slice(0, 8).map((x: unknown) => clean(x, 60)) : [],
+    layouts: Array.isArray(b.layouts) ? b.layouts.slice(0, 12).map((x: unknown) => clean(x, 140)) : [],
+    accents: Array.isArray(b.accents) ? b.accents.slice(0, 12).map((x: unknown) => clean(x, 40)) : [],
+    styles: Array.isArray(b.styles) ? b.styles.slice(0, 8).map((x: unknown) => clean(x, 80)) : [],
+    avoid: Array.isArray(b.avoid) ? b.avoid.slice(0, 40).map((x: unknown) => clean(x, 80)).filter(Boolean) : [],
     look: b.look === "creative" ? "creative" : "on brand", style: clean(b.style, 20) || "modern",
   };
 }
 
 function adsBriefText(x: ReturnType<typeof adsBrief>): string {
   const lines = [
-    `PURPOSE: ${ADS_PURPOSES[x.purpose]}`,
-    x.idea ? `THE IDEA: ${x.idea}` : "",
+    x.idea ? `SHAUN'S IDEA. THIS IS THE AD. Build all four ads around it, take it literally and go where it leads, even if it's nothing like our usual ads. Everything below only supports it:\n${x.idea}` : "",
+    x.idea ? `CALL TO ACTION (only the next step, not the subject): ${ADS_PURPOSES[x.purpose]}` : `PURPOSE: ${ADS_PURPOSES[x.purpose]}`,
     x.offer ? `OFFER (use exactly as written): ${x.offer}` : "NO OFFER. Don't mention one.",
     x.audience ? `WHO IT'S FOR: ${x.audience}` : "WHO IT'S FOR: homeowners in the Lower Mainland and Sea to Sky.",
     `WHERE THEY ARE ON THE EMOTIONAL JOURNEY: ${ADS_STAGES[x.stage]}`,
@@ -1435,9 +1443,13 @@ function adsBriefText(x: ReturnType<typeof adsBrief>): string {
     x.mode === "test"
       ? "THE FOUR ADS: a test. Keep the purpose and technique the same, and give each ad a different impulse factor so Facebook shows which one wins. Use the factors chosen; if fewer than four were chosen, fill the rest with factors that need no outside facts."
       : "THE FOUR ADS: the same recipe four ways. Every ad uses the chosen factors and techniques, each with a different execution (a different opener, angle and line).",
-    `DESIGN: look is ${x.look}, style is ${x.style}.`,
-    x.layouts.length ? `LAYOUTS (pick a key per ad): ${x.layouts.join("; ")}` : "",
-    x.chosen ? `IMAGES: Shaun has chosen the photo for every ad: "${x.chosen}". Write each ad to fit that picture. Set photo to 0 and imagePrompt to "".`
+    `FRESH WORDS: never reuse these worn lines or close variations of them: ${ADS_WORN.join(" / ")}.${x.avoid.length ? ` Recent headlines, don't repeat them or their idea: ${x.avoid.join(" / ")}.` : ""} Each of the four ads needs its own idea and its own words; no two may share an opener, a key phrase or a sentence shape.`,
+    `DESIGN: you are the art director as well as the writer. Starting look is ${x.look}, type style ${x.style}, but choose per ad whatever serves its idea. Make the four ads look clearly different from each other: four different layouts unless one layout is obviously right, and vary colour, text position and type.`,
+    x.layouts.length ? `LAYOUTS (a key per ad): ${x.layouts.join("; ")}` : "",
+    x.accents.length ? `COLOUR (accent per ad, or "" for the layout's standard): ${x.accents.join("; ")}` : "",
+    x.styles.length ? `TYPE (style per ad): ${x.styles.join("; ")}` : "",
+    "TEXT POSITION (pos per ad): top, middle or bottom. Keep words off faces and the subject.",
+    x.chosen ? `IMAGES: Shaun has chosen the photo for every ad: "${x.chosen}"${x.chosen === "Your photo" ? " (his own upload)" : ""}. If it's attached, look at it closely: who or what is in it, the mood, the light. Write each ad to fit that picture and pick layouts that suit it (a portrait of a person suits quote, frame or corner). Set photo to 0 and imagePrompt to "".`
       : x.imagery === "photos" ? `IMAGES: use our photos only. Pick by number, a different photo for each ad, the one that best fits that ad's message (don't default to the first few): ${x.photos.map((p, i) => `${i} ${p}`).join("; ")}`
       : x.imagery === "ai" ? "IMAGES: an AI-generated image for every ad. Write an image prompt for each."
       : `IMAGES: per ad, pick one of our photos by number (${x.photos.map((p, i) => `${i} ${p}`).join("; ")}) or write an AI image prompt, whichever fits the ad better.`,
@@ -1483,12 +1495,17 @@ async function route_ads_write(req: Request): Promise<Response> {
     content.push({ type: "image", source: { type: "base64", media_type: m![1], data: m![2] } });
     content.push({ type: "text", text: "This is someone else's ad that Shaun likes. Use its structure, rhythm, length and feel, and pick the layout and photo of ours closest to its look. Write entirely fresh words about AquaZen. Never reuse its wording, slogans, brand names, claims, numbers or offers." });
   }
+  const pm = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.photo ?? ""));
+  if (x.chosen && pm && pm[2].length < 3_000_000) {
+    content.push({ type: "image", source: { type: "base64", media_type: pm[1], data: pm[2] } });
+    content.push({ type: "text", text: "This is the photo Shaun chose for every ad." });
+  }
   content.push({ type: "text", text: adsBriefText(x) });
 
   try {
     if (b.action === "plan") {
       content.push({ type: "text", text: `Plan the four ads before writing them. Reply with only JSON:
-{"angle":"one sentence: the core idea all four ads build on","reader":"one sentence: who they are and what they feel right now","ads":[{"factor":"one key from ${factorKeys.join(", ")}","technique":"one key from ${techKeys.join(", ")}","idea":"one sentence: how this ad works, in plain words","layout":"a layout key","photo":0,"imagePrompt":""}]}
+{"angle":"one sentence: the core idea all four ads build on","reader":"one sentence: who they are and what they feel right now","ads":[{"factor":"one key from ${factorKeys.join(", ")}","technique":"one key from ${techKeys.join(", ")}","idea":"one sentence: how this ad works and how it looks, in plain words","layout":"a layout key","accent":"","pos":"bottom","style":"","photo":0,"imagePrompt":""}]}
 For each ad set either photo (our photo number) or imagePrompt (an AI image prompt), not both.` });
       const j = await adsClaude(key, content, 2500);
       // deno-lint-ignore no-explicit-any
@@ -1497,7 +1514,8 @@ For each ad set either photo (our photo number) or imagePrompt (an AI image prom
         return {
           factor: factorKeys.includes(a.factor) ? a.factor : x.factors[0] || "emotional",
           technique: techKeys.includes(a.technique) ? a.technique : x.techniques[0] || "why",
-          idea: clean(a.idea, 300), layout: clean(a.layout, 20).split(":")[0],
+          idea: clean(a.idea, 300), layout: clean(a.layout, 20).split(/[:( ]/)[0],
+          accent: clean(a.accent, 12).split(/[ (]/)[0] || undefined, pos: ["top", "middle", "bottom"].includes(a.pos) ? a.pos : undefined, style: clean(a.style, 14).split(/[ (]/)[0] || undefined,
           photo: prompt ? undefined : Math.max(0, Math.min(Math.max(x.photos.length - 1, 0), Number(a.photo) || 0)),
           imagePrompt: prompt || undefined,
         };
@@ -1516,8 +1534,10 @@ For each ad set either photo (our photo number) or imagePrompt (an AI image prom
 - cta: button text, at most 3 words
 - post: the post text above the ad, 2 or 3 short sentences ending with what to do next
 - factor and technique: the keys it uses
-- layout, and either photo (number) or imagePrompt, as planned
-Reply with only JSON: {"hooks":[{"h":"","s":"","cta":"","post":"","factor":"","technique":"","layout":"","photo":0,"imagePrompt":""}]}` });
+- layout, accent, pos and style: the design, as planned
+- either photo (number) or imagePrompt, as planned
+Before you answer, check: no worn line, no recent headline, and no two ads sharing an opener or a phrase. If Shaun gave an idea, every ad is plainly about it.
+Reply with only JSON: {"hooks":[{"h":"","s":"","cta":"","post":"","factor":"","technique":"","layout":"","accent":"","pos":"","style":"","photo":0,"imagePrompt":""}]}` });
     const j = await adsClaude(key, content, 4000);
     // deno-lint-ignore no-explicit-any
     const hooks = (j.hooks ?? []).slice(0, 4).map((h: any) => {
@@ -1527,7 +1547,8 @@ Reply with only JSON: {"hooks":[{"h":"","s":"","cta":"","post":"","factor":"","t
         h: clean(h.h, 70), s: clean(h.s, 110), cta: clean(h.cta, 22) || "Find your Zen", post: clean(h.post, 600),
         factor: f, technique: t,
         principle: [f && ADS_FACTORS[f].n, t && ADS_TECHNIQUES[t].n].filter(Boolean).join(" + ") || undefined,
-        layout: clean(h.layout, 20).split(":")[0] || undefined,
+        layout: clean(h.layout, 20).split(/[:( ]/)[0] || undefined,
+        accent: clean(h.accent, 12).split(/[ (]/)[0] || undefined, pos: ["top", "middle", "bottom"].includes(h.pos) ? h.pos : undefined, style: clean(h.style, 14).split(/[ (]/)[0] || undefined,
         photo: !prompt && Number.isInteger(Number(h.photo)) && Number(h.photo) >= 0 && Number(h.photo) < x.photos.length ? Number(h.photo) : undefined,
         imagePrompt: prompt || undefined,
       };

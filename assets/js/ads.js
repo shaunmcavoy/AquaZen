@@ -11,11 +11,22 @@
   var SIZES = { '1:1': [1080, 1080], '4:5': [1080, 1350], '9:16': [1080, 1920] };
   var SIZE_NAME = { '1:1': 'square', '4:5': 'feed', '9:16': 'story' };
   var LAYOUTS = [
-    { k: 'bleed', n: 'Full photo' },
-    { k: 'split', n: 'Photo and panel' },
-    { k: 'statement', n: 'Big headline' },
-    { k: 'light', n: 'Light and clean' }
+    { k: 'bleed', n: 'Full photo', d: 'the photo fills the ad, words at the top or bottom' },
+    { k: 'split', n: 'Photo and panel', d: 'photo above, words on a solid colour panel below' },
+    { k: 'statement', n: 'Big headline', d: 'a dark page led by the headline, the photo as a card' },
+    { k: 'light', n: 'Light and clean', d: 'a calm light page, the photo as a card' },
+    { k: 'poster', n: 'Poster', d: 'huge words right across the photo, like a movie poster' },
+    { k: 'quote', n: 'Quote and portrait', d: 'a round portrait and the headline as someone\'s own words; made for introducing a person' },
+    { k: 'frame', n: 'Framed photo', d: 'the photo in a thick colour frame with the words underneath, like a print' },
+    { k: 'corner', n: 'Photo first', d: 'the photo does the talking, the words sit small on a card in one corner' }
   ];
+  // Accent colours from the logo, for panels, frames and buttons. dark: true means white text sits on it.
+  var ACCENTS = {
+    red: { c: '#ca3432', dark: true, n: 'Sunset red' }, orange: { c: '#f78800', n: 'Orange' }, gold: { c: '#f0bf33', n: 'Gold' },
+    sage: { c: '#c5cf99', n: 'Sage' }, green: { c: '#6eaa8f', dark: true, n: 'Green' }, teal: { c: '#347c6e', dark: true, n: 'Deep teal' },
+    black: { c: '#000000', dark: true, n: 'Black' }, paper: { c: '#f5f5f7', n: 'Paper' }, sand: { c: '#f3e8d2', n: 'Warm sand' }
+  };
+  var POSITIONS = [['bottom', 'Bottom'], ['middle', 'Middle'], ['top', 'Top']];
   // fx, fy: where to keep the subject when a photo is cropped (0 to 1).
   var PHOTOS = [
     { src: '/assets/img/aquazen-serenity-quarter.webp', n: 'Dusk backyard', fx: 0.4, fy: 0.6 },
@@ -213,7 +224,8 @@
       var r = fn(); ctx.restore(); return r;
     }
     var ph = photoAt(v.photo), hook = v.hook;
-    var st = styleOf(S.style), cr = S.look === 'creative';
+    var st = styleOf(v.style || S.style), cr = S.look === 'creative';
+    var acc = ACCENTS[v.accent] || null, pos = v.pos || 'bottom';
     var HEAD = st.up ? String(hook.h || '').toUpperCase() : hook.h;
     // Headline helpers that follow the chosen style.
     function headFit(maxW, lines, max, min) { track(ctx, st.ht); return fit(ctx, HEAD, st.hw, maxW, lines, Math.round(max * st.hs), min); }
@@ -245,8 +257,25 @@
         show(0.2, function () { ctx.drawImage(word, M, M + topSafe, 250, 250 * word.height / word.width); });
         var bottom = H - M - bottomSafe;
         ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 24;
+        if (pos === 'top') {
+          // Words up top under the logo, button and contact along the bottom.
+          var tg0 = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+          tg0.addColorStop(0, 'rgba(0,0,0,.6)'); tg0.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = tg0; ctx.fillRect(0, 0, W, H * 0.55);
+          var hfT = headFit(W - M * 2, 3, tall > 1.5 ? 112 : 98, 58);
+          ctx.fillStyle = st.sunset ? warm(M, W - M) : '#fff';
+          var yT = M + topSafe + 130 + hfT.size;
+          var uT = show(0.6, function () { return drawLines(ctx, hfT, M, yT, st.lh); });
+          var sfT = subFit(W - M * 2, 40, 32); ctx.fillStyle = 'rgba(255,255,255,.9)';
+          show(1.2, function () { drawLines(ctx, sfT, M, yT - hfT.size + uT + 20 + sfT.size, 1.3); });
+          show(1.7, function () { pill(ctx, hook.cta, M, bottom - 64 - 75, 30, acc ? acc.c : C.gold, acc && acc.dark ? '#fff' : C.black); });
+          show(2.1, function () { contact(ctx, M, bottom, 28, 'rgba(255,255,255,.8)'); });
+          track(ctx, 0); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+          stripes(ctx, 0, H - 14, W * (t == null ? 1 : ease(T / 1.2)), 14, true);
+          return canvas;
+        }
         show(2.1, function () { contact(ctx, M, bottom, 28, 'rgba(255,255,255,.75)'); });
-        var cta = show(1.7, function () { return pill(ctx, hook.cta, M, bottom - 64 - 75, 30, C.gold, C.black); });
+        var cta = show(1.7, function () { return pill(ctx, hook.cta, M, bottom - 64 - 75, 30, acc ? acc.c : C.gold, acc && acc.dark ? '#fff' : C.black); });
         var sf = subFit(W - M * 2, 40, 32);
         ctx.fillStyle = 'rgba(255,255,255,.88)';
         var sh = sf.lines.length * sf.size * 1.3;
@@ -262,7 +291,7 @@
 
       else if (v.layout === 'split') {
         var split = Math.round(H * (size === '1:1' ? 0.5 : 0.55));
-        var panel = cr ? '#347c6e' : C.black;
+        var panel = acc ? acc.c : cr ? '#347c6e' : C.black, panelLight = acc && !acc.dark;
         ctx.fillStyle = panel; ctx.fillRect(0, 0, W, H);
         cover(ctx, img, 0, 0, W, split, ph.fx, ph.fy);
         var tg = ctx.createLinearGradient(0, 0, 0, split * 0.35);
@@ -280,15 +309,15 @@
           hMax -= 4;
         } while (blockH > room && hMax >= 44);
         var y = split + 36 + (H - bottomSafe - split - 36 - blockH) / 2;
-        ctx.fillStyle = st.sunset ? (cr ? C.gold : warm(M, W - M)) : (cr ? '#fbf7e6' : '#fff');
+        ctx.fillStyle = panelLight ? C.ink : st.sunset ? (cr || acc ? C.gold : warm(M, W - M)) : (cr ? '#fbf7e6' : '#fff');
         var y0 = y; y += show(0.6, function () { return drawLines(ctx, hf2, M, y0 + hf2.size * 0.82, st.lh); });
         track(ctx, 0);
         ctx.font = st.sw + ' ' + sf2.size + 'px ' + FONT;
-        ctx.fillStyle = cr ? 'rgba(255,255,255,.85)' : C.sand;
+        ctx.fillStyle = panelLight ? 'rgba(29,29,31,.8)' : cr || acc ? 'rgba(255,255,255,.85)' : C.sand;
         var y1 = y; y += 26 + show(1.2, function () { return drawLines(ctx, sf2, M, y1 + 26 + sf2.size * 0.82, 1.3); });
         var py = y + 36;
-        show(1.7, function () { pill(ctx, hook.cta, M, py, 30, C.gold, C.black); });
-        show(2.1, function () { contact(ctx, W - M, py + 47, 26, cr ? 'rgba(255,255,255,.8)' : C.sand, 'right'); });
+        show(1.7, function () { pill(ctx, hook.cta, M, py, 30, panelLight ? C.ink : C.gold, panelLight ? '#fff' : C.black); });
+        show(2.1, function () { contact(ctx, W - M, py + 47, 26, panelLight ? 'rgba(29,29,31,.75)' : cr || acc ? 'rgba(255,255,255,.8)' : C.sand, 'right'); });
       }
 
       else if (v.layout === 'statement') {
@@ -318,6 +347,133 @@
         }
         show(1.9, function () { pill(ctx, hook.cta, W / 2, ctaY, 30, dark ? C.gold : C.ink, dark ? C.black : '#fff', 'center'); });
         show(2.2, function () { contact(ctx, W / 2, H - M - bottomSafe + 4, 26, dark ? C.sand : 'rgba(29,29,31,.75)', 'center'); });
+      }
+
+      else if (v.layout === 'poster') {
+        // Huge words across the photo, like a film poster.
+        cover(ctx, img, 0, 0, W, H, ph.fx, ph.fy);
+        ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.fillRect(0, 0, W, H);
+        if (acc) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.8; ctx.fillStyle = acc.c; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+        var vg = ctx.createRadialGradient(W / 2, H / 2, W * 0.3, W / 2, H / 2, W * 0.95);
+        vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
+        ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+        ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 30;
+        track(ctx, st.ht - 1);
+        var PH = String(hook.h || '').toUpperCase();
+        var hp = fit(ctx, PH, '900', W - M * 2, 4, Math.round((tall > 1.5 ? 170 : 150) * st.hs), 70);
+        var sp = subFit(W - M * 2.4, 38, 30);
+        var block = hp.lines.length * hp.size * 0.98 + 30 + sp.lines.length * sp.size * 1.3;
+        var areaTop = M + topSafe + 120, areaBot = H - M - bottomSafe - 75 - 120;
+        var py0 = pos === 'top' ? areaTop : pos === 'bottom' ? areaBot - block : areaTop + (areaBot - areaTop - block) / 2;
+        ctx.font = '900 ' + hp.size + 'px ' + FONT; track(ctx, st.ht - 1);
+        ctx.fillStyle = st.sunset ? warm(M, W - M) : '#fff';
+        var pu = show(0.5, function () { return drawLines(ctx, hp, W / 2, py0 + hp.size * 0.85, 0.98, 'center'); });
+        track(ctx, 0); ctx.font = st.sw + ' ' + sp.size + 'px ' + FONT; ctx.fillStyle = 'rgba(255,255,255,.92)';
+        show(1.1, function () { drawLines(ctx, sp, W / 2, py0 + pu + 30 + sp.size * 0.85, 1.3, 'center'); });
+        show(0.1, function () { ctx.drawImage(word, (W - 230) / 2, M + topSafe, 230, 230 * word.height / word.width); });
+        var pb = H - M - bottomSafe;
+        show(1.7, function () { pill(ctx, hook.cta, W / 2, pb - 75 - 50, 30, acc ? acc.c : C.gold, acc && acc.dark ? '#fff' : C.black, 'center'); });
+        show(2.1, function () { contact(ctx, W / 2, pb, 26, 'rgba(255,255,255,.8)', 'center'); });
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+      }
+
+      else if (v.layout === 'quote') {
+        // A round portrait and the headline as someone's own words.
+        var qa = acc || ACCENTS.sand, qdark = !!qa.dark;
+        ctx.fillStyle = qa.c; ctx.fillRect(0, 0, W, H);
+        var ink = qdark ? '#fff' : C.ink, soft = qdark ? 'rgba(255,255,255,.8)' : 'rgba(29,29,31,.72)';
+        var lgq = qdark ? logoLight : logoDark, lqw = 170, lqh = lqw * lgq.height / lgq.width;
+        show(0.1, function () { ctx.drawImage(lgq, M, M + topSafe, lqw, lqh); });
+        var d = Math.round(Math.min(W * (tall > 1.5 ? 0.56 : tall > 1.2 ? 0.48 : 0.38), 600));
+        var cx = W / 2, cy = M + topSafe + lqh + 40 + d / 2;
+        show(0.3, function () {
+          // Logo-stripe ring, then the portrait.
+          var n = C.stripes.length;
+          C.stripes.forEach(function (c, i) {
+            ctx.beginPath(); ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, d / 2 + 14, -Math.PI / 2 + (i / n) * Math.PI * 2, -Math.PI / 2 + ((i + 1) / n) * Math.PI * 2 + 0.01);
+            ctx.closePath(); ctx.fillStyle = c; ctx.fill();
+          });
+          ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, Math.PI * 2); ctx.clip();
+          cover(ctx, img, cx - d / 2, cy - d / 2, d, d, ph.fx, ph.fy); ctx.restore();
+        });
+        var qTop = cy + d / 2 + 40;
+        ctx.font = '800 ' + 150 + 'px ' + FONT; ctx.fillStyle = qdark ? C.gold : warm(W / 2 - 60, W / 2 + 60, ['#ca3432', '#f78800']);
+        show(0.5, function () { ctx.textAlign = 'center'; ctx.fillText('“', W / 2, qTop + 110); });
+        var qBot = H - M - bottomSafe - 75 - 60;
+        var hq, sq, qb, qmax = tall > 1.2 ? 76 : 64;
+        do {
+          hq = (function () { track(ctx, st.ht); return fit(ctx, hook.h, st.hw === '900' ? '800' : st.hw, W - M * 2.2, 4, qmax, 40); })();
+          sq = subFit(W - M * 2.4, 30, 24);
+          qb = hq.lines.length * hq.size * 1.12 + 24 + sq.lines.length * sq.size * 1.3;
+          qmax -= 4;
+        } while (qTop + 130 + qb > qBot && qmax >= 40);
+        var qy = qTop + 130;
+        ctx.font = (st.hw === '900' ? '800' : st.hw) + ' ' + hq.size + 'px ' + FONT; track(ctx, st.ht); ctx.fillStyle = ink;
+        var qu = show(0.7, function () { return drawLines(ctx, hq, W / 2, qy + hq.size * 0.8, 1.12, 'center'); });
+        track(ctx, 2); ctx.font = '600 ' + sq.size + 'px ' + FONT; ctx.fillStyle = soft;
+        show(1.2, function () { drawLines(ctx, sq, W / 2, qy + qu + 24 + sq.size * 0.8, 1.3, 'center'); });
+        track(ctx, 0);
+        show(1.8, function () { pill(ctx, hook.cta, W / 2, H - M - bottomSafe - 75 - 40, 30, qdark ? C.gold : C.ink, qdark ? C.black : '#fff', 'center'); });
+        show(2.2, function () { contact(ctx, W / 2, H - M - bottomSafe + 4, 24, soft, 'center'); });
+      }
+
+      else if (v.layout === 'frame') {
+        // The photo set in a thick colour frame, words underneath, like a print.
+        var fa = acc || ACCENTS.teal, fdark = !!fa.dark;
+        ctx.fillStyle = fa.c; ctx.fillRect(0, 0, W, H);
+        var fm = 48, ftop = fm + topSafe, fh = Math.round((H - topSafe - bottomSafe) * (size === '1:1' ? 0.56 : 0.6));
+        show(0, function () {
+          ctx.save(); rr(ctx, fm, ftop, W - fm * 2, fh, 28); ctx.clip();
+          cover(ctx, img, fm, ftop, W - fm * 2, fh, ph.fx, ph.fy);
+          var fg = ctx.createLinearGradient(0, ftop, 0, ftop + 160); fg.addColorStop(0, 'rgba(0,0,0,.45)'); fg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = fg; ctx.fillRect(fm, ftop, W - fm * 2, 160); ctx.restore();
+        });
+        show(0.2, function () { ctx.drawImage(word, fm + 36, ftop + 32, 190, 190 * word.height / word.width); });
+        var fy0 = ftop + fh + 56, fBot = H - M - bottomSafe;
+        var hfr, sfr, fb, fmx = size === '1:1' ? 70 : 84;
+        do {
+          hfr = headFit(W - M * 2, 3, fmx, 40); sfr = subFit(W - M * 2, 34, 26);
+          fb = hfr.lines.length * hfr.size * st.lh + 20 + sfr.lines.length * sfr.size * 1.3 + 30 + 75;
+          fmx -= 4;
+        } while (fy0 + fb > fBot && fmx >= 40);
+        ctx.font = st.hw + ' ' + hfr.size + 'px ' + FONT; track(ctx, st.ht);
+        ctx.fillStyle = fdark ? (st.sunset ? C.gold : '#fff') : C.ink;
+        var fu = show(0.6, function () { return drawLines(ctx, hfr, M, fy0 + hfr.size * 0.8, st.lh); });
+        track(ctx, 0); ctx.font = st.sw + ' ' + sfr.size + 'px ' + FONT; ctx.fillStyle = fdark ? 'rgba(255,255,255,.85)' : 'rgba(29,29,31,.78)';
+        var fs = show(1.1, function () { return drawLines(ctx, sfr, M, fy0 + fu + 20 + sfr.size * 0.8, 1.3); });
+        var fpy = Math.min(fy0 + fu + 20 + fs + 30, fBot - 75);
+        show(1.7, function () { pill(ctx, hook.cta, M, fpy, 30, fdark ? '#fff' : C.ink, fdark ? fa.c : '#fff'); });
+        show(2.1, function () { contact(ctx, W - M, fpy + 47, 24, fdark ? 'rgba(255,255,255,.8)' : 'rgba(29,29,31,.7)', 'right'); });
+      }
+
+      else if (v.layout === 'corner') {
+        // The photo does the talking; the words sit small on a card.
+        cover(ctx, img, 0, 0, W, H, ph.fx, ph.fy);
+        var ca = acc || ACCENTS.paper, cdark = !!ca.dark;
+        show(0.2, function () {
+          ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 20;
+          ctx.drawImage(word, W - M - 200, M + topSafe, 200, 200 * word.height / word.width);
+          ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+        });
+        var cw = Math.round(W * 0.7), cpad = 44;
+        var hc = headFit(cw - cpad * 2, 3, 64, 38), sc = subFit(cw - cpad * 2, 28, 22);
+        var chh = cpad + hc.lines.length * hc.size * st.lh + 14 + sc.lines.length * sc.size * 1.3 + 26 + 66 + cpad;
+        var cyy = pos === 'top' ? M + topSafe + 120 : pos === 'middle' ? (H - chh) / 2 : H - M - bottomSafe - chh;
+        show(0.5, function () {
+          ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12;
+          ctx.globalAlpha *= 0.96; ctx.fillStyle = ca.c; rr(ctx, M, cyy, cw, chh, 30); ctx.fill(); ctx.restore();
+          stripes(ctx, M + 30, cyy, cw - 60, 8, true);
+          ctx.font = st.hw + ' ' + hc.size + 'px ' + FONT; track(ctx, st.ht);
+          ctx.fillStyle = cdark ? '#fff' : st.sunset ? warm(M, M + cw, ['#ca3432', '#c25e00']) : C.ink;
+          var cu = drawLines(ctx, hc, M + cpad, cyy + cpad + hc.size * 0.85, st.lh);
+          track(ctx, 0); ctx.font = st.sw + ' ' + sc.size + 'px ' + FONT; ctx.fillStyle = cdark ? 'rgba(255,255,255,.85)' : C.muted;
+          var su = drawLines(ctx, sc, M + cpad, cyy + cpad + cu + 14 + sc.size * 0.85, 1.3);
+          pill(ctx, hook.cta, M + cpad, cyy + cpad + cu + 14 + su + 20, 26, cdark ? C.gold : C.ink, cdark ? C.black : '#fff');
+        });
+        ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 16;
+        show(2.1, function () { contact(ctx, W - M, H - M * 0.6 - bottomSafe, 24, 'rgba(255,255,255,.9)', 'right'); });
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
       }
 
       else { // light
@@ -372,7 +528,7 @@
   }
   function freshVariants() {
     var hs = hooks();
-    S.variants = LAYOUTS.map(function (l, i) {
+    S.variants = LAYOUTS.slice(0, 4).map(function (l, i) {
       return { layout: l.k, photo: S.photo, hook: Object.assign({}, hs[i % hs.length]), approved: false };
     });
   }
@@ -382,6 +538,9 @@
       '<div class="adcanvas"><canvas aria-label="Ad preview ' + (i + 1) + '"></canvas></div>' +
       '<div class="adctl">' + (v.hook.principle ? '<p class="adprin">SCP: ' + AZ.esc(v.hook.principle) + '</p>' : '') +
         '<label>Layout<select data-f="layout">' + LAYOUTS.map(function (l) { return '<option value="' + l.k + '"' + (l.k === v.layout ? ' selected' : '') + '>' + l.n + '</option>'; }).join('') + '</select></label>' +
+        '<div class="adbtns"><label>Colour<select data-f="accent"><option value="">Standard</option>' + Object.keys(ACCENTS).map(function (k) { return '<option value="' + k + '"' + (k === v.accent ? ' selected' : '') + '>' + ACCENTS[k].n + '</option>'; }).join('') + '</select></label>' +
+        '<label>Words<select data-f="pos">' + POSITIONS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (v.pos || 'bottom') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label>Type<select data-f="style"><option value="">As set</option>' + STYLES.map(function (x) { return '<option value="' + x.k + '"' + (x.k === v.style ? ' selected' : '') + '>' + x.n + '</option>'; }).join('') + '</select></label></div>' +
         '<div class="adbtns"><button class="btn btn-line btn-sm" type="button" data-act="prev" aria-label="Previous photo">&larr; Photo</button><button class="btn btn-line btn-sm" type="button" data-act="next" aria-label="Next photo">Photo &rarr;</button></div>' +
         '<label>Headline<input data-f="h" value="' + AZ.esc(v.hook.h) + '" maxlength="70"></label>' +
         '<label>Supporting line<input data-f="s" value="' + AZ.esc(v.hook.s) + '" maxlength="110"></label>' +
@@ -650,7 +809,7 @@
     box.addEventListener('input', function (e) {
       var card = e.target.closest('.advar'), f = e.target.dataset.f; if (!card || !f) return;
       var v = S.variants[+card.dataset.i];
-      if (f === 'layout') v.layout = e.target.value; else v.hook[f] = e.target.value.replace(/\s*[—–]\s*/g, ', ');
+      if (f === 'layout' || f === 'accent' || f === 'pos' || f === 'style') v[f] = e.target.value; else v.hook[f] = e.target.value.replace(/\s*[—–]\s*/g, ', ');
       if (f !== 'post') draw(+card.dataset.i);
     });
     box.addEventListener('click', function (e) {
@@ -759,9 +918,25 @@
       purpose: B.purpose, idea: $('#abIdea').value, offer: $('#abOffer').value, audience: $('#abAudience').value,
       factors: B.factors.slice(), techniques: B.techniques.slice(), facts: B.facts, story: $('#abStory').value,
       stage: B.stage, mode: B.mode, imagery: B.imagery, look: S.look === 'creative' ? 'creative' : 'brand', style: S.style,
-      photos: PHOTOS.map(function (p) { return p.n; }), layouts: LAYOUTS.map(function (l) { return l.k + ': ' + l.n; }),
-      chosen: S.chosen ? (photoAt(S.photo).n || 'Your photo') : ''
+      photos: PHOTOS.map(function (p) { return p.n; }), layouts: LAYOUTS.map(function (l) { return l.k + ' (' + l.n + ', ' + l.d + ')'; }),
+      accents: Object.keys(ACCENTS).map(function (k) { return k + ' (' + ACCENTS[k].n + ')'; }), styles: STYLES.map(function (x) { return x.k + ' (' + x.d + ')'; }),
+      chosen: S.chosen ? (photoAt(S.photo).n || 'Your photo') : '', avoid: recentHeads()
     };
+  }
+  // Headlines the AI wrote lately, kept on this device, so the next batch says something new.
+  function recentHeads() { try { return JSON.parse(localStorage.getItem('az-ad-heads') || '[]'); } catch (e) { return []; } }
+  function rememberHeads(list) {
+    try { localStorage.setItem('az-ad-heads', JSON.stringify(list.concat(recentHeads()).filter(function (h, i, a) { return h && a.indexOf(h) === i; }).slice(0, 40))); } catch (e) { /* private mode */ }
+  }
+  // The chosen photo, small, so the AI can actually see who or what is in it.
+  function chosenImage() {
+    if (!S.chosen) return Promise.resolve(null);
+    return load(photoAt(S.photo).src).then(function (img) {
+      var k = Math.min(1, 900 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/jpeg', 0.8);
+    }).catch(function () { return null; });
   }
   function nameOf(list, k) { var o = list.filter(function (x) { return x.k === k; })[0]; return o ? o.n : k; }
   function showPlan(p) {
@@ -785,7 +960,9 @@
     var f = $('#abRef').files[0];
     (f ? shrink(f, 1400) : Promise.resolve(null)).then(function (ref) {
       refImage = ref;
-      return AZ.api('ads-write', { action: 'plan', brief: briefBody(), image: ref });
+      return chosenImage();
+    }).then(function (pic) {
+      return AZ.api('ads-write', { action: 'plan', brief: briefBody(), image: refImage, photo: pic });
     }).then(function (r) { showPlan(r.plan); msg.textContent = ''; })
       .catch(function (e) { msg.textContent = e.message; })
       .then(function () { btn.disabled = false; });
@@ -793,12 +970,18 @@
   function write() {
     var msg = $('#abWriteMsg'), btn = $('#abWriteBtn');
     btn.disabled = true; msg.textContent = 'Writing and designing...';
-    AZ.api('ads-write', { action: 'write', brief: briefBody(), plan: B.plan, note: $('#abNote').value, image: refImage }).then(function (r) {
+    chosenImage().then(function (pic) {
+      return AZ.api('ads-write', { action: 'write', brief: briefBody(), plan: B.plan, note: $('#abNote').value, image: refImage, photo: pic });
+    }).then(function (r) {
       if (!r.hooks || !r.hooks.length) throw new Error('Nothing came back. Please try again.');
       S.aiHooks = r.hooks.slice(0, 4); buildSets(); freshVariants();
+      rememberHeads(S.aiHooks.map(function (h) { return h.h; }));
       S.variants.forEach(function (v, i) {
         var hk = S.aiHooks[i % S.aiHooks.length];
         if (hk.layout && LAYOUTS.some(function (l) { return l.k === hk.layout; })) v.layout = hk.layout;
+        if (hk.accent && ACCENTS[hk.accent]) v.accent = hk.accent;
+        if (hk.pos && /^(top|middle|bottom)$/.test(hk.pos)) v.pos = hk.pos;
+        if (hk.style && STYLES.some(function (x) { return x.k === hk.style; })) v.style = hk.style;
         if (S.chosen) { v.photo = S.photo; v.painting = false; return; }
         if (typeof hk.photo === 'number' && hk.photo >= 0 && hk.photo < PHOTOS.length) v.photo = hk.photo;
         v.painting = !!hk.imagePrompt;
