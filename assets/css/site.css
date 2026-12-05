@@ -1135,3 +1135,17 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
   .owner-flip img{order:0}
   .owner img{max-width:440px;margin:0 auto}
 }
+
+/* Follow us (Dec 2026): above every public footer */
+.follow{background:var(--black);border-top:1px solid rgba(255,255,255,.08);padding:90px 0}
+.follow-k{margin:0 0 14px;color:var(--dim);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:14px}
+.follow .h2{color:#fff}
+.follow .lede{color:#a1a1a6;margin:18px auto 0;max-width:620px}
+.follow-btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:34px}
+.follow-btn{display:inline-flex;align-items:center;gap:10px;padding:15px 28px;border-radius:999px;font-size:18px;font-weight:600;text-decoration:none;color:#fff;transition:transform .15s,filter .15s}
+.follow-btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.follow-facebook{background:#1877f2}
+.follow-instagram{background:linear-gradient(45deg,#f58529,#dd2a7b 50%,#8134af 80%,#515bd4)}
+.fz-follow{margin:26px 0 0;color:#a1a1a6;font-size:15px}
+.fz-follow a{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+@media (max-width:600px){.follow{padding:64px 0}.follow-btn{width:100%;justify-content:center}}

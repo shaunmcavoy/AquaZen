@@ -398,17 +398,18 @@
       (embedded ? '<h2' : '<h1') + ' class="fz-title sunset" tabindex="-1">Thank you, ' + first + '.' + (embedded ? '</h2>' : '</h1>');
     if (pk) {
       var three = TUBS[pk.fit].s === 'three';
-      h += '<p class="fz-sub">Here\'s where your answers point. Two hot tubs we\'d recommend, because the right tub starts with how you want to live, not with what is on the floor.</p>' +
+      h += '<p class="fz-sub">Here\'s where your answers point. Two hot tubs we\'d recommend, because the right hot tub starts with how you want to live.</p>' +
         '<div class="fz-picks">' + card(pk.fit, 'Your best fit', whyFit(a, pk.fit)) + card(pk.up, three ? 'Also worth a look' : 'One series up', whyUp(pk.fit, pk.up)) + '</div>' +
         '<div class="fz-curious"><h2>What a screen can\'t tell you</h2>' +
-        '<p>Specs only go so far. Whether the ' + esc(TUBS[pk.fit].name) + ' or the ' + esc(TUBS[pk.up].name) + ' is right depends on your space too: where it goes, how we get it there and your power. At an in-home consultation we\'ll work that out together, show you the one detail that decides how little time you\'ll spend on your water, and we\'ll tell you honestly what we\'d leave off, so you only pay for what you\'ll use.</p>' +
+        '<p>Specs only go so far. Whether the ' + esc(TUBS[pk.fit].name) + ' or the ' + esc(TUBS[pk.up].name) + ' is right depends on your space too: where it goes, how we get it there and your power. At an in-home consultation we\'ll work that out together, show you the one detail that decides how little time you\'ll spend on your water, and match you with the one that fits exactly how you\'ll use it.</p>' +
         '<p>' + visitLine(a, when) + ' Can\'t wait? Call or text <a href="tel:+12363044424">236-304-4424</a>.</p></div>';
     } else {
-      h += '<p class="fz-sub">We have your answers. ' + visitLine(a, when) + ' The right choice starts with how you want to live, not with what is on the floor.</p>' +
-        '<p class="fz-sub">There\'s a lot a screen can\'t tell you: where it fits, how much room you really need, and what we\'d leave off so you only pay for what you\'ll use. That\'s what the visit is for.</p>' +
+      h += '<p class="fz-sub">We have your answers. ' + visitLine(a, when) + ' The right choice starts with how you want to live.</p>' +
+        '<p class="fz-sub">There\'s a lot a screen can\'t tell you: where it fits, how much room you really need, and which hot tub fits exactly how you\'ll use it. That\'s what the in-home consultation is for.</p>' +
         '<p class="fz-sub">Can\'t wait? Call or text <a href="tel:+12363044424">236-304-4424</a>.</p>';
     }
-    h += '<div class="fz-done-ctas"><a class="pill" href="sms:+12363044424">Text me about your visit</a><button type="button" class="link-btn fz-ask-noah">Ask Noah a question</button><a class="link-btn" href="../hot-tubs/">Browse every hot tub</a></div></div>';
+    h += '<div class="fz-done-ctas"><a class="pill" href="sms:+12363044424">Text me about your visit</a><button type="button" class="link-btn fz-ask-noah">Ask Noah a question</button><a class="link-btn" href="../hot-tubs/">Browse every hot tub</a></div>' +
+      '<p class="fz-follow">While you wait for Shaun\'s call: <a href="https://www.facebook.com/1507596002430176" target="_blank" rel="noopener">like us on Facebook</a> and <a href="https://www.instagram.com/aquazenhottubs/" target="_blank" rel="noopener">follow us on Instagram</a>.</p></div>';
     form.innerHTML = h;
     // Noah, the website chat, picks up from here with their results.
     try {

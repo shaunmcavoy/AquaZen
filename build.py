@@ -718,8 +718,21 @@ def social_row():
     return f'<!-- social --><p class="foot-social">{links}</p><!-- /social -->'
 
 
+FOLLOW_TEXT = {"Facebook": "Like us on Facebook", "Instagram": "Follow @aquazenhottubs"}
+
+
+def follow_band():
+    """A clear ask to like and follow us, just above every public footer."""
+    btns = "".join(f'<a class="follow-btn follow-{n.lower()}" href="{u}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor">{svg}</svg><span>{FOLLOW_TEXT.get(n, n)}</span></a>' for n, u, svg in SOCIAL)
+    return ('<!-- follow --><section class="follow" aria-labelledby="follow-title"><div class="wrap center">'
+            '<p class="follow-k">Follow along</p>'
+            '<h2 id="follow-title" class="h2">Like us. Follow us. <span class="zen-y">Find your Zen with us.</span></h2>'
+            '<p class="lede lede-sm">Zen Time ideas, new hot tubs as they arrive, and what&rsquo;s happening at AquaZen, right in your feed.</p>'
+            f'<div class="follow-btns">{btns}</div></div></section><!-- /follow -->\n')
+
+
 def socials():
-    """Put the social links in every public footer, right after the phone and email line."""
+    """Put the social links in every public footer, right after the phone and email line, and the follow band above the footer."""
     for dirpath, _, files in os.walk(ROOT):
         rel = os.path.relpath(dirpath, ROOT)
         if rel.startswith((".git", "supabase", "src", "assets", "__pycache__")) or rel.split(os.sep)[0] in APP_DIRS:
@@ -730,6 +743,8 @@ def socials():
         txt = open(full).read()
         txt = re.sub(r"<!-- social -->.*?<!-- /social -->", "", txt, flags=re.S)
         new = re.sub(r'(<a class="plain" href="mailto:shaun@aquazen\.ca">shaun@aquazen\.ca</a></p>)', lambda m: m.group(1) + "\n    " + social_row(), txt, count=1)
+        new = re.sub(r"<!-- follow -->.*?<!-- /follow -->\n?", "", new, flags=re.S)
+        new = new.replace('<footer class="foot">', follow_band() + '<footer class="foot">', 1)
         if new != txt or "<!-- social -->" in new:
             open(full, "w").write(new)
 
