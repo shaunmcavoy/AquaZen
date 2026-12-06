@@ -234,7 +234,9 @@
     var withTax = Math.round(total * 112) / 100, dep = Math.min(withTax, Math.max(Math.ceil(withTax * 50) / 100, 10000));
     h += '<div class="yh-step"><h3>3. Delivery</h3><p class="yh-deliv ' + (out ? 'out' : 'in') + '">' +
       (out ? '<b>On order.</b> Series One arrives for delivery in about three months.' : '<b>In stock' + (colour ? ' in ' + esc(colour) : '') + '.</b> Delivered and set up in about 3 weeks.' + (colour && stockLine(chosen, colour) ? '<br><span class="yh-left">' + esc(stockLine(chosen, colour)) + ' as of ' + STOCK_AS_OF + '. These units are shared by every AquaSolus dealer, so they go first come, first served.</span>' : '')) +
-      '</p><p class="yh-sub">Call or text Shaun at <a href="tel:+12363044424">236-304-4424</a> to confirm your delivery time. Delivery includes setting it in place and installing your cover and cover lifter where you&rsquo;d like it. A crane, if your yard needs one, is extra.</p></div>';
+      '</p><p class="yh-sub">Delivery includes setting it in place and installing your cover and cover lifter where you&rsquo;d like it. A crane, if your yard needs one, is extra.</p>' +
+      '<p class="yh-sub" style="margin:4px 0 10px">Any questions about this order, or want to confirm your delivery time? Shaun&rsquo;s happy to help.</p>' +
+      '<div class="yh-shaun"><a class="pill" href="tel:+12363044424">Call Shaun</a><a class="pill yh-text" href="sms:+12363044424?&body=' + encodeURIComponent('Hi Shaun, I have a question about the ' + t.name + (colour ? ' in ' + colour : '') + ' I\u2019m building on the website.') + '">Text Shaun</a></div></div>';
     // Buy
     h += '<div class="yh-step yh-buy"><h3>4. Make it yours</h3>' +
       '<div class="yh-pay" role="radiogroup" aria-label="How would you like to pay?">' +
