@@ -22,6 +22,23 @@
   if (!picks.length) { $('#yhNone').hidden = false; document.querySelector('.yh-hero').hidden = true; document.querySelector('.yh-pick').hidden = true; return; }
 
   var A = M.answers || {}, first = (M.first || '').trim();
+  // Real stock (Shaun, Dec 6, 2026): in-stock units at the AquaSolus distribution centre, shared by every dealer in
+  // North America, from the dealer CRM. Shown as is, never capped or counted down: update it from the CRM.
+  var STOCK_AS_OF = 'Dec 6';
+  var STOCK = {
+    sierra: { 'Odyssey': 17, 'Sterling Silver': 12 }, harmony: { 'Odyssey': 9, 'Sterling Silver': 2 },
+    eden: { 'Odyssey': 15, 'Sterling Silver': 9 }, calma: { 'Odyssey': 21, 'Sterling Silver': 17 },
+    aspen: { 'Odyssey': 10, 'Sterling Silver': 6 }, cascade: { 'Odyssey': 7, 'Sterling Silver': 2 },
+    serenity: { 'Odyssey': 5, 'Sterling Silver': 2 }, solstice: { 'Odyssey': 7, 'Sterling Silver': 4 },
+    zenith: { 'Odyssey': 2, 'Sterling Silver': 7 }
+  };
+  function stockLine(k, c) {
+    var st = STOCK[k]; if (!st) return '';
+    if (c) { var n = st[c]; return n == null ? '' : n === 0 ? 'Sold out in ' + c + ' right now. Ask Shaun about the next ones.' : n <= 9 ? 'Only ' + n + ' left in ' + c + ' across North America' : n + ' left in ' + c + ' across North America'; }
+    var o = st['Odyssey'] || 0, sv = st['Sterling Silver'] || 0, lo = Math.min(o, sv);
+    if (!o && !sv) return '';
+    return lo > 0 && lo <= 9 ? 'Only ' + lo + ' left in ' + (o === lo ? 'Odyssey' : 'Sterling Silver') + ' across North America' : (o + sv) + ' left across North America';
+  }
   var P = null; // prices from Products
   var chosen = M.chosen && picks.indexOf(M.chosen) > -1 ? M.chosen : '';
   var colour = M.colour || '';
@@ -49,6 +66,12 @@
     for (var i = 0; i < P.tubs.length; i++) if (String(P.tubs[i].model).toLowerCase() === n) return P.tubs[i];
     return null;
   }
+  // Everything they save: MSRP minus our price, plus the upgrades, steps, cover lifter and delivery at $0.
+  function cardSave(k, p) {
+    var up = (P.upgrades[T[k].series] || []).reduce(function (a, u) { return a + u.price; }, 0);
+    var inc = P.included.reduce(function (a, x) { return a + x.price; }, 0);
+    return p.msrp - p.price + up + inc;
+  }
   function layout(t) {
     return t.seats + ' seats: ' + (t.loungers ? t.upright + ' upright + ' + t.loungers + ' lounger' + (t.loungers > 1 ? 's' : '') : 'all upright');
   }
@@ -60,7 +83,8 @@
       gallery(k) +
       '<h2>The ' + esc(t.name) + ' <span>' + esc(t.series) + '</span></h2>' +
       '<p class="yh-tag">' + esc(t.tag) + '</p>' +
-      (p ? '<p class="yh-price"><s>' + money(p.msrp) + '</s> <b>' + money(p.price) + '</b><span>You save ' + money(p.msrp - p.price) + '</span></p>' : '<p class="yh-price yh-wait">Loading your price</p>') +
+      (p ? '<p class="yh-price"><s>' + money(p.msrp) + '</s> <b>' + money(p.price) + '</b><span>You save ' + money(cardSave(k, p)) + ' with every upgrade and extra included</span></p>' : '<p class="yh-price yh-wait">Loading your price</p>') +
+      (stockLine(k) ? '<p class="yh-stock">' + esc(stockLine(k)) + '</p>' : '') +
       '<button type="button" class="pill yh-choose" data-k="' + k + '">' + (chosen === k ? 'Building the ' : 'Choose the ') + esc(t.name) + '</button>' +
       '<a class="yh-more" href="/hot-tubs/' + t.sslug + '/' + k + '/">See every detail</a></article>';
   }
@@ -141,11 +165,13 @@
     h += '<div class="yh-step"><h3>1. Your shell colour</h3><p class="yh-sub">Every cabinet is Luna Grey. Pick the shell you&rsquo;ll see every night.</p><div class="yh-colours">' +
       [['Sterling Silver', 'sterling', 'Bright and clean, like moonlight on the water.'], ['Odyssey', 'odyssey', 'Warm and deep, with a soft stone look.']].map(function (c) {
         return '<button type="button" class="yh-colour' + (colour === c[0] ? ' on' : '') + '" data-c="' + c[0] + '" aria-pressed="' + (colour === c[0]) + '">' +
-          '<img src="/assets/img/models/swatch-' + c[1] + '.webp" alt="" loading="lazy"><b>' + c[0] + '</b><span>' + c[2] + '</span></button>';
+          '<img src="/assets/img/models/swatch-' + c[1] + '.webp" alt="" loading="lazy"><b>' + c[0] + '</b><span>' + c[2] + '</span>' + (stockLine(chosen, c[0]) ? '<em class="yh-left">' + esc(stockLine(chosen, c[0])) + '</em>' : '') + '</button>';
       }).join('') + '</div></div>';
     if (!p) { $('#yhBuild').innerHTML = h + '<p class="yh-sub">Loading your price&hellip;</p>'; wire(); return; }
     // Price
     var upTotal = 0, incTotal = 0;
+    var bigSave = p.msrp + ups.reduce(function (a, u) { return a + u.price; }, 0) + inc.reduce(function (a, x) { return a + x.price; }, 0) - (p.price - (couponOk() ? 500 : 0));
+    h += '<div class="yh-savebig"><span>You save</span><b>' + money(bigSave) + '</b><em>' + Math.round(bigSave / (bigSave + p.price - (couponOk() ? 500 : 0)) * 100) + '% off everything, with the Founding Owner Offer' + (couponOk() ? ' and your coupon' : '') + '</em></div>';
     h += '<div class="yh-step"><h3>2. Your price</h3><div class="yh-bill">' +
       '<div class="yh-row yh-main"><span>AquaSolus ' + esc(t.name) + '</span><span><s>' + money(p.msrp) + '</s> ' + money(p.price) + '</span></div>' +
       '<p class="yh-group">Every available upgrade<em>Included with the Founding Owner Offer</em></p>';
@@ -168,7 +194,7 @@
     // The deposit: 50% or $10,000, whichever is more (Shaun, Dec 6, 2026).
     var withTax = Math.round(total * 112) / 100, dep = Math.min(withTax, Math.max(Math.ceil(withTax * 50) / 100, 10000));
     h += '<div class="yh-step"><h3>3. Delivery</h3><p class="yh-deliv ' + (out ? 'out' : 'in') + '">' +
-      (out ? '<b>On order.</b> Series One arrives for delivery in about three months.' : '<b>In stock' + (colour ? ' in ' + esc(colour) : '') + '.</b> Delivered and set up in about 3 weeks.') +
+      (out ? '<b>On order.</b> Series One arrives for delivery in about three months.' : '<b>In stock' + (colour ? ' in ' + esc(colour) : '') + '.</b> Delivered and set up in about 3 weeks.' + (colour && stockLine(chosen, colour) ? '<br><span class="yh-left">' + esc(stockLine(chosen, colour)) + ' as of ' + STOCK_AS_OF + '. These units are shared by every AquaSolus dealer, so they go first come, first served.</span>' : '')) +
       '</p><p class="yh-sub">Call or text Shaun at <a href="tel:+12363044424">236-304-4424</a> to confirm your delivery time. Delivery includes setting it in place and installing your cover and cover lifter where you&rsquo;d like it. A crane, if your yard needs one, is extra.</p></div>';
     // Buy
     h += '<div class="yh-step yh-buy"><h3>4. Make it yours</h3>' +
@@ -265,5 +291,15 @@
   }
 
   hero(); two(); build(); noah();
-  fetch(API).then(function (r) { return r.json(); }).then(function (j) { if (j && j.tubs) { P = j; two(); build(); } }).catch(function () {});
+  fetch(API).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j || !j.tubs) return;
+    P = j;
+    // The live stock from the back office replaces the built-in numbers.
+    if (j.stock && j.stock.length) {
+      STOCK = {};
+      j.stock.forEach(function (r) { var k = String(r.model).toLowerCase(); (STOCK[k] = STOCK[k] || {})[r.colour] = r.qty; });
+      var d = new Date(j.stock[0].as_of + 'T12:00:00'); if (!isNaN(d)) STOCK_AS_OF = d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+    }
+    two(); build();
+  }).catch(function () {});
 })();

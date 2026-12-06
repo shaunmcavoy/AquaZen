@@ -1300,3 +1300,10 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .yh-dots i.on{background:#fff}
 .yh-gal-k{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700;letter-spacing:.06em;padding:4px 10px;border-radius:999px}
 .yh-gal-k[hidden]{display:none}
+.yh-stock{margin:-6px 20px 14px;color:#f78800;font-weight:700;font-size:14px}
+.yh-left{display:block;font-style:normal;color:#f78800;font-weight:700;font-size:13px;margin-top:4px}
+.yh-deliv .yh-left{display:inline;font-size:14px;font-weight:600}
+.yh-savebig{text-align:center;padding:26px 18px;margin-bottom:18px;border-radius:24px;background:linear-gradient(135deg,rgba(247,136,0,.16),rgba(110,170,143,.16));border:1px solid #2c2c2e}
+.yh-savebig span{display:block;font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#c5cf99}
+.yh-savebig b{display:block;font-size:clamp(48px,11vw,76px);line-height:1;letter-spacing:-.04em;margin:8px 0;background:var(--sunset);-webkit-background-clip:text;background-clip:text;color:transparent}
+.yh-savebig em{font-style:normal;color:#f5f5f7;font-weight:600}

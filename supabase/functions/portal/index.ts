@@ -3229,6 +3229,9 @@ async function noahRegisterCoupon(threadId: string, lead: any, c: any): Promise<
   const L = c.lead && typeof c.lead === "object" ? c.lead : {};
   const answers = L.answers && typeof L.answers === "object" ? { ...L.answers } : {};
   answers.source = String(answers.source || "presentation").startsWith("presentation") ? answers.source || "presentation" : "presentation";
+  if (c.chosen) answers.build_model = String(c.chosen).slice(0, 30);
+  if (c.colour) answers.build_colour = String(c.colour).slice(0, 20);
+  if (Array.isArray(L.picks)) answers.picks = L.picks.slice(0, 2).map((x: unknown) => String(x).slice(0, 20));
   const name = String(lead.name).trim().split(/\s+/);
   const readable = { ...(L.readable && typeof L.readable === "object" ? L.readable : {}), "Registered by": `Noah, in the builder${c.chosen ? ` (building the ${String(c.chosen).slice(0, 30)}${c.colour ? " in " + String(c.colour).slice(0, 20) : ""})` : ""}` };
   const r = await fetch(`${FUNCTIONS_URL}/lead`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
@@ -3490,6 +3493,60 @@ async function route_noah_admin(req: Request): Promise<Response> {
   });
 }
 
+// "Only N left" (Dec 6, 2026, Shaun): once a day, Noah emails anyone who registered a coupon while building a model and
+// colour that's now under 3 in stock across North America (the real number from the stock table), once per model and
+// colour, at least 12 hours after they registered, and not if they've already bought. pg_cron posts with x-cron-secret.
+async function route_stock_alerts(req: Request): Promise<Response> {
+  const db = admin();
+  const { data: ok } = await db.rpc("check_cron_secret", { s: req.headers.get("x-cron-secret") ?? "" });
+  if (!ok) return new Response("Forbidden", { status: 403 });
+  const { data: stock } = await db.from("stock").select("model, colour, qty, as_of");
+  const low = (stock ?? []).filter((r) => r.qty > 0 && r.qty < 3);
+  if (!low.length) return json(req, { ok: true, sent: 0 });
+  const now = Date.now();
+  const { data: leads } = await db.from("leads").select("id, first_name, email, coupon, answers, created_at")
+    .not("coupon", "is", null).not("email", "is", null)
+    .gte("created_at", new Date(now - 60 * 864e5).toISOString()).lte("created_at", new Date(now - 12 * 3600e3).toISOString()).limit(500);
+  let sent = 0;
+  for (const l of leads ?? []) {
+    // deno-lint-ignore no-explicit-any
+    const a: any = l.answers || {};
+    const hit = low.find((r) => String(r.model).toLowerCase() === String(a.build_model ?? "").toLowerCase() && r.colour === a.build_colour);
+    if (!hit) continue;
+    const { data: done } = await db.from("stock_alerts").select("id").eq("lead_id", l.id).eq("model", hit.model).eq("colour", hit.colour).limit(1);
+    if (done?.length) continue;
+    // Already bought? Then no nudge.
+    const { data: cust } = await db.from("customers").select("id").ilike("email", String(l.email)).limit(5);
+    if (cust?.length) {
+      const { data: bought } = await db.from("sales").select("id").in("customer_id", cust.map((x) => x.id)).not("status", "in", "(draft,awaiting_customer,cancelled)").limit(1);
+      if (bought?.length) continue;
+    }
+    const ins = await db.from("stock_alerts").insert({ lead_id: l.id, model: hit.model, colour: hit.colour, qty: hit.qty });
+    if (ins.error) continue;
+    const slug = String(hit.model).toLowerCase();
+    const picks = Array.isArray(a.picks) ? a.picks : [];
+    const link = `${SITE_URL}/your-hot-tub/?m=${encodeURIComponent([slug, ...picks.filter((x: string) => x !== slug)].slice(0, 2).join(","))}&c=${encodeURIComponent(String(l.coupon))}`;
+    const asOf = new Date(String(hit.as_of) + "T12:00:00").toLocaleDateString("en-CA", { month: "long", day: "numeric" });
+    try {
+      await sendEmail({
+        from: "Noah at AquaZen <noah@mail.aquazen.ca>", to: l.email, reply_to: "noah@aquazen.ca",
+        subject: `Only ${hit.qty} ${hit.model}${hit.qty === 1 ? "" : "s"} left in ${hit.colour}`,
+        html: emailShell({ preheader: `Heads up: the ${hit.model} you were building is down to ${hit.qty} in ${hit.colour}.`, body:
+          `<p>Hi ${escapeHtml(String(l.first_name || "there"))},</p>
+<p>It's Noah from AquaZen. A quick heads up: the <b>${escapeHtml(hit.model)} in ${escapeHtml(hit.colour)}</b> you were building is down to <b>${hit.qty} left across North America</b> (as of ${escapeHtml(asOf)}).</p>
+<p>These units are shared by every AquaSolus dealer, which means they go first come, first served. Once they're gone, the next ones are a factory order, and that's a longer wait.</p>
+<p>Your $500 coupon (${escapeHtml(String(l.coupon))}) is still registered to you, and your build is saved with it applied.</p>
+${button(link, `Finish my ${hit.model}`)}
+<p>Want to talk it through first? Just reply, or call or text Shaun at 236-304-4424.</p>
+<p>Noah<br>AquaZen's Internet Manager</p>
+<p style="color:${MUTED};font-size:12px">Noah is an AI. A person on our team reads every reply.</p>` }),
+      });
+      sent++;
+    } catch (e) { console.error("stock alert", e); }
+  }
+  return json(req, { ok: true, sent });
+}
+
 // ---- Build your hot tub and buy it online (Dec 6, 2026, Shaun) ----
 // GET: what the build page needs (prices from Products, add-ons, upgrade prices from the retail sheet). No costs.
 // POST: builds the sale from the server's own prices (never the page's), then sends them to sign and pay.
@@ -3513,6 +3570,7 @@ async function route_web_order(req: Request): Promise<Response> {
       tubs: (rows ?? []).filter((r: any) => r.product_lines?.show_price).map((r: any) => ({ model: r.model, line: r.product_lines?.name, msrp: Number(r.msrp), price: Number(r.sale_price), stock: WEB_STOCK[r.product_lines?.name] || "in" })),
       included: incl.map((a) => ({ kind: a.kind, name: a.name, price: Number(a.sale_price) })),
       upgrades: UPGRADE_ITEMS,
+      stock: ((await db.from("stock").select("model, colour, qty, as_of")).data ?? []),
     });
   }
   const b = await req.json().catch(() => ({}));
@@ -3595,7 +3653,7 @@ const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "qb-status": route_qb_status, "qb-connect": route_qb_connect, "qb-callback": route_qb_callback,
   "deliveries": route_deliveries, "delivery-record": route_delivery_record, "portal-details": route_portal_details,
   "service-request": route_service_request, "service-list": route_service_list, "service-update": route_service_update,
-  "web-order": route_web_order, "pay": route_pay, "pay-link": route_pay_link, "stripe-webhook": route_stripe_webhook, "stripe-setup": route_stripe_setup,
+  "web-order": route_web_order, "stock-alerts": route_stock_alerts, "pay": route_pay, "pay-link": route_pay_link, "stripe-webhook": route_stripe_webhook, "stripe-setup": route_stripe_setup,
   "qb-settings": route_qb_settings, "qb-invoice": route_qb_invoice, "qb-balance-invoice": route_qb_balance_invoice, "qb-sync": route_qb_sync,
 };
 Deno.serve(async (req) => {
