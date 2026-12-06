@@ -6,6 +6,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const FROM = "Shaun at AquaZen <shaun@mail.aquazen.ca>";
 const REPLY_TO = "shaun@aquazen.ca";
+// When Noah registers the coupon in the builder, the email comes from him (Dec 6, 2026: noah@aquazen.ca is an alias on Shaun's inbox).
+const NOAH_FROM = "Noah at AquaZen <noah@mail.aquazen.ca>";
+const NOAH_REPLY_TO = "noah@aquazen.ca";
 const PHONE = "236-304-4424";
 const SITE = "https://aquazen.ca";
 
@@ -221,9 +224,21 @@ ${picksHtml}
 <p style="margin:0 0 24px">Can't wait for my call? Call or text me any time at <a href="tel:+12363044424" style="color:#347c6e">${PHONE}</a>, or just reply to this email.</p>
 <p style="margin:0">Talk soon,<br><strong>Shaun McAvoy</strong><br>AquaZen, Burnaby, BC</p>`);
 
+  const byNoah = !!coupon && String(b.readable?.["Registered by"] ?? "").startsWith("Noah");
+  const noahMail = shell(`
+<h1 style="font-size:24px;margin:0 0 16px">Here's your $500 coupon${first ? `, ${esc(first)}` : ""}.</h1>
+<p style="margin:0 0 14px">It's Noah from AquaZen. As promised, your coupon is registered to you: $500 off any Series Two or Series Three hot tub, on top of the Founding Owner Offer. It's our thank-you for giving us 8 minutes.</p>
+${couponHtml(coupon)}
+${pk.length ? `<p style="margin:0 0 18px"><a href="${SITE}/your-hot-tub/?m=${pk.join(",")}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Back to building yours</a></p>` : ""}
+<p style="margin:0 0 14px">It's already applied to your build, which means your price includes every available upgrade, steps, a cover lifter, delivery and the $500 off. When you're ready, you can sign and pay right there, and Shaun will call to confirm your delivery day.</p>
+<p style="margin:0 0 24px">Any questions? Just reply to this email, or call or text Shaun at <a href="tel:+12363044424" style="color:#347c6e">${PHONE}</a>.</p>
+<p style="margin:0">Talk soon,<br><strong>Noah</strong><br>AquaZen's Internet Manager, Burnaby, BC</p>
+<p style="margin:14px 0 0;font-size:12px;color:#6e6e73">Noah is an AI. A person on our team reads every reply.</p>`);
   await Promise.all([
     sendEmail(key, { from: FROM, to: [to], ...(emailOk ? { reply_to: email } : {}), subject: `New lead: ${name}${city ? `, ${city}` : ""} · ${wants}${pk.length ? ` · ${TUBS[pk[0]][0]}` : ""}`, html: staff }),
-    emailOk ? sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: coupon ? "Thanks for finding your Zen. Your $500 coupon is inside." : "Thanks for finding your Zen with AquaZen", html: customer }) : Promise.resolve(),
+    emailOk ? (byNoah
+      ? sendEmail(key, { from: NOAH_FROM, to: [email], reply_to: NOAH_REPLY_TO, subject: "Your $500 coupon is registered. Here's your Zen code.", html: noahMail })
+      : sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: coupon ? "Thanks for finding your Zen. Your $500 coupon is inside." : "Thanks for finding your Zen with AquaZen", html: customer })) : Promise.resolve(),
   ]);
 
   return json({ ok: true, coupon: coupon || undefined });
