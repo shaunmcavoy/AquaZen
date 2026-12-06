@@ -2108,7 +2108,7 @@ async function visitsSection(section: (t: string) => string): Promise<string> {
 async function funnelSection(section: (t: string) => string): Promise<string> {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
   const from = new Date(Date.now() - 6 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
-  const { data } = await admin().from("pres_runs").select("day, furthest, form_sent, booked_visit").gte("day", from).limit(5000);
+  const { data } = await admin().from("pres_runs").select("day, furthest, form_sent, booked_visit, fz_step, fz_answers").gte("day", from).limit(5000);
   const rows = data ?? [];
   if (!rows.length) return section("The presentation") + `<p style="margin:0;color:#6e6e73">No one has opened the presentation yet this week.</p>`;
   const STEPS = ["Opened it", "Why", "Efficiency", "Massage", "Clean water", "Heat control", "Why AquaZen", "Reached Find your Zen"];
@@ -2132,6 +2132,35 @@ async function funnelSection(section: (t: string) => string): Promise<string> {
   let worst = -1, drop = 0;
   for (let k = 1; k < STEPS.length; k++) { const d = count(rows, k - 1) - count(rows, k); if (d > drop) { drop = d; worst = k; } }
   if (worst > 0 && rows.length >= 10) h += `<p style="margin:8px 0 0;font-size:15px">The most people stop between <b>${STEPS[worst - 1]}</b> and <b>${STEPS[worst]}</b> (${drop} this week). That's the part to tighten next.</p>`;
+  h += fzAnswersHtml(rows);
+  return h;
+}
+
+// Find your Zen at the end of the presentation (Dec 5, 2026, Shaun: "keep data on these answers"):
+// how far people got in the form and what they chose, saved as they tap, even if they never send it.
+const FZ_Q: [string, string, Record<string, string>][] = [
+  ["people", "How many people at once", { "1-2": "Just me, or the two of us", "3-4": "Three or four", "5+": "Five or more" }],
+  ["seat", "Lounger or no lounger", { lounger: "A lounger", seats: "No lounger, all seats", unsure: "Help me decide" }],
+  ["spot", "A spot picked out", { yes: "Yes, knows exactly where", ideas: "A couple of ideas", no: "Not yet" }],
+];
+// deno-lint-ignore no-explicit-any
+function fzAnswersHtml(rows: any[]): string {
+  // deno-lint-ignore no-explicit-any
+  const opened = rows.filter((r: any) => (r.fz_step ?? 0) >= 1);
+  if (!opened.length) return `<p style="margin:14px 0 0;font-size:15px;color:#6e6e73">Find your Zen: nobody has tapped Find mine this week yet.</p>`;
+  const screens = ["Tapped Find mine", "Answered how many people", "Answered lounger", "Answered the spot (reached contact)"];
+  let h = `<p style="margin:18px 0 6px;font-weight:700;font-size:15px">Find your Zen on the presentation (7 days)</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-collapse:collapse">`;
+  // deno-lint-ignore no-explicit-any
+  screens.forEach((name, i) => { h += `<tr style="border-top:1px solid #e8e8ed"><td style="padding:6px 0">${name}</td><td align="right">${rows.filter((r: any) => (r.fz_step ?? 0) >= i + 1).length}</td></tr>`; });
+  // deno-lint-ignore no-explicit-any
+  h += `<tr style="border-top:1px solid #e8e8ed;font-weight:700"><td style="padding:6px 0">Sent it</td><td align="right">${rows.filter((r: any) => r.form_sent && (r.fz_step ?? 0) >= 1).length}</td></tr></table>`;
+  for (const [k, q, labels] of FZ_Q) {
+    const tally: Record<string, number> = {};
+    // deno-lint-ignore no-explicit-any
+    for (const r of rows) { const v = r.fz_answers?.[k]; if (v) tally[v] = (tally[v] ?? 0) + 1; }
+    const parts = Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([v, n]) => `${labels[v] ?? v}: <b>${n}</b>`);
+    if (parts.length) h += `<p style="margin:8px 0 0;font-size:15px"><span style="color:#6e6e73">${q}.</span> ${parts.join(" &middot; ")}</p>`;
+  }
   return h;
 }
 

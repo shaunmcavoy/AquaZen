@@ -119,17 +119,23 @@
   // On the presentation: tell Shaun's numbers how far into Find your Zen they got
   // (the screen number they reached: 1 = tapped Find mine and saw question 1, 2 = question 2, ...).
   var fzBest = 0;
-  window.AZfzStep = function (n) {
-    if (!embedded || n <= fzBest) return;
-    fzBest = n;
+  window.AZfzStep = function (n, force) {
+    if (!embedded || (n <= fzBest && !force)) return;
+    fzBest = Math.max(fzBest, n);
     try {
       var vid = localStorage.getItem('azVid');
       if (!vid) return;
       fetch('https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/track_fz', { method: 'POST', keepalive: true,
         headers: { apikey: 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_vid: vid, p_step: n }) }).catch(function () {});
+        body: JSON.stringify({ p_vid: vid, p_step: n, p_answers: picked() }) }).catch(function () {});
     } catch (e) {}
   };
+  // Only their choices (never contact details), so Shaun can see what people answer even if they don't send.
+  function picked() {
+    var o = {};
+    Object.keys(answers).forEach(function (k) { if (typeof answers[k] === 'string') o[k] = answers[k]; });
+    return o;
+  }
   var fzOpened = false;
 
   function render(focus) {
@@ -212,6 +218,7 @@
           } else {
             answers[s.id] = inp.value;
           }
+          if (window.AZfzStep) window.AZfzStep(fzBest, true);
           stage.querySelectorAll('.fz-opt').forEach(function (l) { l.classList.toggle('on', l.querySelector('input').checked); });
           var o = stage.querySelector('.fz-other');
           if (o) {
