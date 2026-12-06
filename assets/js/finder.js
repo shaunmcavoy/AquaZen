@@ -393,7 +393,7 @@
     if (!embedded && cameFrom) { a.source = 'finder_' + cameFrom; readable['Came from'] = cameFrom === 'fbad' ? 'A Facebook ad' : cameFrom === 'noah' ? 'Noah' : cameFrom; }
     if (embedded) {
       a.source = 'presentation' + (cameFrom ? '_' + cameFrom : '');
-      readable['Came from'] = 'How we deliver Zen' + (cameFrom === 'noah' ? ', sent by Noah' : cameFrom === 'fbad' ? ', from a Facebook ad' : cameFrom ? ', from ' + cameFrom : '');
+      readable['Came from'] = 'How we deliver Zen' + (cameFrom === 'noah' ? ', sent by Noah' : cameFrom === 'fbad' ? ', from a Facebook ad (Shaun\'s video)' : cameFrom === 'fbadreel' ? ', from a Facebook ad (Tovi\'s reel)' : cameFrom ? ', from ' + cameFrom : '');
       var sec = document.getElementById('find-your-zen');
       if (sec && sec.dataset.ans) readable['Finished the presentation'] = 'Yes, tapped Find mine';
     }
