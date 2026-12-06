@@ -166,7 +166,7 @@ Deno.serve(async (req) => {
   const wants = phoneFirst ? "A phone call first"
     : emailFirst ? "An email first"
     : meet === "home" ? (visit ? `In-home consultation on ${visit}` : "In-home consultation, call to pick a day")
-    : "Not asked yet: on the call, offer an in-home consultation or a call first";
+    : String(b.readable?.["Registered by"] ?? "").startsWith("Noah") ? "Coupon registered by Noah in the builder" : "Not asked yet: on the call, offer an in-home consultation or a call first";
   const todo = emailFirst
     ? (emailOk ? `Email ${who} their two matches and answer their questions.` : `They asked for email but gave only a phone number. Call ${who}.`)
     : phoneFirst
