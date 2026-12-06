@@ -170,7 +170,7 @@
       b.addEventListener('click', function () {
         fzSec.dataset.ans = b.dataset.ans;
         $$(fzSec, '[data-ans]').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-        $(fzSec, '.hz-ask-say').textContent = 'Your $500 coupon is waiting. Answer five quick questions and you\u2019ll see the two hot tubs that fit you best, with why. Tell me where to send them, and your coupon is activated and registered to you.';
+        $(fzSec, '.hz-ask-say').textContent = 'Five quick questions, and you\u2019ll see the two hot tubs that fit you best, with why. Then build yours: your colour, your price and everything that\u2019s included.';
         fzSec.classList.remove('asking');
         fzSec.classList.add('answered');
         if (window.AZfzStep) window.AZfzStep(1);

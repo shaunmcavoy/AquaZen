@@ -3220,6 +3220,27 @@ async function personalLinks(psid: string, text: string): Promise<string> {
 // Public. POST {c, e: open|beat|away|back|form, ch?, page?, s?}  From the presentation and Find your Zen (sendBeacon too).
 // Noah on the website (public): a chat box at the end of the presentation, after Find your Zen and on model pages.
 // The visitor's browser keeps a random id (vid); that's the thread. Nothing here can reach Messenger.
+// Noah registers the $500 coupon from the Your hot tub page: the same lead as Find your Zen (answers, picks, the coupon
+// email to them and the lead email to Shaun), through the lead function, so there's one way a coupon is made.
+async function noahRegisterCoupon(threadId: string, lead: any, c: any): Promise<string> {
+  const db = admin();
+  const { data: done } = await db.from("chat_messages").select("text").eq("thread_id", threadId).eq("move", "coupon: registered").limit(1);
+  if (done?.length) { const m = String(done[0].text).match(/ZEN-[A-Z0-9]+-500/); if (m) return m[0]; }
+  const L = c.lead && typeof c.lead === "object" ? c.lead : {};
+  const answers = L.answers && typeof L.answers === "object" ? { ...L.answers } : {};
+  answers.source = String(answers.source || "presentation").startsWith("presentation") ? answers.source || "presentation" : "presentation";
+  const name = String(lead.name).trim().split(/\s+/);
+  const readable = { ...(L.readable && typeof L.readable === "object" ? L.readable : {}), "Registered by": `Noah, in the builder${c.chosen ? ` (building the ${String(c.chosen).slice(0, 30)}${c.colour ? " in " + String(c.colour).slice(0, 20) : ""})` : ""}` };
+  const r = await fetch(`${FUNCTIONS_URL}/lead`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+    first_name: name[0].slice(0, 60), last_name: name.slice(1).join(" ").slice(0, 60), email: String(lead.email).trim().slice(0, 160),
+    phone: String(lead.phone ?? "").trim().slice(0, 40), email_ok: true, answers, readable,
+    picks: Array.isArray(L.picks) ? L.picks.slice(0, 2) : [], recommendation: String(L.recommendation ?? "").slice(0, 500), meet: "", visit: "",
+  }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.coupon) { console.error("noah coupon lead", r.status, j); return ""; }
+  return String(j.coupon);
+}
+
 const WEB_CTX: Record<string, string> = {
   presentation: "They've just reached the end of the How we deliver Zen presentation on the website and opened the chat. They HAVE been through the presentation, so you're in closing mode.",
   quiz: "They've just sent the Find your Zen form on the website and opened the chat from their results.",
@@ -3240,7 +3261,8 @@ async function route_noah_web(req: Request): Promise<Response> {
   }
   const vid = String(b.vid ?? "").replace(/[^a-z0-9-]/gi, "").slice(0, 40);
   const text = String(b.text ?? "").trim().slice(0, 1000);
-  const start = !!b.start && !text;
+  const register = !!b.register && !text;
+  const start = (!!b.start || register) && !text;
   if (vid.length < 16 || (!text && !start)) return json(req, { error: "Please type a message." }, 400);
   const phone = "If you'd rather talk to a person, call or text us at 236-304-4424.";
   const on = (await db.from("settings").select("v").eq("k", "noah_on").maybeSingle()).data?.v !== "off";
@@ -3258,7 +3280,11 @@ async function route_noah_web(req: Request): Promise<Response> {
   const greeting = String(b.greeting ?? "").replace(/\s*[—–]\s*/g, ", ").slice(0, 600);
   const opener = String(b.opener ?? b.fact ?? "").replace(/[^a-z:]/g, "").slice(0, 20);
   if (!any && greeting && !start) await db.from("chat_messages").insert({ thread_id: t.id, role: "noah", text: greeting, stage: "intro", move: opener ? `opener: ${opener}` : "website greeting" });
-  if (start) {
+  if (register) {
+    // They tapped "Register for $500 off" in the builder: Noah asks once for their name and email.
+    const { count: asked } = await db.from("chat_messages").select("id", { count: "exact", head: true }).eq("thread_id", t.id).in("move", ["coupon: ask", "coupon: registered"]).gte("created_at", new Date(now.getTime() - 30 * 60e3).toISOString());
+    if ((asked ?? 0) > 0) return json(req, { reply: null });
+  } else if (start) {
     // Noah speaks first once, right after Find your Zen sends.
     const { count: began } = await db.from("chat_messages").select("id", { count: "exact", head: true }).eq("thread_id", t.id).eq("move", "opener: results").gte("created_at", new Date(now.getTime() - 10 * 60e3).toISOString());
     if ((began ?? 0) > 0) return json(req, { reply: null });
@@ -3275,6 +3301,7 @@ async function route_noah_web(req: Request): Promise<Response> {
     `WEBSITE CHAT. ${skipped ? WEB_CTX.site : WEB_CTX[page]} ${start ? "" : "Your first message (already sent) was your opener: a pattern interrupt and a question. Build on whatever they answer; don't repeat it."}`,
     page === "model" && c.model ? `The page: the ${clip(c.model, 40)} (${clip(c.series, 30)}). They may want the price: give it straight (what people normally pay, our price, and the package that's included), then keep going with the process.` : "",
     page === "quiz" && c.picks ? `Their Find your Zen results showed: ${clip(c.picks, 160)}. Their answers: ${clip(c.answers, 900)}. The team will also call them about these, so you can help them choose between the two, answer questions, or sell the one they want right here.` : "",
+    page === "quiz" && c.build ? `THEY'RE ON THE YOUR HOT TUB PAGE (aquazen.ca/your-hot-tub/): their two matches side by side, each with a Choose button, then a builder where they pick the shell colour (Sterling Silver or Odyssey, Luna Grey cabinet) and see the price with every available upgrade, steps, the VX4 hydraulic cover lifter and delivery all at $0 with the Founding Owner Offer, their $500 coupon, the total before tax, how much they save, and delivery in about three weeks (in stock; Shaun confirms the day). They can buy it right there: sign the agreement online and pay by card, in full or a 50% deposit with the balance two weeks before delivery. Your job here: help them choose ONE with confidence (your recommendation and why, from their answers), then point them to build it on this page ("tap Choose the Eden and pick your colour"). If they want a person, Shaun's number is 236-304-4424. ${c.chosen ? `They've chosen the ${clip(c.chosen, 30)}${c.colour ? ` in ${clip(c.colour, 20)}` : ""} and are building it now: help them finish, answer price and delivery questions straight.` : ""}` : "",
     page !== "presentation" && c.saw_presentation ? "They've also been through the How we deliver Zen presentation on this website." : "",
     skipped ? `THEY SKIPPED THE PRESENTATION. They tapped "Skip ahead and talk to Noah" because they're short on time; our line to them was: if you don't have 8 minutes for yourself, you need a hot tub more than anyone. Don't send them back to the presentation. They haven't heard why AquaZen is different, so you give them the short version in the chat, in SCP order. Closing mode below still applies, except where it assumes they watched the presentation; where the two differ, follow this.
 THE ORDER (one step per message, each ending with one light question or small yes):
@@ -3292,10 +3319,12 @@ Also: short on time means efficient, not pushy. Never ask for the sale before st
     seen ? NOAH_CLOSE : "",
     seen ? NOAH_COUPON : "",
     c.coupon ? `THEY HAVE THEIR $500 COUPON: ${clip(c.coupon, 24)}. It's in their email (if they gave one) and on their screen. Mention it naturally once ("your $500 coupon applies to either of those"), never push it.` : "",
+    page === "quiz" && c.build ? `THE $500 COUPON: on this page the coupon is registered through you, not a form. When they want it (they tapped Register for $500 off, or they ask), ask in one short, warm message for their first name and email so you can register it and email it to them (a phone number is optional, only if they'd like Shaun to be able to call about delivery). The moment you have a first name and a valid email, put them in lead.name and lead.email (and lead.phone if given). The system then registers the coupon, emails it to them and adds their code under your reply, so your reply just says it's done and that it's now applied to their build. Never make up a code, never ask for more than that, and set handoff to false for this.` : "",
+    register ? `THEY JUST TAPPED "REGISTER FOR $500 OFF" in the builder${c.chosen ? ` while building the ${clip(c.chosen, 30)}` : ""}. Write one short message: you're happy to register it for them, then ask for their first name and email on its own line. Nothing else. Set stage to "close" and handoff to false.` : "",
     t.handed_off_at ? "The team already has their details and will call. Keep helping warmly, and don't ask for their details again." : "",
-    start ? `THEY HAVEN'T WRITTEN YET. Write your FIRST message; it pops up on their screen right as their results appear. It's your pattern interrupt, so make it about them, not about us:
+    start && !register ? `THEY HAVEN'T WRITTEN YET. Write your FIRST message; it pops up on their screen right as their results appear. It's your pattern interrupt, so make it about them, not about us:
 - Open with "Hi ${clip(c.first, 30) || "there"}, I'm Noah, AquaZen's Internet Manager." and a genuine thank you for taking the time.
-- Be honest about what happens next: Shaun will call them${c.best_time ? ` (${clip(c.best_time, 30).toLowerCase()})` : ""} to talk it through or set up their in-home consultation (whichever they chose), so nothing is a surprise.
+${c.build ? "- Their two matches are right in front of them to compare. Say which one you'd pick for them and why, and that they can choose it and build it right on this page (colour, price, everything included), no pressure and no call needed." : `- Be honest about what happens next: Shaun will call them${c.best_time ? ` (${clip(c.best_time, 30).toLowerCase()})` : ""} to talk it through or set up their in-home consultation (whichever they chose), so nothing is a surprise.`}
 - Reflect one or two things they told you in the form, in their own words (who soaks, what they want most, the space), and say in one line why their best fit, the first of the two, suits exactly that. Mention the second only briefly, as the step up.
 - End with one question on its own line, after a blank line, that invites them to talk (which one caught their eye, or whether that sounds like them).
 Keep it to about four short sentences plus the question. No prices unless they ask. Set stage to "product" and handoff to false.` : "",
@@ -3304,11 +3333,20 @@ Keep it to about four short sentences plus the question. No prices unless they a
   const history = msgs ?? [];
   try {
     const j = await noahThink(history, lines);
-    if (start) { j.move = "opener: results"; j.handoff = false; }
+    if (register) { j.move = "coupon: ask"; j.handoff = false; }
+    else if (start) { j.move = "opener: results"; j.handoff = false; }
+    let coupon = "";
+    if (page === "quiz" && c.build && !start && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(j.lead?.email ?? "").trim()) && String(j.lead?.name ?? "").trim()) {
+      coupon = await noahRegisterCoupon(t.id, j.lead, c).catch((e) => { console.error("noah coupon", e); return ""; });
+      if (coupon) {
+        j.handoff = false; j.move = "coupon: registered";
+        j.reply = `${j.reply}\n\nYour code: ${coupon}\nIt's applied to your build, and it's on its way to ${String(j.lead.email).trim()} too.`;
+      }
+    }
     await noahRecord(t.id, j, null);
     await db.from("chat_threads").update({ last_bot_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...(j.lead?.name && !t.handed_off_at ? { name: clip(j.lead.name, 60) } : {}) }).eq("id", t.id);
     if (j.handoff && !t.handed_off_at) await noahHandoff(t.id, "web", j.lead || {}, [...history, { role: "noah", text: j.reply }]).catch((e) => console.error("noah web handoff", e));
-    return json(req, { reply: j.reply });
+    return json(req, { reply: j.reply, coupon: coupon || undefined });
   } catch (e) {
     console.error("noah web", e);
     if (start) return json(req, { reply: null });
@@ -3452,6 +3490,100 @@ async function route_noah_admin(req: Request): Promise<Response> {
   });
 }
 
+// ---- Build your hot tub and buy it online (Dec 6, 2026, Shaun) ----
+// GET: what the build page needs (prices from Products, add-ons, upgrade prices from the retail sheet). No costs.
+// POST: builds the sale from the server's own prices (never the page's), then sends them to sign and pay.
+const UPGRADE_ITEMS: Record<string, { name: string; price: number }[]> = {
+  "Series One": [{ name: "UV + ozone delay chamber", price: 1649 }, { name: "Bluetooth + subwoofer", price: 1149 }],
+  "Series Two": [{ name: "UV + ozone delay chamber", price: 1649 }, { name: "Bluetooth + subwoofer", price: 1149 }],
+  "Series Three": [{ name: "in.touch 3+ app control", price: 649 }, { name: "UV + ozone delay chamber", price: 1649 }, { name: "Bluetooth + subwoofer", price: 1149 }, { name: "WaterLab monitoring", price: 899 }],
+};
+const WEB_STOCK: Record<string, string> = { "Series One": "out", "Series Two": "in", "Series Three": "in" };
+async function route_web_order(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  const db = admin();
+  const { data: rows } = await db.from("product_costs").select("model, msrp, sale_price, product_lines(name, show_price)").eq("product_type", "hot_tub");
+  const { data: adds } = await db.from("addons").select("id, kind, name, sale_price").eq("offered", true).order("sort");
+  const incl = (adds ?? []).filter((a) => ["delivery", "cover_lifter", "steps"].includes(a.kind));
+  if (req.method === "GET") {
+    return json(req, {
+      // deno-lint-ignore no-explicit-any
+      tubs: (rows ?? []).filter((r: any) => r.product_lines?.show_price).map((r: any) => ({ model: r.model, line: r.product_lines?.name, msrp: Number(r.msrp), price: Number(r.sale_price), stock: WEB_STOCK[r.product_lines?.name] || "in" })),
+      included: incl.map((a) => ({ kind: a.kind, name: a.name, price: Number(a.sale_price) })),
+      upgrades: UPGRADE_ITEMS,
+    });
+  }
+  const b = await req.json().catch(() => ({}));
+  const clean = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  const name = clean(b.name, 120), email = clean(b.email, 160).toLowerCase(), phone = clean(b.phone, 40);
+  const address = clean(b.address, 200), city = clean(b.city_pc, 120);
+  // deno-lint-ignore no-explicit-any
+  const tub: any = (rows ?? []).find((r: any) => String(r.model).toLowerCase() === clean(b.model, 40).toLowerCase());
+  if (!tub) return json(req, { error: "Choose your hot tub first." }, 400);
+  const line = tub.product_lines?.name || "";
+  if (name.split(" ").length < 2) return json(req, { error: "Please add your first and last name, as they'll appear on your agreement." }, 400);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json(req, { error: "Please add your email, so we can send your agreement and receipt." }, 400);
+  if (phone.replace(/\D/g, "").length < 10) return json(req, { error: "Please add your phone number, so Shaun can confirm your delivery day." }, 400);
+  if (address.length < 4 || city.length < 2) return json(req, { error: "Please add your delivery address, city and postal code." }, 400);
+  const colour = /odyssey/i.test(String(b.colour)) ? "Odyssey" : /sterling|silver/i.test(String(b.colour)) ? "Sterling Silver" : "";
+  if (!colour) return json(req, { error: "Choose your shell colour." }, 400);
+  const pay = b.pay === "deposit" ? "deposit" : "full";
+  // A few tries an hour per email at most.
+  const { count } = await db.from("sale_events").select("id", { count: "exact", head: true }).eq("kind", "web_order").gte("at", new Date(Date.now() - 3600_000).toISOString()).contains("detail", { email });
+  if ((count ?? 0) >= 3) return json(req, { error: "You've started a few orders in the last hour. Call or text Shaun at 236-304-4424 and he'll finish it with you." }, 429);
+
+  // Their $500 coupon, only if it's real and for Series Two or Three.
+  let coupon: string | null = null;
+  const code = clean(b.coupon, 30).toUpperCase();
+  if (code && /^ZEN-[A-Z0-9]{2,14}-500$/.test(code) && line !== "Series One") {
+    const { data: l } = await db.from("leads").select("id").ilike("coupon", code).limit(1);
+    const { data: used } = await db.from("sales").select("id").ilike("coupon", code).not("status", "in", "(draft,cancelled)").limit(1);
+    if (l?.length && !used?.length) coupon = code;
+  }
+  // The customer: the same person if this email is already with us.
+  const { data: found } = await db.from("customers").select("id, notes").ilike("email", email).order("created_at", { ascending: false }).limit(1);
+  const fields = { name, email, cell: phone, address, city_pc: city };
+  let customerId = found?.[0]?.id;
+  if (customerId) await db.from("customers").update(fields).eq("id", customerId);
+  else {
+    const { data: c, error } = await db.from("customers").insert({ ...fields, heard_about: "Website: built and bought online", coupon }).select("id").single();
+    if (error || !c) { console.error("web order customer", error); return json(req, { error: "Something went wrong saving your details. Please try again, or call or text 236-304-4424." }, 500); }
+    customerId = c.id;
+  }
+  const up = UPGRADE_ITEMS[line] || [];
+  const extras = incl.map((a) => ({ id: a.id, name: a.name, price: 0, list: Number(a.sale_price) }));
+  const est = WEB_STOCK[line] === "out" ? "About three months (Series One is on order). Shaun will confirm." : "About three weeks (in stock). Shaun will confirm your delivery day.";
+  const { data: sale, error } = await db.from("sales").insert({
+    customer_id: customerId, status: "draft", product_type: "hot_tub", tub_make: "AquaSolus", tub_model: tub.model, tub_line: line || null,
+    shell_colour: colour, siding: "Luna Grey", hot_tub_value: Number(tub.sale_price) - (coupon ? 500 : 0), msrp: tub.msrp, zen_price: tub.sale_price,
+    coupon, extras, other: up.length ? `All available upgrades included: ${up.map((u) => u.name).join(", ")}` : null, est_delivery: est,
+    notes: `Built and bought online on the website (Build your hot tub). ${pay === "deposit" ? "Paying a 50% deposit now, balance two weeks before delivery." : "Paying in full."}${coupon ? ` AquaZen coupon ${coupon} applied.` : ""}`,
+    payment_type: pay, balance_method: "before_delivery", rep_name: "AquaZen",
+  }).select("id, number, total").single();
+  if (error || !sale) { console.error("web order sale", error); return json(req, { error: "Something went wrong building your order. Please try again, or call or text 236-304-4424." }, 500); }
+  const total = Number(sale.total);
+  const deposit = pay === "deposit" ? Math.ceil(total * 50) / 100 : total;
+  const { data: tv } = await db.rpc("current_terms_version");
+  const token = crypto.randomUUID();
+  await db.from("sales").update({ deposit }).eq("id", sale.id);
+  await db.from("sales").update({ status: "awaiting_customer", terms_version: tv, sign_token: token, sign_token_expires: new Date(Date.now() + 14 * 86400_000).toISOString() }).eq("id", sale.id);
+  await logEvent(sale.id, "web_order", null, { email, model: tub.model, colour, pay, coupon });
+  const signUrl = `${SITE_URL}/sign/?t=${token}`;
+  try {
+    await sendEmail({
+      from: FROM, to: Deno.env.get("LEAD_TO") || "shaun@aquazen.ca", reply_to: REPLY_TO,
+      subject: `Online order started: ${name}, ${tub.model} in ${colour} (#${sale.number})`,
+      html: emailShell({ preheader: "Someone built their hot tub on the website and went to sign.", body:
+        `<p><b>${escapeHtml(name)}</b> built the <b>${escapeHtml(tub.model)}</b> (${escapeHtml(line)}) in ${escapeHtml(colour)} on the website and went on to sign and pay.</p>
+<p>${escapeHtml(phone)}<br>${escapeHtml(email)}<br>${escapeHtml(address)}, ${escapeHtml(city)}</p>
+<p>Total ${money(total)} including tax. ${pay === "deposit" ? `50% deposit (${money(deposit)}) now, balance two weeks before delivery.` : "Paying in full."}${coupon ? ` Coupon ${escapeHtml(coupon)} applied.` : ""}</p>
+<p>You'll get the usual emails when they sign and when they pay. If they stop before signing, give them a call: they were one step away.</p>
+${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
+    });
+  } catch (e) { console.error("web order email", e); }
+  return json(req, { ok: true, sign_url: signUrl, number: sale.number });
+}
+
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "send-for-signature": route_send_for_signature,
@@ -3461,7 +3593,7 @@ const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "qb-status": route_qb_status, "qb-connect": route_qb_connect, "qb-callback": route_qb_callback,
   "deliveries": route_deliveries, "delivery-record": route_delivery_record, "portal-details": route_portal_details,
   "service-request": route_service_request, "service-list": route_service_list, "service-update": route_service_update,
-  "pay": route_pay, "pay-link": route_pay_link, "stripe-webhook": route_stripe_webhook, "stripe-setup": route_stripe_setup,
+  "web-order": route_web_order, "pay": route_pay, "pay-link": route_pay_link, "stripe-webhook": route_stripe_webhook, "stripe-setup": route_stripe_setup,
   "qb-settings": route_qb_settings, "qb-invoice": route_qb_invoice, "qb-balance-invoice": route_qb_balance_invoice, "qb-sync": route_qb_sync,
 };
 Deno.serve(async (req) => {

@@ -1,0 +1,234 @@
+/* Your hot tub (Dec 6, 2026, Shaun): after the five Find your Zen answers on the presentation, their two hot tubs
+   side by side with what's different, then they choose one and build it: shell colour, every available upgrade at $0,
+   steps, the VX4 cover lifter and delivery at $0, the $500 coupon (Noah registers it in the chat), the total before
+   tax, what they save and when it arrives. Then they can buy it: the portal builds the order from Products (never from
+   this page's numbers) and sends them to sign the agreement and pay by card. */
+(function () {
+  var API = 'https://zfqzajshbjfmflbttabq.supabase.co/functions/v1/portal/web-order';
+  var T = window.AZ_YH || {};
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(n) { return '$' + Math.round(n).toLocaleString('en-CA'); }
+  function load() { try { return JSON.parse(localStorage.getItem('az-match') || '{}') || {}; } catch (e) { return {}; } }
+  function save() { try { localStorage.setItem('az-match', JSON.stringify(M)); } catch (e) {} }
+
+  var M = load();
+  var q = new URLSearchParams(location.search);
+  if (q.get('m')) M.picks = q.get('m').split(',').filter(function (k) { return T[k]; }).slice(0, 2);
+  var picks = (M.picks || []).filter(function (k) { return T[k]; });
+  if (!picks.length) { $('#yhNone').hidden = false; document.querySelector('.yh-hero').hidden = true; document.querySelector('.yh-pick').hidden = true; return; }
+
+  var A = M.answers || {}, first = (M.first || '').trim();
+  var P = null; // prices from Products
+  var chosen = M.chosen && picks.indexOf(M.chosen) > -1 ? M.chosen : '';
+  var colour = M.colour || '';
+  var pay = 'full';
+
+  // ---------- The hero: their name, and the question in their own words ----------
+  function spotLine() {
+    var place = { deck: 'on your deck', patio: 'on your patio', ground: 'in your yard', covered: 'under your cover' }[A.place];
+    if (place) return 'Which one would look best ' + place + '?';
+    if (A.spot === 'yes') return 'Which one do you see in the spot you picked out?';
+    if (A.spot === 'ideas') return 'Which one do you see in one of the spots you have in mind?';
+    if (A.spot === 'no') return 'Picture each one in your backyard on a cold, clear night. Which one feels like yours?';
+    return 'Which one do you see in your backyard?';
+  }
+  function hero() {
+    $('#yhTitle').textContent = (first ? first + ', here' : 'Here') + (picks.length > 1 ? ' are your two.' : '’s yours.');
+    $('#yhLede').textContent = (picks.length > 1 ? 'Picked from your answers. ' : '') + spotLine();
+  }
+
+  // ---------- The two, side by side ----------
+  var LABEL = ['Your best fit', 'One step up'];
+  function priceOf(k) {
+    if (!P) return null;
+    var n = T[k].name.toLowerCase();
+    for (var i = 0; i < P.tubs.length; i++) if (String(P.tubs[i].model).toLowerCase() === n) return P.tubs[i];
+    return null;
+  }
+  function layout(t) {
+    return t.seats + ' seats: ' + (t.loungers ? t.upright + ' upright + ' + t.loungers + ' lounger' + (t.loungers > 1 ? 's' : '') : 'all upright');
+  }
+  function card(k, i) {
+    var t = T[k], p = priceOf(k);
+    if (i === 1 && T[picks[0]].series === t.series) LABEL[1] = 'Also worth a look';
+    return '<article class="yh-card' + (chosen === k ? ' on' : '') + '">' +
+      '<p class="yh-k">' + LABEL[i] + '</p>' +
+      '<img src="/assets/img/models/' + k + '-quarter.webp" alt="The AquaSolus ' + esc(t.name) + '" loading="lazy">' +
+      '<h2>The ' + esc(t.name) + ' <span>' + esc(t.series) + '</span></h2>' +
+      '<p class="yh-tag">' + esc(t.tag) + '</p>' +
+      (p ? '<p class="yh-price"><s>' + money(p.msrp) + '</s> <b>' + money(p.price) + '</b><span>You save ' + money(p.msrp - p.price) + '</span></p>' : '<p class="yh-price yh-wait">Loading your price</p>') +
+      '<button type="button" class="pill yh-choose" data-k="' + k + '">' + (chosen === k ? 'Building the ' : 'Choose the ') + esc(t.name) + '</button>' +
+      '<a class="yh-more" href="/hot-tubs/' + t.sslug + '/' + k + '/">See every detail</a></article>';
+  }
+  // What's different between the two, so the choice is easy. Series features from the AquaZen retail sheet.
+  var FEAT = {
+    'Series Two': { controls: 'Gecko K506 controls', light: 'LED waterline and waterfall', sound: 'Bluetooth + subwoofer (included upgrade)', water: 'Circulation pump, filter and ozone', app: '', pumps: 'Two 6 horsepower massage pumps + circulation pump' },
+    'Series Three': { controls: 'Gecko touchscreen', light: 'LED base, corners, logo, waterline and waterfall', sound: '2 transducers + 4 LED speakers, plus Bluetooth + subwoofer', water: 'Circulation pump, filter, ozone and WaterLab monitoring', app: 'in.touch 3+ app control (included upgrade)', pumps: '' },
+    'Series One': { controls: 'Gecko K330 controls', light: 'LED waterline, base and logo', sound: 'Bluetooth + subwoofer (included upgrade)', water: 'Circulation pump, filter and ozone', app: '', pumps: '' }
+  };
+  function diff() {
+    if (picks.length < 2) return '';
+    var a = T[picks[0]], b = T[picks[1]], fa = FEAT[a.series] || {}, fb = FEAT[b.series] || {};
+    var pa = priceOf(picks[0]), pb = priceOf(picks[1]);
+    var rows = [
+      ['Seats', layout(a), layout(b)],
+      ['Jets', a.jets + ' jets', b.jets + ' jets'],
+      ['Size', a.size, b.size],
+      ['Controls', fa.controls, fb.controls],
+      ['Lighting', fa.light, fb.light],
+      ['Sound', fa.sound, fb.sound],
+      ['Water care', fa.water, fb.water],
+      ['App', fa.app || 'Not included', fb.app || 'Not included'],
+      ['Power', a.power, b.power]
+    ];
+    if (pa && pb) rows.push(['Your price', money(pa.price), money(pb.price)]);
+    var h = '<div class="yh-diff"><h2>What&rsquo;s different</h2><p class="yh-sub">The rows that differ are lit up. Everything else, the 56-frame pumps, the wide plumbing and AQ10 insulation, they share.</p>' +
+      '<div class="yh-table" role="table"><div class="yh-tr yh-th" role="row"><span role="columnheader"></span><span role="columnheader">' + esc(a.name) + '</span><span role="columnheader">' + esc(b.name) + '</span></div>';
+    rows.forEach(function (r) {
+      var d = r[1] !== r[2];
+      h += '<div class="yh-tr' + (d ? ' d' : '') + '" role="row"><span role="rowheader">' + esc(r[0]) + '</span><span role="cell">' + esc(r[1]) + '</span><span role="cell">' + esc(r[2]) + '</span></div>';
+    });
+    return h + '</div></div>';
+  }
+  function two() {
+    $('#yhTwo').innerHTML = picks.map(card).join('');
+    $('#yhTwo').classList.toggle('one', picks.length < 2);
+    $('#yhDiff').innerHTML = diff();
+    document.querySelectorAll('.yh-choose').forEach(function (btn) { btn.addEventListener('click', function () { choose(btn.dataset.k, true); }); });
+  }
+
+  // ---------- The builder ----------
+  function isSeries1(k) { return T[k].series === 'Series One'; }
+  function couponOk() { return M.coupon && /^ZEN-[A-Z0-9]+-500$/.test(M.coupon) && !isSeries1(chosen); }
+  function build() {
+    var sec = $('#build');
+    if (!chosen) { sec.hidden = true; return; }
+    sec.hidden = false;
+    var t = T[chosen], p = priceOf(chosen), ups = P && P.upgrades[t.series] || [], inc = P ? P.included : [];
+    var h = '<div class="yh-bhead"><img src="/assets/img/models/' + chosen + '-overhead.webp" alt="The ' + esc(t.name) + ' from above" loading="lazy">' +
+      '<div><p class="yh-k">Build yours</p><h2>The ' + esc(t.name) + '</h2><p class="yh-sub">' + esc(t.series) + ' &middot; ' + esc(layout(t)) + ' &middot; ' + t.jets + ' jets</p></div></div>';
+    // Colour
+    h += '<div class="yh-step"><h3>1. Your shell colour</h3><p class="yh-sub">Every cabinet is Luna Grey. Pick the shell you&rsquo;ll see every night.</p><div class="yh-colours">' +
+      [['Sterling Silver', 'sterling', 'Bright and clean, like moonlight on the water.'], ['Odyssey', 'odyssey', 'Warm and deep, with a soft stone look.']].map(function (c) {
+        return '<button type="button" class="yh-colour' + (colour === c[0] ? ' on' : '') + '" data-c="' + c[0] + '" aria-pressed="' + (colour === c[0]) + '">' +
+          '<img src="/assets/img/models/swatch-' + c[1] + '.webp" alt="" loading="lazy"><b>' + c[0] + '</b><span>' + c[2] + '</span></button>';
+      }).join('') + '</div></div>';
+    if (!p) { $('#yhBuild').innerHTML = h + '<p class="yh-sub">Loading your price&hellip;</p>'; wire(); return; }
+    // Price
+    var upTotal = 0, incTotal = 0;
+    h += '<div class="yh-step"><h3>2. Your price</h3><div class="yh-bill">' +
+      '<div class="yh-row yh-main"><span>AquaSolus ' + esc(t.name) + '</span><span><s>' + money(p.msrp) + '</s> ' + money(p.price) + '</span></div>' +
+      '<p class="yh-group">Every available upgrade<em>Included with the Founding Owner Offer</em></p>';
+    ups.forEach(function (u) { upTotal += u.price; h += '<div class="yh-row"><span>' + esc(u.name) + '</span><span><s>' + money(u.price) + '</s> <b class="zero">$0</b></span></div>'; });
+    h += '<p class="yh-group">Accessories and delivery<em>Our thank-you to Founding Owners</em></p>';
+    inc.forEach(function (a) { incTotal += a.price; h += '<div class="yh-row"><span>' + esc(a.kind === 'delivery' ? 'Delivery and set-up' : a.name) + '</span><span><s>' + money(a.price) + '</s> <b class="zero">$0</b></span></div>'; });
+    var coupon = couponOk() ? 500 : 0;
+    if (coupon) h += '<div class="yh-row coupon"><span>Your AquaZen coupon <small>' + esc(M.coupon) + '</small></span><span>&minus;$500</span></div>';
+    var total = p.price - coupon, value = p.msrp + upTotal + incTotal;
+    h += '<div class="yh-row total"><span>Your total before taxes</span><span>' + money(total) + '</span></div>' +
+      '<div class="yh-row save"><span>You save</span><span>' + money(value - total) + '</span></div>' +
+      '<p class="yh-note">Plus GST and PST, about ' + money(total * 1.12) + ' in total.</p></div>';
+    if (!coupon && !isSeries1(chosen)) {
+      h += '<div class="yh-reg"><div class="yh-reg-l"><b>Register for $500 off</b><span>A thank-you for watching. Noah registers it for you and emails you the code. It takes about 30 seconds.</span></div>' +
+        '<button type="button" class="pill yh-reg-b">Register for $500 off</button></div>';
+    }
+    h += '</div>';
+    // Delivery
+    var out = p.stock === 'out';
+    h += '<div class="yh-step"><h3>3. Delivery</h3><p class="yh-deliv ' + (out ? 'out' : 'in') + '">' +
+      (out ? '<b>On order.</b> Series One arrives for delivery in about three months.' : '<b>In stock' + (colour ? ' in ' + esc(colour) : '') + '.</b> Delivered and set up in about 3 weeks.') +
+      '</p><p class="yh-sub">Call or text Shaun at <a href="tel:+12363044424">236-304-4424</a> to confirm your delivery time. Delivery includes setting it in place and installing your cover and cover lifter where you&rsquo;d like it. A crane, if your yard needs one, is extra.</p></div>';
+    // Buy
+    h += '<div class="yh-step yh-buy"><h3>4. Make it yours</h3>' +
+      '<div class="yh-pay" role="radiogroup" aria-label="How would you like to pay?">' +
+      '<label class="yh-opt' + (pay === 'full' ? ' on' : '') + '"><input type="radio" name="pay" value="full"' + (pay === 'full' ? ' checked' : '') + '><b>Pay in full</b><span>' + money(total * 1.12) + ' today, and nothing left on delivery day.</span></label>' +
+      '<label class="yh-opt' + (pay === 'deposit' ? ' on' : '') + '"><input type="radio" name="pay" value="deposit"' + (pay === 'deposit' ? ' checked' : '') + '><b>50% deposit</b><span>' + money(total * 1.12 / 2) + ' today, the rest two weeks before delivery.</span></label></div>' +
+      '<div class="yh-fields">' +
+      fld('name', 'Full name', 'text', 'name', [M.first || '', M.last || ''].join(' ').trim()) +
+      fld('email', 'Email', 'email', 'email', M.email || '') +
+      fld('phone', 'Phone', 'tel', 'tel', M.phone || '') +
+      fld('address', 'Delivery address', 'text', 'street-address', '') +
+      fld('city', 'City and postal code', 'text', 'address-level2', '') +
+      '</div><p class="yh-err" id="yhErr" role="alert"></p>' +
+      '<button type="button" class="pill yh-go" id="yhGo">Continue to sign and pay</button>' +
+      '<p class="yh-sub">Next you&rsquo;ll read and sign your agreement online, then pay securely by card. Rather talk first? <button type="button" class="link-btn yh-noah">Ask Noah</button> or call <a href="tel:+12363044424">236-304-4424</a>.</p></div>';
+    $('#yhBuild').innerHTML = h;
+    wire();
+  }
+  function fld(k, label, type, ac, v) {
+    return '<div class="fz-field' + (k === 'address' ? ' fz-wide' : '') + '"><label for="yh_' + k + '">' + label + '</label><input id="yh_' + k + '" type="' + type + '" autocomplete="' + ac + '" value="' + esc(v) + '"></div>';
+  }
+  function wire() {
+    document.querySelectorAll('.yh-colour').forEach(function (b) {
+      b.addEventListener('click', function () { colour = b.dataset.c; M.colour = colour; save(); keep(); build(); tell(); });
+    });
+    document.querySelectorAll('input[name=pay]').forEach(function (r) { r.addEventListener('change', function () { pay = r.value; keep(); build(); }); });
+    var reg = $('.yh-reg-b'); if (reg) reg.addEventListener('click', function () { if (window.AZNoah && window.AZNoah.register) window.AZNoah.register(); try { if (window.fbq) fbq('trackCustom', 'CouponRegisterTapped'); } catch (e) {} });
+    var nb = $('.yh-noah'); if (nb) nb.addEventListener('click', function () { if (window.AZNoah) window.AZNoah.open(); });
+    var go = $('#yhGo'); if (go) go.addEventListener('click', buy);
+    ['name', 'email', 'phone', 'address', 'city'].forEach(function (k) { var el = $('#yh_' + k); if (el && typed[k]) el.value = typed[k]; });
+  }
+  // Keep what they've typed when the builder redraws.
+  var typed = {};
+  function keep() { ['name', 'email', 'phone', 'address', 'city'].forEach(function (k) { var el = $('#yh_' + k); if (el) typed[k] = el.value; }); }
+
+  function choose(k, scroll) {
+    chosen = k; M.chosen = k; save();
+    two(); build(); tell();
+    try { if (window.fbq) fbq('trackCustom', 'ChoseHotTub', { model: T[k].name }); } catch (e) {}
+    if (scroll) $('#build').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function buy() {
+    keep();
+    var err = $('#yhErr'), go = $('#yhGo');
+    if (!colour) { err.textContent = 'Choose your shell colour first.'; $('.yh-colours').scrollIntoView({ block: 'center' }); return; }
+    var v = function (k) { return ($('#yh_' + k).value || '').trim(); };
+    if (v('name').split(/\s+/).length < 2) { err.textContent = 'Please add your first and last name, as they’ll appear on your agreement.'; return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) { err.textContent = 'Please add your email, so we can send your agreement and receipt.'; return; }
+    if (v('phone').replace(/\D/g, '').length < 10) { err.textContent = 'Please add your phone number, so Shaun can confirm your delivery day.'; return; }
+    if (v('address').length < 4 || v('city').length < 2) { err.textContent = 'Please add your delivery address, city and postal code.'; return; }
+    err.textContent = ''; go.disabled = true; go.textContent = 'Building your order…';
+    try { if (window.fbq) fbq('track', 'InitiateCheckout', { content_name: T[chosen].name, currency: 'CAD', value: (priceOf(chosen) || {}).price || 0 }); } catch (e) {}
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      model: T[chosen].name, colour: colour, pay: pay, coupon: couponOk() ? M.coupon : '',
+      name: v('name'), email: v('email'), phone: v('phone'), address: v('address'), city_pc: v('city')
+    }) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.sign_url) throw new Error(j.error || 'Something went wrong.');
+      location.href = j.sign_url;
+    }).catch(function (e) {
+      go.disabled = false; go.textContent = 'Continue to sign and pay';
+      err.textContent = (e && e.message) || 'Something went wrong. Please try again, or call or text 236-304-4424.';
+    });
+  }
+
+  // ---------- Noah ----------
+  function readable() { var r = M.readable || {}; return Object.keys(r).map(function (k) { return k + ': ' + r[k]; }).join('; '); }
+  function detail() {
+    return { picks: picks.map(function (k) { return T[k].name; }).join(' and '), answers: readable(), first: first, coupon: M.coupon || '', build: true,
+      chosen: chosen ? T[chosen].name : '', colour: colour,
+      lead: { answers: M.answers || {}, readable: M.readable || {}, picks: picks, recommendation: M.recommendation || '' } };
+  }
+  function tell() { try { document.dispatchEvent(new CustomEvent('az:yhctx', { detail: detail() })); } catch (e) {} }
+  document.addEventListener('az:coupon', function (e) {
+    var code = e.detail && e.detail.code; if (!code) return;
+    M.coupon = code; save(); keep(); build();
+    var row = $('.yh-row.coupon'); if (row) { row.classList.add('new'); }
+  });
+  function noah() {
+    // Noah speaks first once, with their two and why; on later visits he just knows where they are.
+    var start = function () {
+      if (!window.AZNoah) return setTimeout(start, 300);
+      if (!M.noah && picks.length > 1) {
+        M.noah = Date.now(); save();
+        document.dispatchEvent(new CustomEvent('az:fzdone', { detail: detail() }));
+      }
+      tell();
+    };
+    setTimeout(start, 1500);
+  }
+
+  hero(); two(); build(); noah();
+  fetch(API).then(function (r) { return r.json(); }).then(function (j) { if (j && j.tubs) { P = j; two(); build(); } }).catch(function () {});
+})();

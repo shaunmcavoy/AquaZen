@@ -135,7 +135,7 @@
     input.value = ''; input.style.height = 'auto'; busy = true; render();
     fetch(URL_W, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vid: vid(), text: text, ctx: ctx, greeting: first ? msgs[0].text : '', opener: first ? openerKey : '' }) })
       .then(function (r) { return r.json(); })
-      .then(function (r) { msgs.push({ role: 'noah', text: r.reply || r.error || "Sorry, that didn't go through. Call or text us at 236-304-4424." }); })
+      .then(function (r) { msgs.push({ role: 'noah', text: r.reply || r.error || "Sorry, that didn't go through. Call or text us at 236-304-4424." }); if (r.coupon) { ctx.coupon = r.coupon; try { document.dispatchEvent(new CustomEvent('az:coupon', { detail: { code: r.coupon } })); } catch (e) {} } })
       .catch(function () { msgs.push({ role: 'noah', text: "That didn't send. Check your connection and try again, or call or text us at 236-304-4424." }); })
       .then(function () { busy = false; store('msgs', msgs.slice(-60)); render(); });
   }
@@ -169,9 +169,16 @@
   // Find your Zen results (on its own page or inside the presentation).
   document.addEventListener('az:fzdone', function (e) {
     var d = e.detail || {};
-    ctx.page = page = 'quiz'; ctx.picks = d.picks || ''; ctx.answers = d.answers || ''; ctx.first = d.first || ''; ctx.coupon = d.coupon || ''; ctx.best_time = d.best_time || '';
+    ctx.page = page = 'quiz'; ctx.picks = d.picks || ''; ctx.answers = d.answers || ''; ctx.first = d.first || ''; ctx.coupon = d.coupon || ''; ctx.best_time = d.best_time || ''; ctx.build = !!d.build; if (d.lead) ctx.lead = d.lead; if (d.chosen) ctx.chosen = d.chosen; if (d.colour) ctx.colour = d.colour;
     if (!ctx.picks) return; // swim spas and mini pools: the team takes it from here
     start();
+  });
+  // On the Your hot tub page: the context arrives without Noah speaking again, and he knows which one they chose.
+  document.addEventListener('az:yhctx', function (e) {
+    var d = e.detail || {};
+    ctx.page = page = 'quiz'; ctx.build = true; ctx.picks = d.picks || ctx.picks; ctx.answers = d.answers || ctx.answers; ctx.first = d.first || ctx.first; ctx.coupon = d.coupon || ctx.coupon;
+    if (d.chosen) ctx.chosen = d.chosen; if (d.colour) ctx.colour = d.colour; if (d.lead) ctx.lead = d.lead;
+    show(false);
   });
   // Noah speaks first: his opener is written from their Find your Zen answers and the tub we suggest.
   function start() {
@@ -199,5 +206,19 @@
     var b = e.target.closest && e.target.closest('[data-noah-skip]');
     if (b) { e.preventDefault(); skip(); }
   });
-  window.AZNoah = { open: function () { toggle(true); }, skip: skip };
+  // "Register for $500 off" in the builder: Noah asks for their first name and email, then registers it.
+  function register() {
+    if (busy) { build(); show(false); toggle(true); return; }
+    starting = true; busy = true; build(); show(false); toggle(true);
+    fetch(URL_W, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vid: vid(), register: true, ctx: ctx }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) { if (r.reply) msgs.push({ role: 'noah', text: r.reply }); })
+      .catch(function () {})
+      .then(function () {
+        if (!msgs.length || msgs[msgs.length - 1].role !== 'noah') msgs.push({ role: 'noah', text: "Happy to register your $500 coupon for you.\n\nWhat's your first name and email?" });
+        starting = false; busy = false; store('msgs', msgs.slice(-60)); render();
+        if (!panel.hidden) input.focus({ preventScroll: true });
+      });
+  }
+  window.AZNoah = { open: function () { toggle(true); }, skip: skip, register: register };
 })();

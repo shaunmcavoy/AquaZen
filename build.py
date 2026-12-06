@@ -680,7 +680,7 @@ def stamp_assets():
     import hashlib
     import re
     ver = {}
-    for rel in ["assets/css/site.css", "assets/css/app.css", "assets/js/site.js", "assets/js/menu.js", "assets/js/tubs.js", "assets/js/finder.js", "assets/js/how.js", "assets/js/prices.js", "assets/js/app.js", "assets/js/login.js", "assets/js/staff.js", "assets/js/sign.js", "assets/js/portal.js", "assets/js/pay.js", "assets/js/ads.js", "assets/js/adresults.js", "assets/js/noah.js", "assets/js/mpkit.js"]:
+    for rel in ["assets/css/site.css", "assets/css/app.css", "assets/js/site.js", "assets/js/menu.js", "assets/js/tubs.js", "assets/js/finder.js", "assets/js/how.js", "assets/js/prices.js", "assets/js/app.js", "assets/js/login.js", "assets/js/staff.js", "assets/js/sign.js", "assets/js/portal.js", "assets/js/pay.js", "assets/js/ads.js", "assets/js/adresults.js", "assets/js/noah.js", "assets/js/mpkit.js", "assets/js/yours.js"]:
         ver[os.path.basename(rel)] = hashlib.md5(open(os.path.join(ROOT, rel), "rb").read()).hexdigest()[:8]
     pat = re.compile(r'((?:\.\./|/)?assets/(?:css|js)/)(' + "|".join(re.escape(k) for k in ver) + r')(\?v=[0-9a-f]+)?')
     for dirpath, _, files in os.walk(ROOT):
@@ -810,7 +810,8 @@ def seo():
         if path.strip("/").split("/")[0] in APP_DIRS or path.endswith("/preview/"):
             tags = '<!-- seo --><meta name="robots" content="noindex, nofollow"><!-- /seo -->'
         else:
-            urls.append(path)
+            if path != "/your-hot-tub/":
+                urls.append(path)
             title = re.search(r"<title>(.*?)</title>", txt, re.S).group(1)
             dm = re.search(r'<meta name="description" content="([^"]*)"', txt)
             desc = dm.group(1) if dm else ""
@@ -869,13 +870,15 @@ def seo():
                             "s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');"
                             f"fbq('init','{META_PIXEL_ID}');fbq('track','PageView');</script>")
             # Noah, the website chat: at the end of the presentation, after Find your Zen, and on model pages.
-            if path in ("/", "/how-we-deliver-zen/", "/find-your-zen/") or (kind and kind[0] == "model"):
+            if path in ("/", "/how-we-deliver-zen/", "/find-your-zen/", "/your-hot-tub/") or (kind and kind[0] == "model"):
                 import hashlib
                 v = hashlib.md5(open(os.path.join(ROOT, "assets/js/noahchat.js"), "rb").read()).hexdigest()[:8]
                 if kind and kind[0] == "model":
                     s_, k_, m_ = kind[1]
                     tags.append("<script>window.AZ_NOAH=" + json.dumps({"page": "model", "model": m_["name"], "series": s_["name"]}) + ";</script>")
                 tags.append(f'<script src="/assets/js/noahchat.js?v={v}" defer></script>')
+            if path == "/your-hot-tub/":
+                tags.insert(0, '<meta name="robots" content="noindex">')
             tags += [f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in lds]
             tags = "\n".join(tags) + "<!-- /seo -->"
         txt = txt.replace("</head>", tags + "\n</head>", 1)
@@ -975,6 +978,40 @@ def build_story():
     page += FOOT.format(fz="/find-your-zen/")
     write("about-us/index.html", page)
 
+def build_yours():
+    """Your hot tub (Dec 6, 2026, Shaun): after Find your Zen, their two matches side by side, choose one,
+    then build it (colour, every upgrade at $0, steps, VX4 lifter and delivery at $0, coupon, totals, delivery time)
+    and buy it online: the order is built on the server from Products, then they sign the agreement and pay by card."""
+    data = {}
+    for se in SERIES:
+        for k in se["models"]:
+            m = MODELS[k]
+            data[k] = {"name": m["name"], "series": se["name"], "sslug": se["slug"], "seats": m["people"], "upright": m["seats"],
+                       "loungers": m["loungers"], "jets": m["jets"], "size": m["in"], "power": m["power"], "gal": m["gal"],
+                       "tag": m["tag"], "choose": (m.get("choose") or {}).get("points", [])}
+    page = head("Your hot tub | AquaZen", "Your two hot tubs from Find your Zen, side by side. Choose yours, pick your colour and build it.")
+    page += """<main class="yh">
+<section class="yh-hero"><div class="wrap center">
+<img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
+<h1 class="display" id="yhTitle">Your hot tub.</h1>
+<p class="lede" id="yhLede">Two hot tubs picked from your answers. Choose the one you see in your backyard, then build it.</p>
+<div id="yhCoupon"></div>
+</div></section>
+<section class="yh-pick"><div class="wrap"><div class="yh-two" id="yhTwo"></div><div id="yhDiff"></div></div></section>
+<section class="yh-build" id="build" hidden><div class="wrap" id="yhBuild"></div></section>
+<section class="yh-none" id="yhNone" hidden><div class="wrap center">
+<h1 class="display">Let&rsquo;s find yours first.</h1>
+<p class="lede">Answer a few quick questions and we&rsquo;ll show you the two hot tubs that fit you best.</p>
+<div class="hero-ctas"><a class="pill" href="/find-your-zen/">Find your Zen</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
+</div></section>
+<script>window.AZ_YH=""" + json.dumps(data) + """;</script>
+<script src="/assets/js/yours.js" defer></script>
+"""
+    foot = FOOT.format(fz="/find-your-zen/")
+    foot = re.sub(r'<section class="find find-sm".*?</section>\n', "", foot, count=1, flags=re.S)
+    page += foot
+    write("your-hot-tub/index.html", page)
+
 if __name__ == "__main__":
     build_hub()
     for s in SERIES:
@@ -994,6 +1031,7 @@ if __name__ == "__main__":
     build_faq()
     build_visit()
     build_story()
+    build_yours()
     build_app()
     socials()
     stamp_assets()

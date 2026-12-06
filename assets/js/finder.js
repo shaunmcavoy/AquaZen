@@ -87,7 +87,9 @@
     { id: 'visit', title: 'Which day suits you for your in-home consultation?',
       sub: "It takes about 30 minutes. Together we'll find the hot tub that fits you best, plan how we'll get it there, and go over what you need ready for delivery day. Pick a day and I'll call to confirm a time.",
       type: 'single', full: true, showIf: function (a) { return a.meet === 'home'; }, options: visitDays() },
-    { id: 'contact', title: 'Last step. Where can we reach you?',
+    // On the presentation there's no contact screen (Dec 6, 2026, Shaun): the five answers go straight to their two
+    // hot tubs on /your-hot-tub/, where they build one, and Noah registers the $500 coupon in the builder.
+    { id: 'contact', full: true, title: 'Last step. Where can we reach you?',
       sub: "I'll look at your answers myself and call you. No pressure, and no one else sees your details.",
       type: 'contact' }
   ];
@@ -165,10 +167,6 @@
       '<span class="fzm-track"><span style="width:' + Math.round(done * 100) + '%"></span></span></div>' +
       '<div class="fzm-stub">ZEN-\u2022\u2022\u2022-500</div></div>';
   }
-  if (embedded && bar && bar.parentElement) {
-    var goal = document.createElement('span'); goal.className = 'fz-goal'; goal.textContent = '$500 coupon';
-    bar.parentElement.appendChild(goal);
-  }
   var fzOpened = false;
 
   function render(focus) {
@@ -180,7 +178,7 @@
     err.textContent = '';
     bar.style.width = Math.round((idx / steps.length) * 100) + '%';
     back.hidden = idx === 0;
-    next.textContent = s.type === 'contact' ? (embedded ? 'Activate my $500 coupon' : 'Send my answers') : 'Continue';
+    next.textContent = s.type === 'contact' ? (embedded ? 'Activate my $500 coupon' : 'Send my answers') : (embedded && idx === steps.length - 1) ? 'Show me my hot tubs' : 'Continue';
 
     var short = embedded && s.type === 'contact';
     var title = short ? 'Your two matches are ready, and your $500 coupon is ready to activate.' : s.title;
@@ -189,10 +187,6 @@
     h += (embedded ? '<h2' : '<h1') + ' class="fz-title" tabindex="-1">' + esc(title) + (embedded ? '</h2>' : '</h1>');
     if (sub) h += '<p class="fz-sub">' + esc(sub) + '</p>';
     // The coupon motivates, not rewards (Shaun, Dec 6, 2026): it's theirs from Find mine, in view on every question.
-    if (embedded && s.type !== 'contact') {
-      var left = steps.length - 1 - idx;
-      h = miniCoupon(left, idx / (steps.length - 1)) + h;
-    }
 
     if (s.type === 'single' || s.type === 'multi') {
       var multi = s.type === 'multi';
@@ -320,6 +314,7 @@
     var e = valid(s);
     if (e) { err.textContent = e; return; }
     if (s.type === 'contact') return submit();
+    if (embedded && idx >= steps.length - 1) return toMatches();
     idx++;
     render(true);
     if (embedded) { var fr = document.getElementById('finder'); if (fr) fr.scrollIntoView({ block: 'start' }); } else window.scrollTo({ top: 0 });
@@ -484,6 +479,22 @@
         next.textContent = embedded ? 'Activate my $500 coupon' : 'Send my answers';
         err.textContent = "Your answers didn't send. Check your connection and try again, or call or text us at 236-304-4424.";
       });
+  }
+
+  // The presentation's five answers: save them on this device and show their two hot tubs (/your-hot-tub/).
+  function toMatches() {
+    var a = JSON.parse(JSON.stringify(answers));
+    a.source = 'presentation' + (cameFrom ? '_' + cameFrom : '');
+    var readable = { 'Came from': 'How we deliver Zen' + (cameFrom === 'noah' ? ', sent by Noah' : cameFrom === 'fbad' ? ', from a Facebook ad (Shaun\'s video)' : cameFrom === 'fbadreel' ? ', from a Facebook ad (Tovi\'s reel)' : cameFrom ? ', from ' + cameFrom : ''),
+      'Finished the presentation': 'Yes, tapped Find mine' };
+    visible().forEach(function (s) { if (s.type !== 'contact' && a[s.id]) readable[s.title] = labelFor(s.id, a[s.id]); });
+    var pk = picks(a);
+    var m = { answers: a, readable: readable, picks: pk ? [pk.fit, pk.up] : [], recommendation: recommend(a), at: Date.now() };
+    try { var old = JSON.parse(localStorage.getItem('az-match') || '{}'); if (old.coupon) { m.coupon = old.coupon; m.first = old.first; } localStorage.setItem('az-match', JSON.stringify(m)); } catch (e) {}
+    try { if (window.fbq) fbq('trackCustom', 'SawMatches'); } catch (e) {}
+    if (window.AZfzStep) window.AZfzStep(6, true);
+    next.disabled = true; next.textContent = 'One moment…';
+    setTimeout(function () { location.href = '/your-hot-tub/' + (cameFrom ? '?from=' + cameFrom : ''); }, 250);
   }
 
   function visitLine(a, when) {
