@@ -14,11 +14,14 @@
 
   var M = load();
   var q = new URLSearchParams(location.search);
-  if (q.get('m')) M.picks = q.get('m').split(',').filter(function (k) { return T[k]; }).slice(0, 2);
+  // ?m= (model pages, compare links, emails): the hot tubs to show this visit. Their own Find your Zen picks stay saved.
+  var urlPicks = q.get('m') ? q.get('m').split(',').filter(function (k) { return T[k]; }).slice(0, 2) : null;
+  var personal = !urlPicks || (M.picks && urlPicks.join() === (M.picks || []).join());
   // Back from the coupon email: their code comes with the link, so it's already on their build.
   var back = /^ZEN-[A-Z0-9]{2,16}-500$/i.test(q.get('c') || '');
-  if (back) { M.coupon = q.get('c').toUpperCase(); M.noah = M.noah || Date.now(); }
-  var picks = (M.picks || []).filter(function (k) { return T[k]; });
+  if (back) { M.coupon = q.get('c').toUpperCase(); M.noah = M.noah || Date.now(); if (urlPicks && !(M.picks || []).length) { M.picks = urlPicks; personal = true; } }
+  var picks = (urlPicks || M.picks || []).filter(function (k) { return T[k]; });
+  var hasAnswers = personal && M.answers && Object.keys(M.answers).length > 1;
   if (!picks.length) { $('#yhNone').hidden = false; document.querySelector('.yh-hero').hidden = true; document.querySelector('.yh-pick').hidden = true; return; }
 
   var A = M.answers || {}, first = (M.first || '').trim();
@@ -40,7 +43,7 @@
     return lo > 0 && lo <= 9 ? 'Only ' + lo + ' left in ' + (o === lo ? 'Odyssey' : 'Sterling Silver') + ' across North America' : (o + sv) + ' left across North America';
   }
   var P = null; // prices from Products
-  var chosen = M.chosen && picks.indexOf(M.chosen) > -1 ? M.chosen : '';
+  var chosen = q.get('build') && picks.length ? picks[0] : M.chosen && picks.indexOf(M.chosen) > -1 ? M.chosen : '';
   var colour = M.colour || '';
   var pay = 'full';
 
@@ -54,8 +57,16 @@
     return 'Which one do you see in your backyard?';
   }
   function hero() {
-    $('#yhTitle').textContent = (first ? first + ', here' : 'Here') + (picks.length > 1 ? ' are your two.' : '’s yours.');
-    $('#yhLede').textContent = (picks.length > 1 ? 'Picked from your answers. ' : '') + spotLine();
+    if (hasAnswers) {
+      $('#yhTitle').textContent = (first ? first + ', here' : 'Here') + (picks.length > 1 ? ' are your two.' : '’s yours.');
+      $('#yhLede').textContent = (picks.length > 1 ? 'Picked from your answers. ' : '') + spotLine();
+    } else if (picks.length > 1) {
+      $('#yhTitle').textContent = 'The ' + T[picks[0]].name + ' and the ' + T[picks[1]].name + '.';
+      $('#yhLede').textContent = 'Side by side, with what’s different lit up. Customize the one you see in your backyard.';
+    } else {
+      $('#yhTitle').textContent = 'The ' + T[picks[0]].name + '.';
+      $('#yhLede').textContent = 'Customize it, or compare it with another hot tub.';
+    }
   }
 
   // ---------- The two, side by side ----------
@@ -66,6 +77,32 @@
     for (var i = 0; i < P.tubs.length; i++) if (String(P.tubs[i].model).toLowerCase() === n) return P.tubs[i];
     return null;
   }
+  // Compare any two (Shaun, Dec 6, 2026): each card can be swapped for another model, and one card can add a second.
+  var ORDER = Object.keys(T);
+  function options(sel) {
+    var by = {};
+    ORDER.forEach(function (k) { (by[T[k].series] = by[T[k].series] || []).push(k); });
+    return Object.keys(by).map(function (se) {
+      return '<optgroup label="' + esc(se) + '">' + by[se].map(function (k) { return '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(T[k].name) + '</option>'; }).join('') + '</optgroup>';
+    }).join('');
+  }
+  function swap(i) {
+    return '<label class="yh-swap"><span>Swap</span><select data-i="' + i + '" aria-label="Show a different hot tub here">' + options(picks[i]) + '</select></label>';
+  }
+  function addSecond() {
+    if (picks.length > 1) return '';
+    return '<div class="yh-add"><p class="yh-k">Compare it</p><h2>Side by side with another hot tub</h2><p class="yh-sub">Pick one and see what&rsquo;s different, row by row.</p>' +
+      '<select id="yhAdd" aria-label="Choose a hot tub to compare"><option value="">Choose a hot tub</option>' + options('') + '</select></div>';
+  }
+  function setPicks(next) {
+    picks = next.filter(function (k, j) { return T[k] && next.indexOf(k) === j; }).slice(0, 2);
+    hasAnswers = false;
+    if (chosen && picks.indexOf(chosen) < 0) chosen = '';
+    try { history.replaceState(null, '', '/your-hot-tub/?m=' + picks.join(',') + (q.get('from') ? '&from=' + encodeURIComponent(q.get('from')) : '')); } catch (e) {}
+    hero(); two(); build(); tell();
+    try { if (window.fbq) fbq('trackCustom', 'ComparedHotTubs', { models: picks.join(',') }); } catch (e) {}
+  }
+
   // Everything they save: MSRP minus our price, plus the upgrades, steps, cover lifter and delivery at $0.
   function cardSave(k, p) {
     var up = (P.upgrades[T[k].series] || []).reduce(function (a, u) { return a + u.price; }, 0);
@@ -79,13 +116,13 @@
     var t = T[k], p = priceOf(k);
     if (i === 1 && T[picks[0]].series === t.series) LABEL[1] = 'Also worth a look';
     return '<article class="yh-card' + (chosen === k ? ' on' : '') + '">' +
-      '<p class="yh-k">' + LABEL[i] + '</p>' +
+      '<div class="yh-k-row"><p class="yh-k">' + (hasAnswers ? LABEL[i] : esc(t.series)) + '</p>' + swap(i) + '</div>' +
       gallery(k) +
       '<h2>The ' + esc(t.name) + ' <span>' + esc(t.series) + '</span></h2>' +
       '<p class="yh-tag">' + esc(t.tag) + '</p>' +
       (p ? '<p class="yh-price"><s>' + money(p.msrp) + '</s> <b>' + money(p.price) + '</b><span>You save ' + money(cardSave(k, p)) + ' with every upgrade and extra included</span></p>' : '<p class="yh-price yh-wait">Loading your price</p>') +
       (stockLine(k) ? '<p class="yh-stock">' + esc(stockLine(k)) + '</p>' : '') +
-      '<button type="button" class="pill yh-choose" data-k="' + k + '">' + (chosen === k ? 'Building the ' : 'Choose the ') + esc(t.name) + '</button>' +
+      '<button type="button" class="pill yh-choose" data-k="' + k + '">' + (chosen === k ? 'Customizing the ' : 'Customize the ') + esc(t.name) + '</button>' +
       '<a class="yh-more" href="/hot-tubs/' + t.sslug + '/' + k + '/">See every detail</a></article>';
   }
   // A swipeable gallery that starts from above (Shaun, Dec 6, 2026: the top-down view shows the difference), with arrows.
@@ -144,10 +181,12 @@
     return h + '</div></div>';
   }
   function two() {
-    $('#yhTwo').innerHTML = picks.map(card).join('');
-    $('#yhTwo').classList.toggle('one', picks.length < 2);
+    $('#yhTwo').innerHTML = picks.map(card).join('') + addSecond();
+    $('#yhTwo').classList.remove('one');
     $('#yhDiff').innerHTML = diff();
     document.querySelectorAll('.yh-gal').forEach(wireGal);
+    document.querySelectorAll('.yh-swap select').forEach(function (sel) { sel.addEventListener('change', function () { var n = picks.slice(); n[+sel.dataset.i] = sel.value; setPicks(n); }); });
+    var add = $('#yhAdd'); if (add) add.addEventListener('change', function () { if (add.value) setPicks([picks[0], add.value]); });
     document.querySelectorAll('.yh-choose').forEach(function (btn) { btn.addEventListener('click', function () { choose(btn.dataset.k, true); }); });
   }
 
@@ -281,7 +320,7 @@
       if (back) {
         var names = picks.map(function (k) { return 'the ' + T[k].name; }).join(' or ');
         window.AZNoah.back('You got your coupon, perfect! We\u2019ll make sure it\u2019s applied to your purchase once you decide on the right hot tub.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', ' + names : '') + '?');
-      } else if (!M.noah && picks.length > 1) {
+      } else if (!M.noah && hasAnswers && picks.length > 1) {
         M.noah = Date.now(); save();
         document.dispatchEvent(new CustomEvent('az:fzdone', { detail: detail() }));
       }
@@ -291,6 +330,8 @@
   }
 
   hero(); two(); build(); noah();
+  // From a model page's "Customize" button: straight to the builder.
+  if (q.get('build') && chosen) setTimeout(function () { $('#build').scrollIntoView({ block: 'start' }); }, 400);
   fetch(API).then(function (r) { return r.json(); }).then(function (j) {
     if (!j || !j.tubs) return;
     P = j;

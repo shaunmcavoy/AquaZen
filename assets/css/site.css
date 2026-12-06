@@ -1307,3 +1307,11 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .yh-savebig span{display:block;font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#c5cf99}
 .yh-savebig b{display:block;font-size:clamp(48px,11vw,76px);line-height:1;letter-spacing:-.04em;margin:8px 0;background:var(--sunset);-webkit-background-clip:text;background-clip:text;color:transparent}
 .yh-savebig em{font-style:normal;color:#f5f5f7;font-weight:600}
+/* Compare any two */
+.yh-k-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px 10px 20px}
+.yh-card .yh-k-row .yh-k{padding:0}
+.yh-swap{display:flex;align-items:center;gap:6px;font-size:12px;color:#86868b}
+.yh-swap select,.yh-add select{background:#232325;color:#f5f5f7;border:1px solid #3a3a3c;border-radius:999px;padding:6px 10px;font:inherit;font-size:13px}
+.yh-add{background:#0f0f10;border:2px dashed #3a3a3c;border-radius:24px;padding:28px 22px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.yh-add h2{font-size:24px;margin:0;letter-spacing:-.02em}
+.yh-add select{font-size:16px;padding:12px 16px;margin-top:6px}
