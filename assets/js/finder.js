@@ -359,7 +359,7 @@
     var t = TUBS[k], r = [];
     r.push(t.people + ' seats, which means room for ' + whoFor(a) + ' and a different massage in every seat');
     if (a.seat === 'lounger') r.push(t.layout + ', so you can stretch right out');
-    else if (a.seat === 'seats') r.push(t.layout + ', so everyone faces each other and talks');
+    else if (a.seat === 'seats') r.push(t.layout + ', which means a lot more space for everyone to feel comfortable');
     else r.push(t.layout);
     if (t.s === 'two') r.push('two massage pumps and a circulation pump on a dedicated 60 amp line, which means the heater and jets run at full power together, even on a cold night');
     if (t.s === 'three') r.push('a programmable massage that runs the sequence you choose, and real-time water monitoring that keeps you posted on your water');
