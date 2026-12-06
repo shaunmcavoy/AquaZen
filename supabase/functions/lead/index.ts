@@ -110,7 +110,8 @@ Deno.serve(async (req) => {
   // $500 coupon (Shaun, Dec 6, 2026): everyone who sends Find your Zen at the end of the presentation gets a personal
   // code toward any Series Two or Series Three hot tub. Hot tub leads only (the presentation never asks swim spa / mini pool).
   const src = String((answers as Record<string, unknown>).source ?? "");
-  const wantsCoupon = src.startsWith("presentation");
+  // The coupon: everyone who sends it at the end of the presentation, and anyone Noah registers in the builder (Find your Zen page too).
+  const wantsCoupon = src.startsWith("presentation") || String(b.readable?.["Registered by"] ?? "").startsWith("Noah");
   const base = (first.normalize("NFD").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 8)) ||
     Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
   const lead = {
@@ -227,7 +228,7 @@ ${picksHtml}
   const byNoah = !!coupon && String(b.readable?.["Registered by"] ?? "").startsWith("Noah");
   const noahMail = shell(`
 <h1 style="font-size:24px;margin:0 0 16px">Here's your $500 coupon${first ? `, ${esc(first)}` : ""}.</h1>
-<p style="margin:0 0 14px">It's Noah from AquaZen. As promised, your coupon is registered to you: $500 off any Series Two or Series Three hot tub, on top of the Founding Owner Offer. It's our thank-you for giving us 8 minutes.</p>
+<p style="margin:0 0 14px">It's Noah from AquaZen. As promised, your coupon is registered to you: $500 off any Series Two or Series Three hot tub, on top of the Founding Owner Offer. ${src.startsWith("presentation") ? "It's our thank-you for giving us 8 minutes." : "It's our thank-you for taking the time to find your Zen."}</p>
 ${couponHtml(coupon)}
 ${pk.length ? `<p style="margin:0 0 18px"><a href="${SITE}/your-hot-tub/?m=${pk.join(",")}${coupon ? `&c=${encodeURIComponent(coupon)}` : ""}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Back to building yours</a></p>` : ""}
 <p style="margin:0 0 14px">It's already applied to your build, which means your price includes every available upgrade, steps, a cover lifter, delivery and the $500 off. When you're ready, you can sign and pay right there, and Shaun will call to confirm your delivery day.</p>

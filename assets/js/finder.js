@@ -79,20 +79,24 @@
     // so there Shaun asks how they'd like to meet when he calls.
     { id: 'meet', full: true, title: 'How would you like to talk it through?',
       sub: "Whichever you choose, it's free, and there's no pressure.",
-      type: 'single', options: [
+      type: 'single', showIf: function (a) { return !toTubs(a); }, options: [
         { v: 'home', l: 'An in-home consultation', d: "I come to you. We find the best hot tub for you, plan how we'll get it there, and make sure you're ready for delivery day, so there are no surprises." },
         { v: 'phone', l: 'A phone call first', d: "We'll talk it through, and you can book an in-home consultation whenever you're ready." },
         { v: 'email', l: 'Email me first', d: "I'll email you your two matches and answer your questions, which means you can take your time." }
       ] },
     { id: 'visit', title: 'Which day suits you for your in-home consultation?',
       sub: "It takes about 30 minutes. Together we'll find the hot tub that fits you best, plan how we'll get it there, and go over what you need ready for delivery day. Pick a day and I'll call to confirm a time.",
-      type: 'single', full: true, showIf: function (a) { return a.meet === 'home'; }, options: visitDays() },
+      type: 'single', full: true, showIf: function (a) { return !toTubs(a) && a.meet === 'home'; }, options: visitDays() },
     // On the presentation there's no contact screen (Dec 6, 2026, Shaun): the five answers go straight to their two
     // hot tubs on /your-hot-tub/, where they build one, and Noah registers the $500 coupon in the builder.
+    // Find your Zen page too (Dec 6, 2026, Shaun): hot tub shoppers answer every question, then go to their two hot
+    // tubs; the $500 coupon comes when Noah registers them in the builder. Swim spas and mini pools still send this form.
     { id: 'contact', full: true, title: 'Last step. Where can we reach you?',
       sub: "I'll look at your answers myself and call you. No pressure, and no one else sees your details.",
-      type: 'contact' }
+      type: 'contact', showIf: function (a) { return !toTubs(a); } }
   ];
+  // Hot tubs go to Your hot tub; swim spas and mini pools send the contact form.
+  function toTubs(a) { return a.kind !== 'swim_spa' && a.kind !== 'mini_pool'; }
   // The next seven days for the in-home consultation, plus "call me first".
   function visitDays() {
     var out = [], d = new Date();
@@ -178,7 +182,7 @@
     err.textContent = '';
     bar.style.width = Math.round((idx / steps.length) * 100) + '%';
     back.hidden = idx === 0;
-    next.textContent = s.type === 'contact' ? (embedded ? 'Activate my $500 coupon' : 'Send my answers') : (embedded && idx === steps.length - 1) ? 'Show me my hot tubs' : 'Continue';
+    next.textContent = s.type === 'contact' ? (embedded ? 'Activate my $500 coupon' : 'Send my answers') : (toTubs(answers) && idx === steps.length - 1) ? 'Show me my hot tubs' : 'Continue';
 
     var short = embedded && s.type === 'contact';
     var title = short ? 'Your two matches are ready, and your $500 coupon is ready to activate.' : s.title;
@@ -314,7 +318,7 @@
     var e = valid(s);
     if (e) { err.textContent = e; return; }
     if (s.type === 'contact') return submit();
-    if (embedded && idx >= steps.length - 1) return toMatches();
+    if (toTubs(answers) && idx >= steps.length - 1) return toMatches();
     idx++;
     render(true);
     if (embedded) { var fr = document.getElementById('finder'); if (fr) fr.scrollIntoView({ block: 'start' }); } else window.scrollTo({ top: 0 });
@@ -484,9 +488,11 @@
   // The presentation's five answers: save them on this device and show their two hot tubs (/your-hot-tub/).
   function toMatches() {
     var a = JSON.parse(JSON.stringify(answers));
-    a.source = 'presentation' + (cameFrom ? '_' + cameFrom : '');
-    var readable = { 'Came from': 'How we deliver Zen' + (cameFrom === 'noah' ? ', sent by Noah' : cameFrom === 'fbad' ? ', from a Facebook ad (Shaun\'s video)' : cameFrom === 'fbadreel' ? ', from a Facebook ad (Tovi\'s reel)' : cameFrom ? ', from ' + cameFrom : ''),
-      'Finished the presentation': 'Yes, tapped Find mine' };
+    if (fromModel) a.interested_in = fromModel;
+    var via = cameFrom === 'noah' ? ', sent by Noah' : cameFrom === 'fbad' ? ', from a Facebook ad (Shaun\'s video)' : cameFrom === 'fbadreel' ? ', from a Facebook ad (Tovi\'s reel)' : cameFrom ? ', from ' + cameFrom : '';
+    a.source = embedded ? 'presentation' + (cameFrom ? '_' + cameFrom : '') : 'finder' + (cameFrom ? '_' + cameFrom : '');
+    var readable = embedded ? { 'Came from': 'How we deliver Zen' + via, 'Finished the presentation': 'Yes, tapped Find mine' } : { 'Came from': 'The Find your Zen page' + via };
+    if (fromModel) readable['Came from the model page'] = fromModel.charAt(0).toUpperCase() + fromModel.slice(1);
     visible().forEach(function (s) { if (s.type !== 'contact' && a[s.id]) readable[s.title] = labelFor(s.id, a[s.id]); });
     var pk = picks(a);
     var m = { answers: a, readable: readable, picks: pk ? [pk.fit, pk.up] : [], recommendation: recommend(a), at: Date.now() };

@@ -3228,7 +3228,7 @@ async function noahRegisterCoupon(threadId: string, lead: any, c: any): Promise<
   if (done?.length) { const m = String(done[0].text).match(/ZEN-[A-Z0-9]+-500/); if (m) return m[0]; }
   const L = c.lead && typeof c.lead === "object" ? c.lead : {};
   const answers = L.answers && typeof L.answers === "object" ? { ...L.answers } : {};
-  answers.source = String(answers.source || "presentation").startsWith("presentation") ? answers.source || "presentation" : "presentation";
+  answers.source = /^(presentation|finder)/.test(String(answers.source || "")) ? String(answers.source).slice(0, 40) : "presentation";
   if (c.chosen) answers.build_model = String(c.chosen).slice(0, 30);
   if (c.colour) answers.build_colour = String(c.colour).slice(0, 20);
   if (Array.isArray(L.picks)) answers.picks = L.picks.slice(0, 2).map((x: unknown) => String(x).slice(0, 20));
