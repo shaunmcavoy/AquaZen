@@ -1664,7 +1664,7 @@ async function route_meta_status(req: Request): Promise<Response> {
 
 
 // ---- Ad results: what Meta says plus what really happened (leads tagged ?from=fbad, and sales) ----
-const AD_RANGES: Record<string, string> = { today: "today", "7d": "last_7d", "30d": "last_30d", max: "maximum" };
+const AD_RANGES: Record<string, string> = { today: "today", yesterday: "yesterday", "7d": "last_7d", "30d": "last_30d", max: "maximum" };
 // deno-lint-ignore no-explicit-any
 const actionCount = (row: any, types: string[]) => (row?.actions ?? []).filter((a: any) => types.includes(a.action_type)).reduce((n: number, a: any) => n + Number(a.value || 0), 0);
 const LEAD_TYPES = ["offsite_conversion.fb_pixel_lead", "lead"];
@@ -1673,6 +1673,7 @@ function sinceFor(range: string) {
   const now = new Date(); const d = new Date(now.toLocaleString("en-US", { timeZone: "America/Vancouver" }));
   d.setHours(0, 0, 0, 0);
   if (range === "7d") d.setDate(d.getDate() - 6);
+  else if (range === "yesterday") d.setDate(d.getDate() - 1);
   else if (range === "30d") d.setDate(d.getDate() - 29);
   else if (range === "max") return new Date("2020-01-01T00:00:00Z");
   // back to UTC: Vancouver midnight
@@ -1717,7 +1718,9 @@ async function adStats(range: string, canEdit: boolean): Promise<any> {
 
     // What really happened: Find your Zen leads from ?from=fbad links, and who went on to buy.
     const since = sinceFor(range).toISOString();
-    const { data: leads } = await db.from("leads").select("id, first_name, last_name, email, created_at, answers").gte("created_at", since).order("created_at", { ascending: false }).limit(500);
+    let lq = db.from("leads").select("id, first_name, last_name, email, created_at, answers").gte("created_at", since);
+    if (range === "yesterday") lq = lq.lt("created_at", sinceFor("today").toISOString());
+    const { data: leads } = await lq.order("created_at", { ascending: false }).limit(500);
     // deno-lint-ignore no-explicit-any
     const adLeads = (leads ?? []).filter((l: any) => String(l.answers?.source ?? "").includes("fbad"));
     // deno-lint-ignore no-explicit-any
@@ -2021,9 +2024,9 @@ async function route_meta_geo(req: Request): Promise<Response> {
 }
 
 
-// ---- Daily ad report: a branded email at 7:30 pm Vancouver time ----
-// pg_cron calls ads-daily at 02:30 and 03:30 UTC; only the call that lands at 7 pm local sends (works through
-// daylight saving), once a day. An admin can also send it now from Ad results ({now: true}).
+// ---- Daily ad report: a branded email at 7:30 pm Vancouver time (today so far) and 7:30 am (all of yesterday) ----
+// pg_cron calls ads-daily at 02:30, 03:30, 14:30 and 15:30 UTC; only the calls that land at 7 pm or 7 am local send
+// (works through daylight saving), once each a day. An admin can also send it now from Ad results ({now: true}).
 // Same rule of thumb as rate() in assets/js/adresults.js. Keep them in step.
 // deno-lint-ignore no-explicit-any
 function rateAd(x: any, ourLeads?: number) {
@@ -2066,8 +2069,8 @@ function srcLabel(s: string): { group: string; name: string } {
   if (s.startsWith("fbad")) return { group: "Ads", name: "Facebook and Instagram ads" };
   return { group: "Other links", name: cap(s) };
 }
-async function visitsSection(section: (t: string) => string): Promise<string> {
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+async function visitsSection(section: (t: string) => string, day?: string, dayWord = "today"): Promise<string> {
+  const today = day ?? new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
   const from = new Date(Date.now() - 6 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
   const { data } = await admin().from("site_visits").select("day, vid, src, page, seconds").gte("day", from).limit(5000);
   const rows = data ?? [];
@@ -2089,10 +2092,10 @@ async function visitsSection(section: (t: string) => string): Promise<string> {
   }
   const allToday = new Set<string>(), allWeek = new Set<string>();
   keys.forEach((k) => { by[k].today.forEach((v) => allToday.add(v)); by[k].week.forEach((v) => allWeek.add(v)); });
-  h += `<p style="margin:0 0 10px">${allToday.size} ${allToday.size === 1 ? "person" : "people"} today, ${allWeek.size} this week, from your listings, posts, chats and ads.</p>`;
+  h += `<p style="margin:0 0 10px">${allToday.size} ${allToday.size === 1 ? "person" : "people"} ${dayWord}, ${allWeek.size} this week, from your listings, posts, chats and ads.</p>`;
   const mins = (s: number) => s < 60 ? `${Math.round(s)} sec` : `${Math.round(s / 60)} min`;
   h += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-collapse:collapse">
-<tr style="color:#6e6e73;font-size:12px;text-transform:uppercase;letter-spacing:.05em"><td style="padding:6px 0">Where from</td><td align="right">Today</td><td align="right">7 days</td><td align="right">Saw the presentation</td><td align="right">Avg time</td></tr>`;
+<tr style="color:#6e6e73;font-size:12px;text-transform:uppercase;letter-spacing:.05em"><td style="padding:6px 0">Where from</td><td align="right">${dayWord === "today" ? "Today" : "Yesterday"}</td><td align="right">7 days</td><td align="right">Saw the presentation</td><td align="right">Avg time</td></tr>`;
   let lastGroup = "";
   for (const k of keys) {
     const b = by[k], l = srcLabel(k);
@@ -2105,8 +2108,8 @@ async function visitsSection(section: (t: string) => string): Promise<string> {
 }
 
 // How far people get through the presentation (pres_runs, filled by how.js): today and the last 7 days.
-async function funnelSection(section: (t: string) => string): Promise<string> {
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+async function funnelSection(section: (t: string) => string, day?: string, dayWord = "today"): Promise<string> {
+  const today = day ?? new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
   const from = new Date(Date.now() - 6 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
   const { data } = await admin().from("pres_runs").select("day, furthest, form_sent, booked_visit, fz_step, fz_answers").gte("day", from).limit(5000);
   const rows = data ?? [];
@@ -2118,7 +2121,7 @@ async function funnelSection(section: (t: string) => string): Promise<string> {
   const t = rows.filter((r: any) => r.day === today);
   let h = section("How far people got in the presentation");
   h += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-collapse:collapse">
-<tr style="color:#6e6e73;font-size:12px;text-transform:uppercase;letter-spacing:.05em"><td style="padding:6px 0">Step</td><td align="right">Today</td><td align="right">7 days</td><td align="right" width="40%"></td></tr>`;
+<tr style="color:#6e6e73;font-size:12px;text-transform:uppercase;letter-spacing:.05em"><td style="padding:6px 0">Step</td><td align="right">${dayWord === "today" ? "Today" : "Yesterday"}</td><td align="right">7 days</td><td align="right" width="40%"></td></tr>`;
   const max = Math.max(1, rows.length);
   STEPS.forEach((name, k) => {
     const w = count(rows, k);
@@ -2164,19 +2167,23 @@ function fzAnswersHtml(rows: any[]): string {
   return h;
 }
 
-async function buildAdReport(): Promise<{ subject: string; html: string; preheader: string } | null> {
-  const day = await adStats("today", true);
+// Evening (7:30 pm): today so far. Morning (7:30 am, Shaun Dec 5, 2026, "we're losing 7:30 to midnight"): all of yesterday.
+async function buildAdReport(morning = false): Promise<{ subject: string; html: string; preheader: string } | null> {
+  const W = morning ? "yesterday" : "today", Wc = morning ? "Yesterday" : "Today";
+  const day = await adStats(W, true);
   if (day.configured === false) return null;
   if (day.error) throw new Error(day.error);
   const week = await adStats("7d", true).catch(() => null);
   const db = admin();
-  const since = new Date(Date.now() - 24 * 3600e3).toISOString();
-  // Noah: Messenger and Instagram chats in the last 24 hours.
-  const { data: chats } = await db.from("chat_threads").select("id, channel, name, created_at, last_user_at, handed_off_at").gte("last_user_at", since).limit(200);
+  const since = morning ? sinceFor("yesterday").toISOString() : new Date(Date.now() - 24 * 3600e3).toISOString();
+  const until = morning ? sinceFor("today").toISOString() : new Date(Date.now() + 60e3).toISOString();
+  const dayIso = new Date(new Date(since).getTime() + 12 * 3600e3).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
+  // Noah: Messenger, Instagram and website chats in the window.
+  const { data: chats } = await db.from("chat_threads").select("id, channel, name, created_at, last_user_at, handed_off_at").gte("last_user_at", since).lt("last_user_at", until).limit(200);
   // deno-lint-ignore no-explicit-any
   const newChats = (chats ?? []).filter((c: any) => c.created_at >= since).length;
   // deno-lint-ignore no-explicit-any
-  const handed = (chats ?? []).filter((c: any) => c.handed_off_at && c.handed_off_at >= since);
+  const handed = (chats ?? []).filter((c: any) => c.handed_off_at && c.handed_off_at >= since && c.handed_off_at < until);
 
   const t = day.totals, o = day.ours, f = day.fund;
   const overall = rateAd(t, o.leads);
@@ -2192,23 +2199,23 @@ async function buildAdReport(): Promise<{ subject: string; html: string; prehead
   if (key && week && !week.error && ads.length) advice = await adviceFor(key, week).catch(() => null);
 
   const stripe = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${AZ_COLORS.map((c) => `<td height="6" style="background:${c};font-size:0;line-height:0">&nbsp;</td>`).join("")}</tr></table>`;
-  const dateStr = new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver", weekday: "long", month: "long", day: "numeric" });
+  const dateStr = new Date(new Date(since).getTime() + 12 * 3600e3).toLocaleDateString("en-CA", { timeZone: "America/Vancouver", weekday: "long", month: "long", day: "numeric" });
   const section = (title: string) => `<p style="font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ca3432;margin:28px 0 8px">${title}</p>`;
 
   let html = stripe + `<p style="font-size:13px;color:#6e6e73;margin:18px 0 2px">${escapeHtml(dateStr)}</p>
-<p style="font-size:26px;font-weight:700;letter-spacing:-0.02em;margin:0 0 14px">Your ads today</p>
+<p style="font-size:26px;font-weight:700;letter-spacing:-0.02em;margin:0 0 14px">${morning ? "Yesterday, the whole day" : "Your ads today"}</p>
 <div style="border:1px solid #e8e8ed;border-radius:16px;padding:16px 18px">
   <div>${pill(overall.word, overall.tone, overall.n)}</div>
   <p style="margin:10px 0 0;font-size:16px">${escapeHtml(ads.length ? overall.say : "No ads are running right now.")}</p>
 </div>`;
 
   html += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px"><tr>
-${tileCell("Spent today", cad(t.spend, true), week && !week.error ? `${cad(week.totals.spend, true)} this week` : "")}
+${tileCell(`Spent ${W}`, cad(t.spend, true), week && !week.error ? `${cad(week.totals.spend, true)} this week` : "")}
 ${tileCell("People who saw them", t.reach.toLocaleString("en-CA"), `${t.clicks.toLocaleString("en-CA")} tapped through`)}
 ${tileCell("Each tap cost", t.clicks ? cad(t.spend / t.clicks, true) : "-", "Lower is better")}
 </tr><tr>
 ${tileCell("New leads", String(o.leads), o.leads ? `${cad(t.spend / o.leads, true)} each` : "Find your Zen forms")}
-${tileCell("Chats with Noah", String((chats ?? []).length), newChats ? `${newChats} new today` : "Messenger and Instagram")}
+${tileCell("Chats with Noah", String((chats ?? []).length), newChats ? `${newChats} new ${W}` : "Messenger and Instagram")}
 ${tileCell("Ad budget left", cad(f.left), `${cad(f.spent, true)} spent so far`)}
 </tr></table>`;
 
@@ -2255,25 +2262,25 @@ ${tileCell("Ad budget left", cad(f.left), `${cad(f.spent, true)} spent so far`)}
   <div style="background:#f5f5f7;border-radius:999px;height:10px;margin-top:4px"><div style="background:${AZ_COLORS[[0, 4, 2, 5][i % 4]]};border-radius:999px;height:10px;width:${Math.max(3, Math.round(p.spend / max * 100))}%"></div></div></div>`).join("");
   }
 
-  html += await funnelSection(section);
-  html += await visitsSection(section);
+  html += await funnelSection(section, dayIso, W);
+  html += await visitsSection(section, dayIso, W);
 
   // People
   if (o.list.length || handed.length) {
     html += section("People to follow up with");
     // deno-lint-ignore no-explicit-any
-    const leadsToday = o.list.filter((l: any) => l.when >= since);
+    const leadsToday = o.list.filter((l: any) => l.when >= since && l.when < until);
     // deno-lint-ignore no-explicit-any
     html += leadsToday.map((l: any) => `<p style="margin:0 0 6px">&#9679; <b>${escapeHtml(l.name || "Someone")}</b> filled out Find your Zen${l.bought ? " and bought" : ""}.</p>`).join("");
     // deno-lint-ignore no-explicit-any
     html += handed.map((c: any) => `<p style="margin:0 0 6px">&#9679; <b>${escapeHtml(c.name || "Someone")}</b> was handed to you by Noah on ${c.channel === "web" ? "the website" : CH_NAME[c.channel] || "Messenger"}.</p>`).join("");
-    if (!leadsToday.length && !handed.length) html += `<p style="margin:0;color:#6e6e73">No one new today.</p>`;
+    if (!leadsToday.length && !handed.length) html += `<p style="margin:0;color:#6e6e73">No one new ${W}.</p>`;
     html += `<p style="margin:12px 0 0"><a href="${SITE_URL}/staff/#customers" style="color:#ca3432;font-weight:600">Open Customers</a></p>`;
   }
 
-  html += `<p style="font-size:13px;color:#6e6e73;margin:28px 0 0">"Today" means since midnight. Ratings are our own rule of thumb: how often people tap, what a tap costs, leads, and whether people have seen an ad too often. Leads and sales count most.</p>`;
+  html += `<p style="font-size:13px;color:#6e6e73;margin:28px 0 0">${morning ? `"Yesterday" means the whole day, midnight to midnight.` : `"Today" means since midnight. Tomorrow at 7:30 am you get the whole day.`} Ratings are our own rule of thumb: how often people tap, what a tap costs, leads, and whether people have seen an ad too often. Leads and sales count most.</p>`;
 
-  const subject = `Your ads today: ${overall.word}, ${cad(t.spend, true)} spent, ${o.leads} lead${o.leads === 1 ? "" : "s"}`;
+  const subject = `${morning ? "Yesterday's ads, the whole day" : "Your ads today"}: ${overall.word}, ${cad(t.spend, true)} spent, ${o.leads} lead${o.leads === 1 ? "" : "s"}`;
   return { subject, html, preheader: `${cad(t.spend, true)} spent, ${t.clicks} taps, ${o.leads} leads, ${(chats ?? []).length} chats with Noah.` };
 }
 
@@ -2319,20 +2326,25 @@ async function route_ads_daily(req: Request): Promise<Response> {
   const db = admin();
   const me = await caller(req).catch(() => null);
   const manual = !!me && me.profile.role === "admin";
+  let morning = false;
+  if (manual) morning = !!(await req.clone().json().catch(() => ({}))).morning;
   if (!manual) {
     const { data: ok } = await db.rpc("check_cron_secret", { s: req.headers.get("x-cron-secret") ?? "" });
     if (!ok) return new Response("Forbidden", { status: 403 });
     const now = new Date(), hour = Number(now.toLocaleString("en-CA", { timeZone: "America/Vancouver", hour: "numeric", hour12: false }));
     const today = now.toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
-    if (hour !== 19) return new Response("not 7 pm here");
-    const { data: last } = await db.from("settings").select("v").eq("k", "ads_report_last").maybeSingle();
+    // 7 pm: today so far. 7 am: all of yesterday (Shaun, Dec 5, 2026: both).
+    if (hour !== 19 && hour !== 7) return new Response("not 7 here");
+    morning = hour === 7;
+    const lastKey = morning ? "ads_report_last_am" : "ads_report_last";
+    const { data: last } = await db.from("settings").select("v").eq("k", lastKey).maybeSingle();
     if (last?.v === today) return new Response("already sent");
     const { data: off } = await db.from("settings").select("v").eq("k", "ads_report_on").maybeSingle();
     if (off?.v === "off") return new Response("off");
-    await db.from("settings").upsert({ k: "ads_report_last", v: today });
+    await db.from("settings").upsert({ k: lastKey, v: today });
   }
   try {
-    const rep = await buildAdReport();
+    const rep = await buildAdReport(morning);
     if (!rep) return manual ? jsonAuth(req, { error: "Meta isn't connected yet." }, 400) : new Response("not connected");
     const to = (await db.from("settings").select("v").eq("k", "ads_report_to").maybeSingle()).data?.v || "shaun@aquazen.ca";
     await sendEmail({ from: FROM, to, subject: rep.subject, html: emailShell({ preheader: rep.preheader, body: rep.html }) });
