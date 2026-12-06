@@ -47,7 +47,7 @@
   var HOW_SERIES = {
     'series-one': 'Plug and play on a standard 120V outlet (or a 40 amp line), so getting started is simple.',
     'series-two': '56-frame pumps, not 48, with bigger plumbing, so the massage is a big volume of warm water, not an itchy spray. Two pumps on a 60 amp line, so the heater and jets run at full power together, even in January.',
-    'series-three': '56-frame pumps, not 48, with bigger plumbing, plus programmable massage, real-time water monitoring and the full EcoPure water system, so it looks after itself and after you.'
+    'series-three': '56-frame pumps, not 48, with bigger plumbing, plus programmable massage, real-time water monitoring and the full EcoPure water system, which means the massage and the water are set exactly how you like them.'
   };
   function desc(m) {
     return [
