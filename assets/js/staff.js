@@ -395,6 +395,7 @@
         if (!r.data) return;
         newForCustomer = r.data;
         CUST.forEach(function (k) { form['c_' + k].value = r.data[k] || ''; });
+        if (r.data.coupon && form.coupon && !form.coupon.value) form.coupon.value = r.data.coupon; // their $500 coupon carries onto the sale
         $('#saleHeading').textContent = 'New sale for ' + r.data.name;
       });
       return;
@@ -821,7 +822,7 @@
   });
 
   var currentCust = null, cform = $('#custForm');
-  var CFIELDS = ['name', 'email', 'cell', 'heard_about', 'address', 'city_pc', 'notes'];
+  var CFIELDS = ['name', 'email', 'cell', 'heard_about', 'coupon', 'address', 'city_pc', 'notes'];
   function openCustomer(id) {
     currentCust = null; cform.querySelector('.formmsg').textContent = ''; $('#custDelMsg').textContent = '';
     $('#custDeals').hidden = true; $('#custDanger').hidden = true; $('#custNewSale').hidden = true; $('#custStage').innerHTML = ''; $('#custSteps').hidden = true; $('#custAssign').hidden = true; $('#assignMsg').textContent = '';
@@ -831,7 +832,7 @@
       if (!r.data) { AZ.toast("That customer wasn't found."); location.hash = 'customers'; return; }
       var c = currentCust = r.data, st = stageOf(c);
       CFIELDS.forEach(function (k) { cform[k].value = c[k] || ''; });
-      $('#custHeading').textContent = c.name; $('#custStage').innerHTML = stagePill(st.key);
+      $('#custHeading').textContent = c.name; $('#custStage').innerHTML = stagePill(st.key) + (c.coupon ? ' <span class="pill coupon-pill" title="$500 off any Series Two or Series Three hot tub">$500 coupon ' + AZ.esc(c.coupon) + '</span>' : '');
       $('#custNewSale').href = '#new-c-' + c.id; $('#custNewSale').hidden = false;
       renderSteps(c);
       var deals = (c.sales || []).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });

@@ -65,7 +65,7 @@ function shell(inner: string) {
 <tr><td style="background:#ffffff;border-radius:18px 18px 0 0;padding:28px 32px 20px;border-bottom:1px solid #e8e8ed"><img src="${SITE}/assets/img/logo-dark-email.png" alt="AquaZen" width="150" height="91" style="display:block;border:0"></td></tr>
 <tr><td style="padding:32px;font-size:16px;line-height:1.55">${inner}</td></tr>
 </table>
-<p style="font-size:12px;color:#86868b;margin:20px 0 0">Aqua Zen Wellness Consulting, operating as AquaZen. 7049 Russell Ave, Burnaby, BC V5J 4R8.</p>
+<p style="font-size:12px;color:#86868b;margin:20px 0 0">Aqua Zen Wellness Consulting, operating as AquaZen. Burnaby, BC.</p>
 </td></tr></table></body></html>`;
 }
 
@@ -142,9 +142,9 @@ Deno.serve(async (req) => {
       ? await db.from("customers").select("id, notes").ilike("email", email).limit(1).maybeSingle()
       : await db.from("customers").select("id, notes").eq("cell", phone).limit(1).maybeSingle();
     if (existing) {
-      await db.from("customers").update({ cell: phone || undefined, city_pc: city || undefined, notes: [notes, existing.notes].filter(Boolean).join("\n\n").slice(0, 8000) }).eq("id", existing.id);
+      await db.from("customers").update({ cell: phone || undefined, city_pc: city || undefined, coupon: coupon || undefined, notes: [notes, existing.notes].filter(Boolean).join("\n\n").slice(0, 8000) }).eq("id", existing.id);
     } else {
-      await db.from("customers").insert({ name: [first, last].filter(Boolean).join(" ") || "Website lead (no name)", email: email || null, cell: phone || null, city_pc: city || null, heard_about: "Website: Find your Zen", notes });
+      await db.from("customers").insert({ name: [first, last].filter(Boolean).join(" ") || "Website lead (no name)", email: email || null, cell: phone || null, city_pc: city || null, heard_about: "Website: Find your Zen", coupon: coupon || null, notes });
     }
   } catch (e) { console.error("customer from lead", e); }
 

@@ -605,3 +605,5 @@ body.presenting .appbar,body.presenting #view-sale>*:not(#presentBar):not(#prese
 .mpdone{display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600}
 .mpcard.is-posted{outline:2px solid #1a7f4b}
 .mpgroups{margin:8px 0 0 20px;line-height:1.6;font-size:14px}
+
+.coupon-pill{background:#f0bf33;color:#1d1d1f;font-weight:700}
