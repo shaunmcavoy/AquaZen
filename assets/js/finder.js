@@ -52,7 +52,14 @@
         { v: 'year', l: 'About a year' },
         { v: 'years', l: "Years. It's time." }
       ] },
-    { id: 'power', title: 'Do you have electrical set up where it will go?',
+    { id: 'spot', title: 'Do you have a spot picked out for your hot tub?',
+      sub: "Either way is fine. It tells us how much help you'd like finding the right spot, and how we'll get it there.",
+      type: 'single', showIf: function () { return embedded; }, options: [
+        { v: 'yes', l: 'Yes, I know exactly where it goes' },
+        { v: 'ideas', l: 'I have a couple of ideas' },
+        { v: 'no', l: 'Not yet', d: "We'll find the best spot together" }
+      ] },
+    { id: 'power', full: true, title: 'Do you have electrical set up where it will go?',
       sub: 'No problem if not. Our electrician, Gerry, can set it up for you, and knowing now saves you a step later.',
       type: 'single', options: [
         { v: 'existing', l: "Yes, there's a hot tub line" },
@@ -104,7 +111,7 @@
   var form = document.getElementById('fzForm');
 
   // At the end of the presentation people have already given us 8 minutes, so Find your Zen there is short
-  // (Shaun, Dec 5, 2026): how many people, lounger or not, electrical, then where to send their two matches.
+  // (Shaun, Dec 5, 2026): how many people, lounger or not, a spot picked out, then where to send their two matches.
   // The other questions (full: true) are for the stand-alone page; Shaun covers them on the call.
   function visible() { return STEPS.filter(function (s) { return (!embedded || !s.full) && (!s.showIf || s.showIf(answers)); }); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
