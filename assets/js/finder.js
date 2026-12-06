@@ -75,13 +75,15 @@
         { v: 'none', l: 'Not yet' },
         { v: 'unsure', l: "I'm not sure" }
       ] },
-    { id: 'meet', full: true, title: 'How would you like to talk it through?',
-      sub: "Either way it's free, and there's no pressure.",
+    // Asked on the presentation too (Shaun, Dec 5, 2026): the lead email has to say how they want to talk and which day.
+    { id: 'meet', title: 'How would you like to talk it through?',
+      sub: "Whichever you choose, it's free, and there's no pressure.",
       type: 'single', options: [
         { v: 'home', l: 'An in-home consultation', d: "I come to you. We find the best hot tub for you, plan how we'll get it there, and make sure you're ready for delivery day, so there are no surprises." },
-        { v: 'phone', l: 'A phone call first', d: "We'll talk it through, and you can book an in-home consultation whenever you're ready." }
+        { v: 'phone', l: 'A phone call first', d: "We'll talk it through, and you can book an in-home consultation whenever you're ready." },
+        { v: 'email', l: 'Email me first', d: "I'll email you your two matches and answer your questions, which means you can take your time." }
       ] },
-    { id: 'visit', full: true, title: 'Which day suits you for your in-home consultation?',
+    { id: 'visit', title: 'Which day suits you for your in-home consultation?',
       sub: "It takes about 30 minutes. Together we'll find the hot tub that fits you best, plan how we'll get it there, and go over what you need ready for delivery day. Pick a day and I'll call to confirm a time.",
       type: 'single', showIf: function (a) { return a.meet === 'home'; }, options: visitDays() },
     { id: 'contact', title: 'Last step. Where can we reach you?',
@@ -160,7 +162,7 @@
 
     var short = embedded && s.type === 'contact';
     var title = short ? 'Your two matches are ready. Where should I send them?' : s.title;
-    var sub = short ? "I'll show them to you right here, send them to your email, and call to set up your free in-home consultation. No pressure, and no one else sees your details." : s.sub;
+    var sub = short ? (answers.meet === 'phone' ? "I'll show them to you right here, then call you to talk it through." : answers.meet === 'email' ? "I'll show them to you right here and send them to your email." : "I'll show them to you right here, then call to confirm your in-home consultation.") + " No pressure, and no one else sees your details." : s.sub;
     var h = '<p class="fz-count">' + (idx + 1) + ' of ' + steps.length + '</p>';
     h += (embedded ? '<h2' : '<h1') + ' class="fz-title" tabindex="-1">' + esc(title) + (embedded ? '</h2>' : '</h1>');
     if (sub) h += '<p class="fz-sub">' + esc(sub) + '</p>';
@@ -271,6 +273,8 @@
       var em = contact.email.trim(), ph = contact.phone.replace(/\D/g, '');
       if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return 'Check your email address. It should look like name@example.com.';
       if (ph && ph.length < 10) return 'Add your phone number with the area code.';
+      if (answers.meet === 'phone' && !ph) return 'Add your phone number so I can call you.';
+      if (answers.meet === 'email' && !em) return 'Add your email so I can send you your matches.';
       if (!em && !ph) return 'Add a phone number or an email, whichever you prefer. We\'d love both, and we won\'t subscribe you to anything.';
       return '';
     }
@@ -453,6 +457,7 @@
   }
 
   function visitLine(a, when) {
+    if (a && a.meet === 'email') return 'I\'ll email you your two matches and answer any questions you have.';
     if (!(contact.phone.replace(/\D/g, '').length >= 10)) return 'I\'ll email you to set up your in-home consultation.';
     if (a && a.meet === 'phone') return 'I\'ll call you' + when + ' to talk it through.';
     if (a && a.visit && a.visit !== 'call') return 'I\'ll call you' + when + ' to confirm a time for your in-home consultation on ' + esc(labelFor('visit', a.visit)) + '.';

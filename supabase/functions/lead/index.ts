@@ -90,7 +90,8 @@ Deno.serve(async (req) => {
   const city = clip(b.city, 80);
   const bestTime = clip(b.best_time, 20);
   const visit = clip(b.visit, 40);
-  const phoneFirst = String(b.meet ?? "") === "phone";
+  const meet = String(b.meet ?? "");
+  const phoneFirst = meet === "phone", emailFirst = meet === "email";
   const rec = clip(b.recommendation, 500);
   const answers = typeof b.answers === "object" && b.answers ? b.answers : {};
   const readable: Record<string, string> = typeof b.readable === "object" && b.readable ? b.readable : {};
@@ -119,7 +120,7 @@ Deno.serve(async (req) => {
     const notes = [`Find your Zen (${stamp}), from the website:`,
       ...Object.entries(readable).map(([q, a]) => `- ${q}: ${a}`),
       `- Best time to call: ${bestTime || "not given"}`,
-      `- ${phoneFirst ? "Wants a phone call first (no in-home consultation yet)" : `In-home consultation: ${visit ? `asked for ${visit}` : "call to set a time"}`}`,
+      `- ${phoneFirst ? "Wants a phone call first (no in-home consultation yet)" : emailFirst ? "Wants an email first (no call or in-home consultation yet)" : `In-home consultation: ${visit ? `asked for ${visit}` : "call to set a time"}`}`,
       (answers as Record<string, unknown>).interested_in ? `- Looked at: ${clip((answers as Record<string, unknown>).interested_in, 80)}` : "",
       rec ? `- Suggested (Shaun only): ${rec}` : ""].filter(Boolean).join("\n");
     const { data: existing } = email
@@ -140,6 +141,23 @@ Deno.serve(async (req) => {
   }
 
   const to = Deno.env.get("LEAD_TO") || "shaun@aquazen.ca";
+  const pk = Array.isArray(b.picks) ? (b.picks as unknown[]).map((x) => String(x)).filter((x) => x in TUBS).slice(0, 2) : [];
+  const who = first || "them";
+  const timeNote = bestTime && bestTime !== "Any time" ? ` (best time: ${bestTime.toLowerCase()})` : "";
+  // The three things Shaun needs first (Dec 5, 2026): how they want to talk, the day, and the hot tubs they were shown.
+  const wants = phoneFirst ? "A phone call first"
+    : emailFirst ? "An email first"
+    : meet === "home" ? (visit ? `In-home consultation on ${visit}` : "In-home consultation, call to pick a day")
+    : "Not asked (older form): book an in-home consultation";
+  const todo = emailFirst
+    ? (emailOk ? `Email ${who} their two matches and answer their questions.` : `They asked for email but gave only a phone number. Call ${who}.`)
+    : phoneFirst
+      ? (phoneOk ? `Call ${who}${timeNote} to talk it through.` : `They asked for a call but gave only an email. Email ${who} for a good number and time.`)
+      : visit
+        ? (phoneOk ? `Call ${who}${timeNote} to confirm a time on ${visit}.` : `Email ${who} to confirm a time on ${visit} (no phone given).`)
+        : (phoneOk ? `Call ${who}${timeNote} to book the in-home consultation.` : `Email ${who} to book the in-home consultation (no phone given).`);
+  const reach = [phoneOk ? `Phone: ${phone}` : "", emailOk ? `Email: ${email}` : ""].filter(Boolean).join(" · ");
+  const keyRow = (k: string, v: string) => `<tr><td style="padding:6px 0;color:#6e6e73;width:38%;vertical-align:top">${k}</td><td style="padding:6px 0 6px 12px;font-weight:700">${v}</td></tr>`;
   const name = [first, last].filter(Boolean).join(" ") || "No name given";
   const rows = Object.entries(readable).map(([q, a]) =>
     `<tr><td style="padding:8px 0;border-top:1px solid #eee;color:#6e6e73;vertical-align:top;width:45%">${esc(q)}</td><td style="padding:8px 0 8px 12px;border-top:1px solid #eee;font-weight:600">${esc(a)}</td></tr>`
@@ -147,15 +165,23 @@ Deno.serve(async (req) => {
 
   const staff = shell(`
 <h1 style="font-size:24px;margin:0 0 6px">New Find your Zen lead</h1>
-<p style="margin:0 0 20px;color:#6e6e73">${visit ? `<b style="color:#1d1d1f">In-home consultation requested: ${esc(visit)}${bestTime && bestTime !== "Any time" ? `, ${esc(bestTime.toLowerCase())}` : ""}.</b> ${phoneOk ? `Call ${esc(firstOr === "there" ? "them" : first)}` : `Email ${esc(firstOr === "there" ? "them" : first)} (no phone given)`} to confirm the time.` : `${phoneOk ? `Call ${esc(firstOr === "there" ? "them" : first)}` : `Email ${esc(firstOr === "there" ? "them" : first)} (no phone given)`}${bestTime ? ` (best time: ${esc(bestTime)})` : ""} and book an in-home consultation.`}</p>
+<p style="margin:0 0 18px;color:#1d1d1f;font-weight:600">${esc(todo)}</p>
+<div style="margin:0 0 22px;padding:14px 18px;background:#f5f5f7;border-radius:12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">
+${keyRow("Wants", esc(wants))}
+${keyRow("Reach them by", esc(reach || "No contact given"))}
+${bestTime ? keyRow("Best time", esc(bestTime)) : ""}
+${pk.length ? keyRow("Recommended", esc(pk.map((k, i) => `${TUBS[k][0]} (${TUBS[k][2]}${i === 0 ? ", best fit" : ", one step up"})`).join(" and "))) : ""}
+</table></div>
 <p style="margin:0 0 4px;font-size:20px;font-weight:700">${esc(name)}</p>
 <p style="margin:0">${phoneOk ? `<a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}" style="color:#347c6e">${esc(phone)}</a> &nbsp; ` : ""}${emailOk ? `<a href="mailto:${esc(email)}" style="color:#347c6e">${esc(email)}</a>` : ""}</p>
 ${city ? `<p style="margin:4px 0 0;color:#6e6e73">${esc(city)}</p>` : ""}
 ${rec ? `<div style="margin:24px 0;padding:16px 18px;background:#eef6f2;border-radius:12px"><strong>Suggested starting point (only you see this):</strong><br>${esc(rec)}</div>` : ""}
+${pk.length === 2 ? `<p style="margin:0 0 10px;font-weight:700">The two hot tubs they were shown</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr>${pickCard(pk[0], "Best fit")}${pickCard(pk[1], TUBS[pk[0]][1] === "series-three" ? "Also worth a look" : "One series up")}</tr></table>` : ""}
+<p style="margin:0 0 6px;font-weight:700">Their answers</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">${rows}</table>
 <p style="margin:20px 0 0;font-size:13px;color:#6e6e73">Emails about their search: ${b.email_ok ? "yes" : "no"}. AquaZen notes: ${b.newsletter ? "yes" : "no"}.</p>`);
 
-  const pk = Array.isArray(b.picks) ? (b.picks as unknown[]).map((x) => String(x)).filter((x) => x in TUBS).slice(0, 2) : [];
   const picksHtml = pk.length === 2 ? `
 <p style="margin:0 0 12px">From your answers, these are the two I'd recommend:</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr>${pickCard(pk[0], "Your best fit")}${pickCard(pk[1], TUBS[pk[0]][1] === "series-three" ? "Also worth a look" : "One series up")}</tr></table>
@@ -163,7 +189,7 @@ ${rec ? `<div style="margin:24px 0;padding:16px 18px;background:#eef6f2;border-r
 
   const customer = shell(`
 <h1 style="font-size:24px;margin:0 0 16px">Thank you${first ? `, ${esc(first)}` : ""}.</h1>
-<p style="margin:0 0 14px">I've got your answers, and I'll ${phoneOk ? "call" : "email"} you${bestTime && bestTime !== "Any time" ? ` in the ${esc(bestTime.toLowerCase())}` : ""} ${visit ? `to confirm a time for your in-home consultation on ${esc(visit)}` : phoneFirst ? "to talk it through" : "to set up your in-home consultation"}.</p>
+<p style="margin:0 0 14px">${emailFirst ? "I've got your answers. Your two matches are below, and I'll follow up by email to answer any questions you have, which means you can take your time." : `I've got your answers, and I'll ${phoneOk ? "call" : "email"} you${bestTime && bestTime !== "Any time" ? ` in the ${esc(bestTime.toLowerCase())}` : ""} ${visit ? `to confirm a time for your in-home consultation on ${esc(visit)}` : phoneFirst ? "to talk it through" : "to set up your in-home consultation"}.`}</p>
 ${picksHtml}
 <p style="margin:0 0 14px">Here's why I start with questions instead of a sales pitch. The reason people want a hot tub is they actually want a place of peace: twenty minutes a night where the phones stay inside and you can actually breathe and talk to the people you love. The right hot tub is the one built for exactly how you'll use it.</p>
 <p style="margin:0 0 14px">So I read every answer myself. When we talk, I'll tell you exactly which hot tub I'd choose for your family, and why.</p>
@@ -171,7 +197,7 @@ ${picksHtml}
 <p style="margin:0">Talk soon,<br><strong>Shaun McAvoy</strong><br>AquaZen, 7049 Russell Ave, Burnaby</p>`);
 
   await Promise.all([
-    sendEmail(key, { from: FROM, to: [to], ...(emailOk ? { reply_to: email } : {}), subject: `New lead${visit ? " + in-home consultation" : ""}: ${name}${city ? `, ${city}` : ""}${visit ? ` (${visit})` : ""}`, html: staff }),
+    sendEmail(key, { from: FROM, to: [to], ...(emailOk ? { reply_to: email } : {}), subject: `New lead: ${name}${city ? `, ${city}` : ""} · ${wants}${pk.length ? ` · ${TUBS[pk[0]][0]}` : ""}`, html: staff }),
     emailOk ? sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: "Thanks for finding your Zen with AquaZen", html: customer }) : Promise.resolve(),
   ]);
 
