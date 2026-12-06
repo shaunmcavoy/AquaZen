@@ -225,5 +225,15 @@
         if (!panel.hidden) input.focus({ preventScroll: true });
       });
   }
-  window.AZNoah = { open: function () { toggle(true); }, skip: skip, register: register };
+  // Back from Noah's coupon email: no second introduction, just pick up where they are (Shaun, Dec 6, 2026).
+  function back(text) {
+    build();
+    if (msgs.length) { if (msgs[msgs.length - 1].text !== text) { msgs.push({ role: 'noah', text: text }); store('msgs', msgs.slice(-60)); } }
+    else { greeting = text; openerKey = 'back'; }
+    show(false);
+    if (window.matchMedia('(max-width: 720px)').matches) { teaser.textContent = text.split('\n')[0]; teaser.hidden = false; setTimeout(function () { teaser.hidden = true; }, 15000); }
+    else toggle(true);
+    render();
+  }
+  window.AZNoah = { open: function () { toggle(true); }, skip: skip, register: register, back: back };
 })();

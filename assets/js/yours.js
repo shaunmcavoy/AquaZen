@@ -15,6 +15,9 @@
   var M = load();
   var q = new URLSearchParams(location.search);
   if (q.get('m')) M.picks = q.get('m').split(',').filter(function (k) { return T[k]; }).slice(0, 2);
+  // Back from the coupon email: their code comes with the link, so it's already on their build.
+  var back = /^ZEN-[A-Z0-9]{2,16}-500$/i.test(q.get('c') || '');
+  if (back) { M.coupon = q.get('c').toUpperCase(); M.noah = M.noah || Date.now(); }
   var picks = (M.picks || []).filter(function (k) { return T[k]; });
   if (!picks.length) { $('#yhNone').hidden = false; document.querySelector('.yh-hero').hidden = true; document.querySelector('.yh-pick').hidden = true; return; }
 
@@ -245,10 +248,14 @@
     var row = $('.yh-row.coupon'); if (row) { row.classList.add('new'); }
   });
   function noah() {
+    if (back) save();
     // Noah speaks first once, with their two and why; on later visits he just knows where they are.
     var start = function () {
       if (!window.AZNoah) return setTimeout(start, 300);
-      if (!M.noah && picks.length > 1) {
+      if (back) {
+        var names = picks.map(function (k) { return 'the ' + T[k].name; }).join(' or ');
+        window.AZNoah.back('You got your coupon, perfect! We\u2019ll make sure it\u2019s applied to your purchase once you decide on the right hot tub.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', ' + names : '') + '?');
+      } else if (!M.noah && picks.length > 1) {
         M.noah = Date.now(); save();
         document.dispatchEvent(new CustomEvent('az:fzdone', { detail: detail() }));
       }
