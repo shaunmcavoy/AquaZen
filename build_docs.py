@@ -138,7 +138,7 @@ def model_page(se, k):
       <p class="mlede">{esc(m['tag'])}</p>
       <div class="perfect"><p class="k">This hot tub is perfect for you if</p><ul>{perfect}</ul></div>
       <div class="incl"><p class="k">Every {esc(se['name'])} tub has</p><p>{incl}</p></div>
-      <div class="note mcta"><b>Feel it before you choose.</b> Book a quiet visit in Burnaby and sit in the {esc(m['name'])}. Call or text 236-304-4424.</div>
+      <div class="note mcta"><b>See it in your space.</b> Book a free in-home consultation. I come to you, plan how we'll get the {esc(m['name'])} there, and make sure you're ready for delivery day. Call or text 236-304-4424.</div>
     </div>
   </div>
   {FOOT}
