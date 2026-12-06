@@ -988,7 +988,10 @@ def build_yours():
             m = MODELS[k]
             data[k] = {"name": m["name"], "series": se["name"], "sslug": se["slug"], "seats": m["people"], "upright": m["seats"],
                        "loungers": m["loungers"], "jets": m["jets"], "size": m["in"], "power": m["power"], "gal": m["gal"],
-                       "tag": m["tag"], "choose": (m.get("choose") or {}).get("points", [])}
+                       "tag": m["tag"], "choose": (m.get("choose") or {}).get("points", []),
+                       # Top-down first so the layouts can be compared, then the rest of the model's photos.
+                       "photos": [x for x in [k + "-overhead", k + "-quarter"] + [p for p in m.get("photos", []) if p not in (k + "-overhead", k + "-quarter")]
+                                  if os.path.exists(os.path.join(ROOT, "assets/img/models", x + ".webp"))][:8]}
     page = head("Your hot tub | AquaZen", "Your two hot tubs from Find your Zen, side by side. Choose yours, pick your colour and build it.")
     page += """<main class="yh">
 <section class="yh-hero"><div class="wrap center">

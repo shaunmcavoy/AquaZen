@@ -54,13 +54,38 @@
     if (i === 1 && T[picks[0]].series === t.series) LABEL[1] = 'Also worth a look';
     return '<article class="yh-card' + (chosen === k ? ' on' : '') + '">' +
       '<p class="yh-k">' + LABEL[i] + '</p>' +
-      '<img src="/assets/img/models/' + k + '-quarter.webp" alt="The AquaSolus ' + esc(t.name) + '" loading="lazy">' +
+      gallery(k) +
       '<h2>The ' + esc(t.name) + ' <span>' + esc(t.series) + '</span></h2>' +
       '<p class="yh-tag">' + esc(t.tag) + '</p>' +
       (p ? '<p class="yh-price"><s>' + money(p.msrp) + '</s> <b>' + money(p.price) + '</b><span>You save ' + money(p.msrp - p.price) + '</span></p>' : '<p class="yh-price yh-wait">Loading your price</p>') +
       '<button type="button" class="pill yh-choose" data-k="' + k + '">' + (chosen === k ? 'Building the ' : 'Choose the ') + esc(t.name) + '</button>' +
       '<a class="yh-more" href="/hot-tubs/' + t.sslug + '/' + k + '/">See every detail</a></article>';
   }
+  // A swipeable gallery that starts from above (Shaun, Dec 6, 2026: the top-down view shows the difference), with arrows.
+  function gallery(k) {
+    var t = T[k], ph = (t.photos && t.photos.length) ? t.photos : [k + '-overhead', k + '-quarter'];
+    return '<div class="yh-gal" data-n="' + ph.length + '"><div class="yh-gal-track" tabindex="0" aria-label="Photos of the ' + esc(t.name) + '">' +
+      ph.map(function (p, i) { return '<img src="/assets/img/models/' + p + '.webp" alt="' + (i === 0 ? 'The ' + esc(t.name) + ' from above, showing the seats' : 'The AquaSolus ' + esc(t.name)) + '"' + (i ? ' loading="lazy"' : '') + '>'; }).join('') +
+      '</div>' + (ph.length > 1 ? '<button type="button" class="yh-arr prev" aria-label="Previous photo" hidden>&#8249;</button><button type="button" class="yh-arr next" aria-label="Next photo">&#8250;</button>' +
+      '<div class="yh-dots">' + ph.map(function (p, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') +
+      (ph[0].indexOf('overhead') > -1 ? '<span class="yh-gal-k">From above</span>' : '') + '</div>';
+  }
+  function wireGal(g) {
+    var tr = g.querySelector('.yh-gal-track'), n = +g.dataset.n, prev = g.querySelector('.prev'), next = g.querySelector('.next'), dots = g.querySelectorAll('.yh-dots i'), lab = g.querySelector('.yh-gal-k');
+    if (!prev) return;
+    var at = function () { return Math.round(tr.scrollLeft / tr.clientWidth); };
+    var go = function (d) { tr.scrollTo({ left: Math.max(0, Math.min(n - 1, at() + d)) * tr.clientWidth, behavior: 'smooth' }); };
+    prev.addEventListener('click', function () { go(-1); });
+    next.addEventListener('click', function () { go(1); });
+    tr.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
+    tr.addEventListener('scroll', function () {
+      var i = at();
+      prev.hidden = i === 0; next.hidden = i >= n - 1;
+      dots.forEach(function (d, j) { d.classList.toggle('on', j === i); });
+      if (lab) lab.hidden = i !== 0;
+    }, { passive: true });
+  }
+
   // What's different between the two, so the choice is easy. Series features from the AquaZen retail sheet.
   var FEAT = {
     'Series Two': { controls: 'Gecko K506 controls', light: 'LED waterline and waterfall', sound: 'Bluetooth + subwoofer (included upgrade)', water: 'Circulation pump, filter and ozone', app: '', pumps: 'Two 6 horsepower massage pumps + circulation pump' },
@@ -95,6 +120,7 @@
     $('#yhTwo').innerHTML = picks.map(card).join('');
     $('#yhTwo').classList.toggle('one', picks.length < 2);
     $('#yhDiff').innerHTML = diff();
+    document.querySelectorAll('.yh-gal').forEach(wireGal);
     document.querySelectorAll('.yh-choose').forEach(function (btn) { btn.addEventListener('click', function () { choose(btn.dataset.k, true); }); });
   }
 

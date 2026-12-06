@@ -184,13 +184,18 @@
   function start() {
     build(); starting = true; busy = true;
     show(false);
-    setTimeout(function () { toggle(true); }, 1200); // let the results appear first
+    // On Your hot tub, a phone would be covered by the chat: Noah waits in a bubble until they tap him.
+    if (ctx.build && window.matchMedia('(max-width: 720px)').matches) {
+      setTimeout(function () { if (panel.hidden) { teaser.textContent = 'I have a recommendation for you' + (ctx.first ? ', ' + ctx.first : '') + '. Tap to see it.'; teaser.hidden = false; setTimeout(function () { teaser.hidden = true; }, 15000); } }, 2500);
+    } else setTimeout(function () { toggle(true); }, 1200); // let the results appear first
     fetch(URL_W, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vid: vid(), start: true, ctx: ctx }) })
       .then(function (r) { return r.json(); })
       .then(function (r) { if (r.reply) msgs.push({ role: 'noah', text: r.reply }); })
       .catch(function () {})
       .then(function () {
-        if (!msgs.length) msgs.push({ role: 'noah', text: HI + 'Thanks for filling that out' + (ctx.first ? ', ' + ctx.first : '') + '. Shaun will call you to book an in-home consultation.\n\nAny questions about the ' + ctx.picks.replace(' and ', ' or the ') + ' before then?' });
+        if (!msgs.length) msgs.push({ role: 'noah', text: ctx.build
+          ? HI + 'Thanks for going through all of that' + (ctx.first ? ', ' + ctx.first : '') + '. Your two are right here: choose one and build it, with every upgrade, steps, a cover lifter and delivery included.\n\nWhich one caught your eye, the ' + ctx.picks.replace(' and ', ' or the ') + '?'
+          : HI + 'Thanks for filling that out' + (ctx.first ? ', ' + ctx.first : '') + '. Shaun will call you to book an in-home consultation.\n\nAny questions about the ' + ctx.picks.replace(' and ', ' or the ') + ' before then?' });
         starting = false; busy = false; store('msgs', msgs.slice(-60)); render();
         if (!panel.hidden) input.focus({ preventScroll: true });
       });

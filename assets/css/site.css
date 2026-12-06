@@ -1287,3 +1287,16 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
   .yh-bhead h2{font-size:28px}
   .yh-step{padding:18px 16px}
 }
+/* Your hot tub gallery: top-down first, swipe or tap the arrows */
+.yh-gal{position:relative;background:#232325}
+.yh-gal-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;outline:none}
+.yh-gal-track::-webkit-scrollbar{display:none}
+.yh-gal-track img{flex:0 0 100%;width:100%;aspect-ratio:3/2;object-fit:cover;scroll-snap-align:start;margin:0;display:block}
+.yh-arr{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:30px;line-height:40px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:0}
+.yh-arr.prev{left:10px}.yh-arr.next{right:10px}
+.yh-arr[hidden]{display:none}
+.yh-dots{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.yh-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.45)}
+.yh-dots i.on{background:#fff}
+.yh-gal-k{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:700;letter-spacing:.06em;padding:4px 10px;border-radius:999px}
+.yh-gal-k[hidden]{display:none}
