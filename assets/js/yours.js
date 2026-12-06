@@ -136,14 +136,16 @@
     h += '</div>';
     // Delivery
     var out = p.stock === 'out';
+    // The deposit: 50% or $10,000, whichever is more (Shaun, Dec 6, 2026).
+    var withTax = Math.round(total * 112) / 100, dep = Math.min(withTax, Math.max(Math.ceil(withTax * 50) / 100, 10000));
     h += '<div class="yh-step"><h3>3. Delivery</h3><p class="yh-deliv ' + (out ? 'out' : 'in') + '">' +
       (out ? '<b>On order.</b> Series One arrives for delivery in about three months.' : '<b>In stock' + (colour ? ' in ' + esc(colour) : '') + '.</b> Delivered and set up in about 3 weeks.') +
       '</p><p class="yh-sub">Call or text Shaun at <a href="tel:+12363044424">236-304-4424</a> to confirm your delivery time. Delivery includes setting it in place and installing your cover and cover lifter where you&rsquo;d like it. A crane, if your yard needs one, is extra.</p></div>';
     // Buy
     h += '<div class="yh-step yh-buy"><h3>4. Make it yours</h3>' +
       '<div class="yh-pay" role="radiogroup" aria-label="How would you like to pay?">' +
-      '<label class="yh-opt' + (pay === 'full' ? ' on' : '') + '"><input type="radio" name="pay" value="full"' + (pay === 'full' ? ' checked' : '') + '><b>Pay in full</b><span>' + money(total * 1.12) + ' today, and nothing left on delivery day.</span></label>' +
-      '<label class="yh-opt' + (pay === 'deposit' ? ' on' : '') + '"><input type="radio" name="pay" value="deposit"' + (pay === 'deposit' ? ' checked' : '') + '><b>50% deposit</b><span>' + money(total * 1.12 / 2) + ' today, the rest two weeks before delivery.</span></label></div>' +
+      '<label class="yh-opt' + (pay === 'full' ? ' on' : '') + '"><input type="radio" name="pay" value="full"' + (pay === 'full' ? ' checked' : '') + '><b>Pay in full</b><span>' + money(withTax) + ' today, and nothing left on delivery day.</span></label>' +
+      '<label class="yh-opt' + (pay === 'deposit' ? ' on' : '') + '"><input type="radio" name="pay" value="deposit"' + (pay === 'deposit' ? ' checked' : '') + '><b>Deposit</b><span>' + money(dep) + ' today, the rest (' + money(withTax - dep) + ') two weeks before delivery.</span></label></div>' +
       '<div class="yh-fields">' +
       fld('name', 'Full name', 'text', 'name', [M.first || '', M.last || ''].join(' ').trim()) +
       fld('email', 'Email', 'email', 'email', M.email || '') +

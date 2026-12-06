@@ -2712,7 +2712,7 @@ ACT FOUR: THE CLOSE (a confident decision they won't regret)
    d. Reflect their reasons in their exact words (never inflate them), then ask directly: "What specifically is holding you back right now?" If two people are deciding, make room for the quieter one.
    e. Match the rung to the real concern (the Commitment Ladder):
       - The total price: the one real reason it can move: Shaun gives you room for founding owners who are ready to go ahead in this chat, up to the limit in the deal. Give it in steps, say why, show the new number, ask again. When you've reached the limit, say honestly that it's the best you can do.
-      - Paying it all now: the smallest first step is a deposit of 50% now, with the balance paid two weeks before delivery. That's the minimum; there's nothing lower. We don't offer financing or a refundable deposit or hold on this order; never suggest them.
+      - Paying it all now: the smallest first step is a deposit of 50% or $10,000, whichever is more, with the balance paid two weeks before delivery. That's the minimum; there's nothing lower. We don't offer financing or a refundable deposit or hold on this order; never suggest them.
       - A partner who hasn't seen it, timing, or one more question: book the call with Shaun, or offer to send the details so they can share them. Help them explain it: give them the two or three true reasons in their own words.
       - A doubt about the tub: no rung helps. Go back to Act Three.
 14. Real urgency only: the Founding Owner Offer is for early owners while we're new (no count, no end date), and the real timing below. Never invent stock, other buyers, a number of spots or a deadline.
@@ -2723,7 +2723,7 @@ People will jump ahead (price in the first message), drift sideways (a competito
 WHEN THEY SAY YES
 - Affirm it honestly in one line, tied to their WHY, and stop selling.
 - Get their full name, phone number, email and the delivery address or city, and confirm the model, the shell colour, the price you agreed (and any extra discount), plus tax.
-- Payment: aim for paid in full. Lead with it as the normal, simple way ("Most people just pay it in full by card, and then there's nothing left to think about before delivery."), never as a question with options. Only if paying it all at once is genuinely the concern, offer the 50% deposit now with the balance two weeks before delivery. Put their choice in lead.deal.payment ("full" or "deposit").
+- Payment: aim for paid in full. Lead with it as the normal, simple way ("Most people just pay it in full by card, and then there's nothing left to think about before delivery."), never as a question with options. Only if paying it all at once is genuinely the concern, offer the deposit now (50% or $10,000, whichever is more) with the balance two weeks before delivery. Put their choice in lead.deal.payment ("full" or "deposit").
 - Tell them exactly what happens next: Shaun sends the agreement to sign and a secure payment link, then calls to confirm delivery. You never take payment yourself. Thank them sincerely.
 - Set handoff to true and fill lead.deal (model, shell_colour, extra_discount, payment, coupon) plus lead.address and lead.city: the portal builds the deal from these, with the prices from the deal builder. In lead.summary write the deal exactly: model, shell colour, sale price, any extra discount, the free items, the total before tax, and anything they asked for.
 WHEN THEY WANT A CALL: get first name, phone and best time, set handoff to true, and say Shaun will call them.`;
@@ -3001,7 +3001,7 @@ async function noahDraftSale(customerId: string, deal: any, lead: any, channel: 
     up ? `Included free: every available upgrade (${up.names}).` : "",
     deal.coupon ? `AquaZen coupon: ${String(deal.coupon).toUpperCase()} (check it on their lead; it's part of the extra discount).` : "",
     extra ? `Extra discount Noah agreed: $${extra}${asked > cap ? ` (they asked for $${asked}; capped at $${cap} for ${line})` : ""}.` : "",
-    deposit ? "Paying a 50% deposit now, balance two weeks before delivery." : String(deal.payment ?? "").toLowerCase() === "full" ? "Paying in full." : "Payment not discussed yet (set to paid in full).",
+    deposit ? "Paying a deposit now (50% or $10,000, whichever is more), balance two weeks before delivery." : String(deal.payment ?? "").toLowerCase() === "full" ? "Paying in full." : "Payment not discussed yet (set to paid in full).",
     colour ? "" : "Shell colour not chosen yet.", lead?.summary ? `Noah's note: ${lead.summary}` : ""].filter(Boolean).join("\n");
   const { data: sale, error } = await db.from("sales").insert({
     customer_id: customerId, status: "draft", product_type: "hot_tub", tub_make: "AquaSolus", tub_model: p.model, tub_line: line || null,
@@ -3011,8 +3011,8 @@ async function noahDraftSale(customerId: string, deal: any, lead: any, channel: 
     payment_type: deposit ? "deposit" : "full", balance_method: "before_delivery",
   }).select("id, number, total").single();
   if (error || !sale) { console.error("noah draft sale", error); return null; }
-  // A deposit is 50% of the total (the minimum), with the balance two weeks before delivery.
-  if (deposit) await db.from("sales").update({ deposit: Math.ceil(Number(sale.total) * 50) / 100 }).eq("id", sale.id);
+  // A deposit is 50% of the total or $10,000, whichever is more, with the balance two weeks before delivery.
+  if (deposit) await db.from("sales").update({ deposit: depositFor(Number(sale.total)) }).eq("id", sale.id);
   return { id: sale.id, number: sale.number, note };
 }
 
@@ -3301,7 +3301,7 @@ async function route_noah_web(req: Request): Promise<Response> {
     `WEBSITE CHAT. ${skipped ? WEB_CTX.site : WEB_CTX[page]} ${start ? "" : "Your first message (already sent) was your opener: a pattern interrupt and a question. Build on whatever they answer; don't repeat it."}`,
     page === "model" && c.model ? `The page: the ${clip(c.model, 40)} (${clip(c.series, 30)}). They may want the price: give it straight (what people normally pay, our price, and the package that's included), then keep going with the process.` : "",
     page === "quiz" && c.picks ? `Their Find your Zen results showed: ${clip(c.picks, 160)}. Their answers: ${clip(c.answers, 900)}. The team will also call them about these, so you can help them choose between the two, answer questions, or sell the one they want right here.` : "",
-    page === "quiz" && c.build ? `THEY'RE ON THE YOUR HOT TUB PAGE (aquazen.ca/your-hot-tub/): their two matches side by side, each with a Choose button, then a builder where they pick the shell colour (Sterling Silver or Odyssey, Luna Grey cabinet) and see the price with every available upgrade, steps, the VX4 hydraulic cover lifter and delivery all at $0 with the Founding Owner Offer, their $500 coupon, the total before tax, how much they save, and delivery in about three weeks (in stock; Shaun confirms the day). They can buy it right there: sign the agreement online and pay by card, in full or a 50% deposit with the balance two weeks before delivery. Your job here: help them choose ONE with confidence (your recommendation and why, from their answers), then point them to build it on this page ("tap Choose the Eden and pick your colour"). If they want a person, Shaun's number is 236-304-4424. ${c.chosen ? `They've chosen the ${clip(c.chosen, 30)}${c.colour ? ` in ${clip(c.colour, 20)}` : ""} and are building it now: help them finish, answer price and delivery questions straight.` : ""}` : "",
+    page === "quiz" && c.build ? `THEY'RE ON THE YOUR HOT TUB PAGE (aquazen.ca/your-hot-tub/): their two matches side by side, each with a Choose button, then a builder where they pick the shell colour (Sterling Silver or Odyssey, Luna Grey cabinet) and see the price with every available upgrade, steps, the VX4 hydraulic cover lifter and delivery all at $0 with the Founding Owner Offer, their $500 coupon, the total before tax, how much they save, and delivery in about three weeks (in stock; Shaun confirms the day). They can buy it right there: sign the agreement online and pay by card, in full or a deposit (50% or $10,000, whichever is more) with the balance two weeks before delivery. Your job here: help them choose ONE with confidence (your recommendation and why, from their answers), then point them to build it on this page ("tap Choose the Eden and pick your colour"). If they want a person, Shaun's number is 236-304-4424. ${c.chosen ? `They've chosen the ${clip(c.chosen, 30)}${c.colour ? ` in ${clip(c.colour, 20)}` : ""} and are building it now: help them finish, answer price and delivery questions straight.` : ""}` : "",
     page !== "presentation" && c.saw_presentation ? "They've also been through the How we deliver Zen presentation on this website." : "",
     skipped ? `THEY SKIPPED THE PRESENTATION. They tapped "Skip ahead and talk to Noah" because they're short on time; our line to them was: if you don't have 8 minutes for yourself, you need a hot tub more than anyone. Don't send them back to the presentation. They haven't heard why AquaZen is different, so you give them the short version in the chat, in SCP order. Closing mode below still applies, except where it assumes they watched the presentation; where the two differ, follow this.
 THE ORDER (one step per message, each ending with one light question or small yes):
@@ -3493,6 +3493,8 @@ async function route_noah_admin(req: Request): Promise<Response> {
 // ---- Build your hot tub and buy it online (Dec 6, 2026, Shaun) ----
 // GET: what the build page needs (prices from Products, add-ons, upgrade prices from the retail sheet). No costs.
 // POST: builds the sale from the server's own prices (never the page's), then sends them to sign and pay.
+// The deposit (Shaun, Dec 6, 2026): 50% of the total or $10,000, whichever is more (never more than the total).
+function depositFor(total: number): number { return Math.min(total, Math.max(Math.ceil(total * 50) / 100, 10000)); }
 const UPGRADE_ITEMS: Record<string, { name: string; price: number }[]> = {
   "Series One": [{ name: "UV + ozone delay chamber", price: 1649 }, { name: "Bluetooth + subwoofer", price: 1149 }],
   "Series Two": [{ name: "UV + ozone delay chamber", price: 1649 }, { name: "Bluetooth + subwoofer", price: 1149 }],
@@ -3557,12 +3559,12 @@ async function route_web_order(req: Request): Promise<Response> {
     customer_id: customerId, status: "draft", product_type: "hot_tub", tub_make: "AquaSolus", tub_model: tub.model, tub_line: line || null,
     shell_colour: colour, siding: "Luna Grey", hot_tub_value: Number(tub.sale_price) - (coupon ? 500 : 0), msrp: tub.msrp, zen_price: tub.sale_price,
     coupon, extras, other: up.length ? `All available upgrades included: ${up.map((u) => u.name).join(", ")}` : null, est_delivery: est,
-    notes: `Built and bought online on the website (Build your hot tub). ${pay === "deposit" ? "Paying a 50% deposit now, balance two weeks before delivery." : "Paying in full."}${coupon ? ` AquaZen coupon ${coupon} applied.` : ""}`,
+    notes: `Built and bought online on the website (Build your hot tub). ${pay === "deposit" ? "Paying a deposit now (50% or $10,000, whichever is more), balance two weeks before delivery." : "Paying in full."}${coupon ? ` AquaZen coupon ${coupon} applied.` : ""}`,
     payment_type: pay, balance_method: "before_delivery", rep_name: "AquaZen",
   }).select("id, number, total").single();
   if (error || !sale) { console.error("web order sale", error); return json(req, { error: "Something went wrong building your order. Please try again, or call or text 236-304-4424." }, 500); }
   const total = Number(sale.total);
-  const deposit = pay === "deposit" ? Math.ceil(total * 50) / 100 : total;
+  const deposit = pay === "deposit" ? depositFor(total) : total;
   const { data: tv } = await db.rpc("current_terms_version");
   const token = crypto.randomUUID();
   await db.from("sales").update({ deposit }).eq("id", sale.id);
@@ -3576,7 +3578,7 @@ async function route_web_order(req: Request): Promise<Response> {
       html: emailShell({ preheader: "Someone built their hot tub on the website and went to sign.", body:
         `<p><b>${escapeHtml(name)}</b> built the <b>${escapeHtml(tub.model)}</b> (${escapeHtml(line)}) in ${escapeHtml(colour)} on the website and went on to sign and pay.</p>
 <p>${escapeHtml(phone)}<br>${escapeHtml(email)}<br>${escapeHtml(address)}, ${escapeHtml(city)}</p>
-<p>Total ${money(total)} including tax. ${pay === "deposit" ? `50% deposit (${money(deposit)}) now, balance two weeks before delivery.` : "Paying in full."}${coupon ? ` Coupon ${escapeHtml(coupon)} applied.` : ""}</p>
+<p>Total ${money(total)} including tax. ${pay === "deposit" ? `Deposit ${money(deposit)} now, balance two weeks before delivery.` : "Paying in full."}${coupon ? ` Coupon ${escapeHtml(coupon)} applied.` : ""}</p>
 <p>You'll get the usual emails when they sign and when they pay. If they stop before signing, give them a call: they were one step away.</p>
 ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
     });
