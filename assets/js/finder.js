@@ -15,7 +15,7 @@
         { v: 'mini_pool', l: 'A mini pool', d: 'Summer at home, without the full dig' },
         { v: 'unsure', l: "I'm not sure yet", d: "That's what we're here for" }
       ] },
-    { id: 'place', title: 'Where do you picture your new hot tub going?',
+    { id: 'place', full: true, title: 'Where do you picture your new hot tub going?',
       sub: 'Picture yourself stepping in after a long day. Knowing the spot lets us plan the easiest way to get it there and set it up for you.',
       type: 'single', options: [
         { v: 'deck', l: 'On a deck' },
@@ -38,13 +38,13 @@
         { v: 'seats', l: 'No lounger, all seats' },
         { v: 'unsure', l: 'Help me decide' }
       ] },
-    { id: 'first', title: 'Will this be your first hot tub?',
+    { id: 'first', full: true, title: 'Will this be your first hot tub?',
       sub: 'Either way is great. It tells us how much to walk you through, so owning it feels easy from day one.',
       type: 'single', options: [
         { v: 'yes', l: 'Yes, my first one' },
         { v: 'no', l: "No, I've owned one before", d: "We'll make sure this one is better" }
       ] },
-    { id: 'longing', title: 'How long have you wanted a hot tub?',
+    { id: 'longing', full: true, title: 'How long have you wanted a hot tub?',
       sub: 'It helps us understand what matters to you, and how soon you would like to be enjoying it.',
       type: 'single', options: [
         { v: 'new', l: 'I just started thinking about it' },
@@ -60,13 +60,13 @@
         { v: 'none', l: 'Not yet' },
         { v: 'unsure', l: "I'm not sure" }
       ] },
-    { id: 'meet', title: 'How would you like to talk it through?',
+    { id: 'meet', full: true, title: 'How would you like to talk it through?',
       sub: "Either way it's free, and there's no pressure.",
       type: 'single', options: [
         { v: 'home', l: 'An in-home consultation', d: "I come to you. We find the best hot tub for you, plan how we'll get it there, and make sure you're ready for delivery day, so there are no surprises." },
         { v: 'phone', l: 'A phone call first', d: "We'll talk it through, and you can book an in-home consultation whenever you're ready." }
       ] },
-    { id: 'visit', title: 'Which day suits you for your in-home consultation?',
+    { id: 'visit', full: true, title: 'Which day suits you for your in-home consultation?',
       sub: "It takes about 30 minutes. Together we'll find the hot tub that fits you best, plan how we'll get it there, and go over what you need ready for delivery day. Pick a day and I'll call to confirm a time.",
       type: 'single', showIf: function (a) { return a.meet === 'home'; }, options: visitDays() },
     { id: 'contact', title: 'Last step. Where can we reach you?',
@@ -103,7 +103,10 @@
   var err = document.getElementById('fzErr');
   var form = document.getElementById('fzForm');
 
-  function visible() { return STEPS.filter(function (s) { return !s.showIf || s.showIf(answers); }); }
+  // At the end of the presentation people have already given us 8 minutes, so Find your Zen there is short
+  // (Shaun, Dec 5, 2026): how many people, lounger or not, electrical, then where to send their two matches.
+  // The other questions (full: true) are for the stand-alone page; Shaun covers them on the call.
+  function visible() { return STEPS.filter(function (s) { return (!embedded || !s.full) && (!s.showIf || s.showIf(answers)); }); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   // On the presentation: tell Shaun's numbers how far into Find your Zen they got
@@ -131,11 +134,14 @@
     err.textContent = '';
     bar.style.width = Math.round((idx / steps.length) * 100) + '%';
     back.hidden = idx === 0;
-    next.textContent = s.type === 'contact' ? 'Send my answers' : 'Continue';
+    next.textContent = s.type === 'contact' ? (embedded ? 'Show my two matches' : 'Send my answers') : 'Continue';
 
+    var short = embedded && s.type === 'contact';
+    var title = short ? 'Your two matches are ready. Where should I send them?' : s.title;
+    var sub = short ? "I'll show them to you right here, send them to your email, and call to set up your free in-home consultation. No pressure, and no one else sees your details." : s.sub;
     var h = '<p class="fz-count">' + (idx + 1) + ' of ' + steps.length + '</p>';
-    h += (embedded ? '<h2' : '<h1') + ' class="fz-title" tabindex="-1">' + esc(s.title) + (embedded ? '</h2>' : '</h1>');
-    if (s.sub) h += '<p class="fz-sub">' + esc(s.sub) + '</p>';
+    h += (embedded ? '<h2' : '<h1') + ' class="fz-title" tabindex="-1">' + esc(title) + (embedded ? '</h2>' : '</h1>');
+    if (sub) h += '<p class="fz-sub">' + esc(sub) + '</p>';
 
     if (s.type === 'single' || s.type === 'multi') {
       var multi = s.type === 'multi';
@@ -153,6 +159,14 @@
         h += '<div class="fz-other"' + (showOther ? '' : ' hidden') + '><label for="other_' + s.id + '">' + esc(s.otherLabel) + '</label>' +
           '<input id="other_' + s.id + '" type="text" maxlength="120" placeholder="' + esc(s.otherHint || '') + '" value="' + esc(others[s.id] || '') + '"></div>';
       }
+    } else if (short) {
+      h += '<div class="fz-fields">' +
+        field('first', 'First name', 'text', 'given-name', true) +
+        field('phone', 'Phone', 'tel', 'tel', true) +
+        field('email', 'Email', 'email', 'email', true) +
+        '<label class="fz-check fz-wide" for="emailOk"><input id="emailOk" type="checkbox"' + (contact.emailOk ? ' checked' : '') + '><span>Yes, AquaZen can email me about my hot tub search. I can unsubscribe any time.</span></label>' +
+        '<div class="fz-hp" aria-hidden="true"><label for="website">Website</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>' +
+        '</div>';
     } else {
       h += '<div class="fz-fields">' +
         field('first', 'First name', 'text', 'given-name', true) +
@@ -207,6 +221,7 @@
     } else {
       ['first', 'last', 'email', 'phone', 'city'].forEach(function (k) {
         var el = document.getElementById('f_' + k);
+        if (!el) return;
         el.addEventListener('input', function () { contact[k] = el.value; err.textContent = ''; });
       });
       stage.querySelectorAll('input[name="time"]').forEach(function (r) {
@@ -216,7 +231,8 @@
         });
       });
       document.getElementById('emailOk').addEventListener('change', function (e) { contact.emailOk = e.target.checked; });
-      document.getElementById('news').addEventListener('change', function (e) { contact.news = e.target.checked; });
+      var nw = document.getElementById('news');
+      if (nw) nw.addEventListener('change', function (e) { contact.news = e.target.checked; });
       document.getElementById('website').addEventListener('input', function (e) { contact.website = e.target.value; });
     }
   }
@@ -395,7 +411,7 @@
       .catch(function () {
         sending = false;
         next.disabled = false;
-        next.textContent = 'Send my answers';
+        next.textContent = embedded ? 'Show my two matches' : 'Send my answers';
         err.textContent = "Your answers didn't send. Check your connection and try again, or call or text us at 236-304-4424.";
       });
   }
