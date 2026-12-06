@@ -82,13 +82,21 @@
       } catch (e) {}
     }
     tell(-1);
+    // The chapter bar is buttons (Shaun, Dec 5, 2026): more control over what they hear means more of them keep watching.
+    links.forEach(function (l) {
+      l.a.addEventListener('click', function () {
+        var y = l.t.getBoundingClientRect().top + window.scrollY - (bar.offsetHeight + 52);
+        window.scrollTo({ top: Math.max(0, y), behavior: reduce ? 'auto' : 'smooth' });
+        try { window.fbq && fbq('trackCustom', 'ChapterJump', { chapter: l.a.getAttribute('data-t').slice(1) }); } catch (e) {}
+      });
+    });
     document.addEventListener('az:fzdone', function (e) { tell(links.length - 1, true, !!(e.detail && e.detail.visit)); });
     // Welcome back: pick up where you left off.
     (function () {
       if (startBest < 1 || startBest >= links.length - 1 || location.hash) return;
       var wrap = $(cover, '.wrap'), start = $(cover, '.hz-start');
       if (!wrap || !start) return;
-      var name = links[startBest].a.textContent;
+      var name = links[startBest].a.textContent.replace(/^\s*\d+\s*/, '');
       var p = document.createElement('p'); p.className = 'hz-resume';
       p.innerHTML = 'Welcome back. <a href="' + links[startBest].a.getAttribute('data-t') + '">Pick up where you left off: ' + name + '</a>';
       start.insertAdjacentElement('afterend', p);

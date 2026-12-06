@@ -769,7 +769,10 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .hz-progress-bar span{display:block;height:100%;width:0;background:var(--sunset)}
 .hz-progress ol{list-style:none;margin:0 auto;padding:0 16px;height:100%;display:flex;align-items:center;justify-content:center;gap:4px;width:min(1100px,100%);overflow-x:auto;scrollbar-width:none}
 .hz-progress ol::-webkit-scrollbar{display:none}
-.hz-progress [data-t]{display:block;white-space:nowrap;padding:7px 12px;border-radius:999px;font-size:14px;font-weight:600;color:#8e8e93;cursor:default;transition:background .3s,color .3s}
+.hz-progress [data-t]{display:block;white-space:nowrap;padding:7px 12px;border-radius:999px;font:inherit;font-size:14px;font-weight:600;color:#8e8e93;background:none;border:0;cursor:pointer;transition:background .3s,color .3s}
+.hz-progress [data-t] b{font-weight:700;opacity:.6;margin-right:3px}
+.hz-progress [data-t]:hover{color:#fff;background:rgba(255,255,255,.12)}
+.hz-progress [data-t]:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .hz-progress [data-t].done{color:#d1d1d6}
 .hz-progress [data-t][aria-current="step"]{color:#000;background:#fff}
 .hz-why .hz-lede+.hz-lede{margin-top:18px}
