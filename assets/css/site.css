@@ -1184,3 +1184,19 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .fzc-stub b{border:2px solid #f4f4de;border-radius:12px;padding:10px 8px;font-size:16px;font-weight:800;letter-spacing:.05em;white-space:nowrap}
 .fz-coupon.locked .fzc-stub b{color:#a1a1a6;border-style:dashed}
 @media (max-width:600px){.fz-coupon{flex-direction:column}.fzc-stripes{width:auto;height:8px;flex-direction:row}.fzc-stub{width:auto;border-left:0;border-top:3px dashed #3a3a3c;flex-direction:row;justify-content:space-between;padding:12px 16px}}
+/* The coupon in view while they answer (Dec 6, 2026): it's theirs, the answers claim it */
+.fz-mini,.hz-tease{display:flex;background:#0b0b0c;border:1px solid #2c2c2e;border-radius:16px;overflow:hidden;margin:0 0 18px;color:#f4f4de;text-align:left}
+.fzm-stripes{width:8px;flex:none;display:flex;flex-direction:column}
+.fzm-stripes i{flex:1}
+.fzm-stripes i:nth-child(1){background:#c93533}.fzm-stripes i:nth-child(2){background:#f78800}.fzm-stripes i:nth-child(3){background:#f0bf33}
+.fzm-stripes i:nth-child(4){background:#c5cf99}.fzm-stripes i:nth-child(5){background:#6eaa8f}.fzm-stripes i:nth-child(6){background:#347c6e}
+.fzm-main,.hzt-main{flex:1;min-width:0;padding:10px 14px;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center}
+.fzm-eye{grid-column:1/-1;font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#c5cf99}
+.fzm-main strong,.hzt-main strong{font-size:30px;line-height:1;font-weight:800;letter-spacing:-.03em;background:var(--sunset);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap}
+.fzm-say,.hzt-main>span:last-child{font-size:14px;font-weight:600;line-height:1.3}
+.fzm-track{grid-column:1/-1;height:4px;border-radius:4px;background:#2c2c2e;margin-top:8px;overflow:hidden}
+.fzm-track span{display:block;height:100%;background:var(--sunset);transition:width .4s ease}
+.fzm-stub{flex:none;display:flex;align-items:center;padding:0 14px;border-left:2px dashed #3a3a3c;background:#151517;font-size:12px;font-weight:800;letter-spacing:.05em;color:#a1a1a6;white-space:nowrap}
+.hz-tease{max-width:520px;margin:22px auto 20px}
+.hz-fz.answered .hz-tease{display:none}
+@media (max-width:480px){.fzm-stub{display:none}.fzm-main strong,.hzt-main strong{font-size:26px}}

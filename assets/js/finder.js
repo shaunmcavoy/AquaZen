@@ -40,7 +40,7 @@
         { v: 'unsure', l: 'Not sure yet', d: "We'll help you decide" }
       ] },
     { id: 'seat', title: 'Do you prefer a lounger, or no lounger?',
-      sub: 'A lounger lets you stretch right out, with jets from your shoulders to your feet. Without one, everyone sits up, face to face.',
+      sub: 'A lounger lets you stretch right out, with jets from your shoulders to your feet. Without one, all upright seats means more room for everyone to get comfortable.',
       type: 'single', showIf: function (a) { return a.kind !== 'swim_spa' && a.kind !== 'mini_pool'; }, options: [
         { v: 'lounger', l: 'A lounger, please' },
         { v: 'seats', l: 'No lounger, all seats' },
@@ -75,8 +75,9 @@
         { v: 'none', l: 'Not yet' },
         { v: 'unsure', l: "I'm not sure" }
       ] },
-    // Asked on the presentation too (Shaun, Dec 5, 2026): the lead email has to say how they want to talk and which day.
-    { id: 'meet', title: 'How would you like to talk it through?',
+    // Stand-alone page only (Dec 6, 2026): on the presentation every person who stopped did it on this screen,
+    // so there Shaun asks how they'd like to meet when he calls.
+    { id: 'meet', full: true, title: 'How would you like to talk it through?',
       sub: "Whichever you choose, it's free, and there's no pressure.",
       type: 'single', options: [
         { v: 'home', l: 'An in-home consultation', d: "I come to you. We find the best hot tub for you, plan how we'll get it there, and make sure you're ready for delivery day, so there are no surprises." },
@@ -85,7 +86,7 @@
       ] },
     { id: 'visit', title: 'Which day suits you for your in-home consultation?',
       sub: "It takes about 30 minutes. Together we'll find the hot tub that fits you best, plan how we'll get it there, and go over what you need ready for delivery day. Pick a day and I'll call to confirm a time.",
-      type: 'single', showIf: function (a) { return a.meet === 'home'; }, options: visitDays() },
+      type: 'single', full: true, showIf: function (a) { return a.meet === 'home'; }, options: visitDays() },
     { id: 'contact', title: 'Last step. Where can we reach you?',
       sub: "I'll look at your answers myself and call you. No pressure, and no one else sees your details.",
       type: 'contact' }
@@ -157,6 +158,13 @@
       '<span class="fzc-terms">Toward the purchase of any new AquaSolus Series Two or Series Three hot tub from AquaZen. One per household. Quote your code or show this coupon when you buy.</span></div>' +
       '<div class="fzc-stub"><span class="fzc-eye">Your code</span><b>' + esc(code) + '</b></div></div>';
   }
+  function miniCoupon(left, done) {
+    var say = left <= 1 ? 'Last question. Then it\u2019s activated and registered to you.' : left + ' quick questions, then it\u2019s activated and registered to you.';
+    return '<div class="fz-mini"><div class="fzm-stripes"><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+      '<div class="fzm-main"><span class="fzm-eye">Your AquaZen coupon</span><strong>$500 off</strong><span class="fzm-say">' + say + '</span>' +
+      '<span class="fzm-track"><span style="width:' + Math.round(done * 100) + '%"></span></span></div>' +
+      '<div class="fzm-stub">ZEN-\u2022\u2022\u2022-500</div></div>';
+  }
   if (embedded && bar && bar.parentElement) {
     var goal = document.createElement('span'); goal.className = 'fz-goal'; goal.textContent = '$500 coupon';
     bar.parentElement.appendChild(goal);
@@ -172,14 +180,19 @@
     err.textContent = '';
     bar.style.width = Math.round((idx / steps.length) * 100) + '%';
     back.hidden = idx === 0;
-    next.textContent = s.type === 'contact' ? (embedded ? 'Send me my $500 coupon' : 'Send my answers') : 'Continue';
+    next.textContent = s.type === 'contact' ? (embedded ? 'Activate my $500 coupon' : 'Send my answers') : 'Continue';
 
     var short = embedded && s.type === 'contact';
-    var title = short ? 'Your two matches and your $500 coupon are ready.' : s.title;
-    var sub = short ? (answers.meet === 'phone' ? "Where should I send them? I'll show your matches right here, then call you to talk it through." : answers.meet === 'email' ? "Where should I send them? I'll show your matches right here and send them to your email." : "Where should I send them? I'll show your matches right here, then call to confirm your in-home consultation.") + " No pressure, and no one else sees your details." : s.sub;
+    var title = short ? 'Your two matches are ready, and your $500 coupon is ready to activate.' : s.title;
+    var sub = short ? (answers.meet === 'phone' ? "Where should I send them? I'll show your matches right here, then call you to talk it through." : answers.meet === 'email' ? "Where should I send them? I'll show your matches right here and send them to your email." : "Tell me where to send them, and your coupon is activated and registered to you. I'll show your matches right here.") + " No pressure, and no one else sees your details." : s.sub;
     var h = '<p class="fz-count">' + (idx + 1) + ' of ' + steps.length + '</p>';
     h += (embedded ? '<h2' : '<h1') + ' class="fz-title" tabindex="-1">' + esc(title) + (embedded ? '</h2>' : '</h1>');
     if (sub) h += '<p class="fz-sub">' + esc(sub) + '</p>';
+    // The coupon motivates, not rewards (Shaun, Dec 6, 2026): it's theirs from Find mine, in view on every question.
+    if (embedded && s.type !== 'contact') {
+      var left = steps.length - 1 - idx;
+      h = miniCoupon(left, idx / (steps.length - 1)) + h;
+    }
 
     if (s.type === 'single' || s.type === 'multi') {
       var multi = s.type === 'multi';
@@ -468,7 +481,7 @@
       .catch(function () {
         sending = false;
         next.disabled = false;
-        next.textContent = embedded ? 'Send me my $500 coupon' : 'Send my answers';
+        next.textContent = embedded ? 'Activate my $500 coupon' : 'Send my answers';
         err.textContent = "Your answers didn't send. Check your connection and try again, or call or text us at 236-304-4424.";
       });
   }
@@ -490,7 +503,7 @@
       '<img src="../assets/img/logo-mark.png" alt="" width="160" height="67">' +
       (embedded ? '<h2' : '<h1') + ' class="fz-title sunset" tabindex="-1">Thank you' + (first ? ', ' + first : '') + '.' + (embedded ? '</h2>' : '</h1>');
     if (coupon) {
-      h += '<p class="fz-sub">Here\'s your $500 coupon. ' + (contact.email.trim() ? 'It\'s on its way to your email too. ' : 'Take a screenshot so you have it. ') + 'Quote the code when you buy.</p>' + couponCard(coupon, false);
+      h += '<p class="fz-sub">Your $500 coupon is activated and registered to you. ' + (contact.email.trim() ? 'It\'s on its way to your email too. ' : 'Take a screenshot so you have it. ') + 'Quote the code when you buy.</p>' + couponCard(coupon, false);
     }
     if (pk) {
       var three = TUBS[pk.fit].s === 'three';
