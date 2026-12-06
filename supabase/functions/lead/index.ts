@@ -178,22 +178,12 @@ Deno.serve(async (req) => {
     `<tr><td style="padding:8px 0;border-top:1px solid #eee;color:#6e6e73;vertical-align:top;width:45%">${esc(q)}</td><td style="padding:8px 0 8px 12px;border-top:1px solid #eee;font-weight:600">${esc(a)}</td></tr>`
   ).join("");
 
-  // The AquaZen $500 coupon, built from email-safe tables to match the coupon design (black, the logo's stripes, a stub with the code).
-  const STRIPES = ["#c93533", "#f78800", "#f0bf33", "#c5cf99", "#6eaa8f", "#347c6e"];
+  // The AquaZen $500 coupon in the email (Dec 6, 2026): the artwork is a picture, because Gmail's dark mode recolours
+  // HTML colours (Shaun saw it go grey on his phone) but never pictures; their own code sits right under it as plain text.
   const couponHtml = (code: string) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;background:#0b0b0c;border-radius:18px;border-collapse:separate;overflow:hidden">
-<tr><td width="10" style="padding:0;width:10px"><table role="presentation" width="10" cellpadding="0" cellspacing="0">${STRIPES.map((c) => `<tr><td style="background:${c};height:34px;width:10px;font-size:0;line-height:0">&nbsp;</td></tr>`).join("")}</table></td>
-<td style="padding:22px 20px 20px;vertical-align:top;color:#f4f4de">
-<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c5cf99;font-weight:700">AquaZen coupon</div>
-<div style="font-size:46px;line-height:1;font-weight:800;letter-spacing:-1px;color:#f0bf33;margin:10px 0 6px">$500 off</div>
-<div style="font-size:17px;font-weight:700;line-height:1.3">your Series Two or Series Three hot tub.</div>
-<div style="font-size:14px;color:#a1a1a6;line-height:1.45;margin-top:8px">Thank you for giving us 8 minutes. This is on top of the Founding Owner Offer.</div>
-<div style="font-size:12px;color:#86868b;line-height:1.45;margin-top:12px">Toward the purchase of any new AquaSolus Series Two or Series Three hot tub from AquaZen. One per household. Quote your code or show this coupon when you buy.</div>
-</td>
-<td width="170" style="width:170px;padding:22px 16px;background:#151517;border-left:3px dashed #3a3a3c;text-align:center;vertical-align:middle;color:#f4f4de">
-<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#86868b;font-weight:700">Your code</div>
-<div style="margin-top:10px;border:2px solid #f4f4de;border-radius:10px;padding:10px 6px;font-size:17px;font-weight:800;letter-spacing:1px;white-space:nowrap">${esc(code)}</div>
-</td></tr></table>`;
+<img src="${SITE}/assets/img/email/coupon-500.png" width="520" alt="AquaZen coupon: $500 off your Series Two or Series Three hot tub. Toward the purchase of any new AquaSolus Series Two or Series Three hot tub from AquaZen. One per household." style="display:block;width:100%;max-width:520px;height:auto;border:0;margin:0 0 12px">
+<p style="margin:0 0 6px;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#6e6e73;font-weight:700">Your code</p>
+<p style="margin:0 0 22px;font-size:28px;font-weight:800;letter-spacing:2px">${esc(code)}</p>`;
 
   const staff = shell(`
 <h1 style="font-size:24px;margin:0 0 6px">New Find your Zen lead</h1>
@@ -228,7 +218,7 @@ ${picksHtml}
 <p style="margin:0 0 14px">Here's why I start with questions instead of a sales pitch. The reason people want a hot tub is they actually want a place of peace: twenty minutes a night where the phones stay inside and you can actually breathe and talk to the people you love. The right hot tub is the one built for exactly how you'll use it.</p>
 <p style="margin:0 0 14px">So I read every answer myself. When we talk, I'll tell you exactly which hot tub I'd choose for your family, and why.</p>
 <p style="margin:0 0 24px">Can't wait for my call? Call or text me any time at <a href="tel:+12363044424" style="color:#347c6e">${PHONE}</a>, or just reply to this email.</p>
-<p style="margin:0">Talk soon,<br><strong>Shaun McAvoy</strong><br>AquaZen, 7049 Russell Ave, Burnaby</p>`);
+<p style="margin:0">Talk soon,<br><strong>Shaun McAvoy</strong><br>AquaZen, Burnaby, BC</p>`);
 
   await Promise.all([
     sendEmail(key, { from: FROM, to: [to], ...(emailOk ? { reply_to: email } : {}), subject: `New lead: ${name}${city ? `, ${city}` : ""} · ${wants}${pk.length ? ` · ${TUBS[pk[0]][0]}` : ""}`, html: staff }),
