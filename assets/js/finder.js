@@ -31,6 +31,14 @@
         { v: '3-4', l: 'Three or four' },
         { v: '5+', l: 'Five or more' }
       ] },
+    { id: 'size', title: 'What size do you think you want?',
+      sub: "Go with your gut. Each seat is a different massage, so this helps us match the layout, not just the head count.",
+      type: 'single', showIf: function () { return embedded; }, options: [
+        { v: 'small', l: 'Small', d: 'Cozy, about 3 seats' },
+        { v: 'medium', l: 'Medium', d: 'About 5 to 6 seats' },
+        { v: 'large', l: 'Large', d: '7 seats, room for everyone' },
+        { v: 'unsure', l: 'Not sure yet', d: "We'll help you decide" }
+      ] },
     { id: 'seat', title: 'Do you prefer a lounger, or no lounger?',
       sub: 'A lounger lets you stretch right out, with jets from your shoulders to your feet. Without one, everyone sits up, face to face.',
       type: 'single', showIf: function (a) { return a.kind !== 'swim_spa' && a.kind !== 'mini_pool'; }, options: [
@@ -38,26 +46,26 @@
         { v: 'seats', l: 'No lounger, all seats' },
         { v: 'unsure', l: 'Help me decide' }
       ] },
-    { id: 'first', full: true, title: 'Will this be your first hot tub?',
-      sub: 'Either way is great. It tells us how much to walk you through, so owning it feels easy from day one.',
-      type: 'single', options: [
-        { v: 'yes', l: 'Yes, my first one' },
-        { v: 'no', l: "No, I've owned one before", d: "We'll make sure this one is better" }
-      ] },
-    { id: 'longing', full: true, title: 'How long have you wanted a hot tub?',
-      sub: 'It helps us understand what matters to you, and how soon you would like to be enjoying it.',
-      type: 'single', options: [
-        { v: 'new', l: 'I just started thinking about it' },
-        { v: 'months', l: 'A few months' },
-        { v: 'year', l: 'About a year' },
-        { v: 'years', l: "Years. It's time." }
-      ] },
     { id: 'spot', title: 'Do you have a spot picked out for your hot tub?',
       sub: "Either way is fine. It tells us how much help you'd like finding the right spot, and how we'll get it there.",
       type: 'single', showIf: function () { return embedded; }, options: [
         { v: 'yes', l: 'Yes, I know exactly where it goes' },
         { v: 'ideas', l: 'I have a couple of ideas' },
         { v: 'no', l: 'Not yet', d: "We'll find the best spot together" }
+      ] },
+    { id: 'first', full: true, title: 'Will this be your first hot tub?',
+      sub: 'Either way is great. It tells us how much to walk you through, so owning it feels easy from day one.',
+      type: 'single', options: [
+        { v: 'yes', l: 'Yes, my first one' },
+        { v: 'no', l: "No, I've owned one before", d: "We'll make sure this one is better" }
+      ] },
+    { id: 'longing', title: 'How long have you wanted a hot tub?',
+      sub: 'It helps us understand what matters to you, and how soon you would like to be enjoying it.',
+      type: 'single', options: [
+        { v: 'new', l: 'I just started thinking about it' },
+        { v: 'months', l: 'A few months' },
+        { v: 'year', l: 'About a year' },
+        { v: 'years', l: "Years. It's time." }
       ] },
     { id: 'power', full: true, title: 'Do you have electrical set up where it will go?',
       sub: 'No problem if not. Our electrician, Gerry, can set it up for you, and knowing now saves you a step later.',
@@ -111,7 +119,8 @@
   var form = document.getElementById('fzForm');
 
   // At the end of the presentation people have already given us 8 minutes, so Find your Zen there is short
-  // (Shaun, Dec 5, 2026): how many people, lounger or not, a spot picked out, then where to send their two matches.
+  // (Shaun, Dec 5, 2026: "9 is too long, 3 is too short"): how many people, what size, lounger or not, a spot picked out,
+  // how long they've wanted one, then where to send their two matches (a phone number OR an email).
   // The other questions (full: true) are for the stand-alone page; Shaun covers them on the call.
   function visible() { return STEPS.filter(function (s) { return (!embedded || !s.full) && (!s.showIf || s.showIf(answers)); }); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -174,9 +183,10 @@
       }
     } else if (short) {
       h += '<div class="fz-fields">' +
-        field('first', 'First name', 'text', 'given-name', true) +
-        field('phone', 'Phone', 'tel', 'tel', true) +
-        field('email', 'Email', 'email', 'email', true) +
+        field('first', 'First name', 'text', 'given-name', false) +
+        field('phone', 'Phone', 'tel', 'tel', false) +
+        field('email', 'Email', 'email', 'email', false) +
+        '<p class="fz-sub fz-wide" style="margin:0">A phone number or an email is all we need. Whichever you prefer.</p>' +
         '<label class="fz-check fz-wide" for="emailOk"><input id="emailOk" type="checkbox"' + (contact.emailOk ? ' checked' : '') + '><span>Yes, AquaZen can email me about my hot tub search. I can unsubscribe any time.</span></label>' +
         '<div class="fz-hp" aria-hidden="true"><label for="website">Website</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>' +
         '</div>';
@@ -257,6 +267,13 @@
       if (s.other && answers[s.id] === s.other && !(others[s.id] || '').trim()) return 'Tell us a little more, or pick another answer.';
     }
     if (s.type === 'multi' && !(answers[s.id] || []).length) return 'Choose at least one.';
+    if (s.type === 'contact' && embedded) {
+      var em = contact.email.trim(), ph = contact.phone.replace(/\D/g, '');
+      if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return 'Check your email address. It should look like name@example.com.';
+      if (ph && ph.length < 10) return 'Add your phone number with the area code.';
+      if (!em && !ph) return 'Add a phone number or an email, whichever you prefer.';
+      return '';
+    }
     if (s.type === 'contact') {
       if (!contact.first.trim()) return 'Add your first name so we know who to ask for.';
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email.trim())) return 'Check your email address. It should look like name@example.com.';
@@ -312,6 +329,11 @@
     var fit;
     if (series === 'one') {
       fit = small ? (seat === 'seats' ? 'brook' : 'zephyr') : big ? (seat === 'seats' ? 'cove' : 'cypress') : (seat === 'lounger' ? 'zephyr' : 'cypress');
+    } else if (series === 'two' && /^(small|medium|large)$/.test(a.size || '')) {
+      // The size they picked comes first (the presentation asks it): small Sierra, medium Harmony/Eden/Calma, large Aspen/Calma.
+      if (a.size === 'small') fit = 'sierra';
+      else if (a.size === 'large') fit = seat === 'seats' ? 'calma' : 'aspen';
+      else fit = seat === 'lounger' ? 'harmony' : seat === 'seats' ? 'calma' : 'eden';
     } else if (series === 'two') {
       if (small) fit = seat === 'lounger' ? 'sierra' : seat === 'seats' ? 'calma' : 'eden'; // seats are massages, not head count: the Eden suits most couples
       else if (big) fit = seat === 'seats' ? 'calma' : 'aspen';
@@ -431,6 +453,7 @@
   }
 
   function visitLine(a, when) {
+    if (!(contact.phone.replace(/\D/g, '').length >= 10)) return 'I\'ll email you to set up your in-home consultation.';
     if (a && a.meet === 'phone') return 'I\'ll call you' + when + ' to talk it through.';
     if (a && a.visit && a.visit !== 'call') return 'I\'ll call you' + when + ' to confirm a time for your in-home consultation on ' + esc(labelFor('visit', a.visit)) + '.';
     return 'I\'ll call you' + when + ' to set up your in-home consultation.';
@@ -443,7 +466,7 @@
     var pk = picks(a || {});
     var h = '<div class="fz-done">' +
       '<img src="../assets/img/logo-mark.png" alt="" width="160" height="67">' +
-      (embedded ? '<h2' : '<h1') + ' class="fz-title sunset" tabindex="-1">Thank you, ' + first + '.' + (embedded ? '</h2>' : '</h1>');
+      (embedded ? '<h2' : '<h1') + ' class="fz-title sunset" tabindex="-1">Thank you' + (first ? ', ' + first : '') + '.' + (embedded ? '</h2>' : '</h1>');
     if (pk) {
       var three = TUBS[pk.fit].s === 'three';
       h += '<p class="fz-sub">Here\'s where your answers point. Two hot tubs we\'d recommend, because the right hot tub starts with how you want to live.</p>' +

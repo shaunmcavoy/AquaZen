@@ -2143,15 +2143,17 @@ async function funnelSection(section: (t: string) => string, day?: string, dayWo
 // how far people got in the form and what they chose, saved as they tap, even if they never send it.
 const FZ_Q: [string, string, Record<string, string>][] = [
   ["people", "How many people at once", { "1-2": "Just me, or the two of us", "3-4": "Three or four", "5+": "Five or more" }],
+  ["size", "Size they want", { small: "Small", medium: "Medium", large: "Large", unsure: "Not sure yet" }],
   ["seat", "Lounger or no lounger", { lounger: "A lounger", seats: "No lounger, all seats", unsure: "Help me decide" }],
   ["spot", "A spot picked out", { yes: "Yes, knows exactly where", ideas: "A couple of ideas", no: "Not yet" }],
+  ["longing", "How long they've wanted one", { new: "Just started thinking", months: "A few months", year: "About a year", years: "Years, it's time" }],
 ];
 // deno-lint-ignore no-explicit-any
 function fzAnswersHtml(rows: any[]): string {
   // deno-lint-ignore no-explicit-any
   const opened = rows.filter((r: any) => (r.fz_step ?? 0) >= 1);
   if (!opened.length) return `<p style="margin:14px 0 0;font-size:15px;color:#6e6e73">Find your Zen: nobody has tapped Find mine this week yet.</p>`;
-  const screens = ["Tapped Find mine", "Answered how many people", "Answered lounger", "Answered the spot (reached contact)"];
+  const screens = ["Tapped Find mine", "Answered how many people", "Answered the size", "Answered lounger", "Answered the spot", "Answered how long (reached contact)"];
   let h = `<p style="margin:18px 0 6px;font-weight:700;font-size:15px">Find your Zen on the presentation (7 days)</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-collapse:collapse">`;
   // deno-lint-ignore no-explicit-any
   screens.forEach((name, i) => { h += `<tr style="border-top:1px solid #e8e8ed"><td style="padding:6px 0">${name}</td><td align="right">${rows.filter((r: any) => (r.fz_step ?? 0) >= i + 1).length}</td></tr>`; });

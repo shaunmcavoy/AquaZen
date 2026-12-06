@@ -95,13 +95,16 @@ Deno.serve(async (req) => {
   const answers = typeof b.answers === "object" && b.answers ? b.answers : {};
   const readable: Record<string, string> = typeof b.readable === "object" && b.readable ? b.readable : {};
 
-  if (!first) return json({ error: "First name is required" }, 400);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "A valid email is required" }, 400);
-  if (phone.replace(/\D/g, "").length < 10) return json({ error: "A phone number is required" }, 400);
+  // Dec 5, 2026 (Shaun): only a phone number OR an email is required; the name helps but isn't required.
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), phoneOk = phone.replace(/\D/g, "").length >= 10;
+  if (email && !emailOk) return json({ error: "Check the email address" }, 400);
+  if (phone && !phoneOk) return json({ error: "Add a phone number with area code" }, 400);
+  if (!emailOk && !phoneOk) return json({ error: "A phone number or an email is required" }, 400);
+  const firstOr = first || "there";
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: row, error } = await db.from("leads").insert({
-    first_name: first, last_name: last || null, email, phone, city: city || null,
+    first_name: first || "(no name)", last_name: last || null, email: email || null, phone: phone || null, city: city || null,
     best_time: bestTime || null, answers, recommendation: rec || null,
     email_ok: !!b.email_ok, newsletter: !!b.newsletter,
   }).select("id").single();
@@ -119,11 +122,13 @@ Deno.serve(async (req) => {
       `- ${phoneFirst ? "Wants a phone call first (no in-home consultation yet)" : `In-home consultation: ${visit ? `asked for ${visit}` : "call to set a time"}`}`,
       (answers as Record<string, unknown>).interested_in ? `- Looked at: ${clip((answers as Record<string, unknown>).interested_in, 80)}` : "",
       rec ? `- Suggested (Shaun only): ${rec}` : ""].filter(Boolean).join("\n");
-    const { data: existing } = await db.from("customers").select("id, notes").ilike("email", email).limit(1).maybeSingle();
+    const { data: existing } = email
+      ? await db.from("customers").select("id, notes").ilike("email", email).limit(1).maybeSingle()
+      : await db.from("customers").select("id, notes").eq("cell", phone).limit(1).maybeSingle();
     if (existing) {
-      await db.from("customers").update({ cell: phone, city_pc: city || undefined, notes: [notes, existing.notes].filter(Boolean).join("\n\n").slice(0, 8000) }).eq("id", existing.id);
+      await db.from("customers").update({ cell: phone || undefined, city_pc: city || undefined, notes: [notes, existing.notes].filter(Boolean).join("\n\n").slice(0, 8000) }).eq("id", existing.id);
     } else {
-      await db.from("customers").insert({ name: [first, last].filter(Boolean).join(" "), email, cell: phone, city_pc: city || null, heard_about: "Website: Find your Zen", notes });
+      await db.from("customers").insert({ name: [first, last].filter(Boolean).join(" ") || "Website lead (no name)", email: email || null, cell: phone || null, city_pc: city || null, heard_about: "Website: Find your Zen", notes });
     }
   } catch (e) { console.error("customer from lead", e); }
 
@@ -135,16 +140,16 @@ Deno.serve(async (req) => {
   }
 
   const to = Deno.env.get("LEAD_TO") || "shaun@aquazen.ca";
-  const name = [first, last].filter(Boolean).join(" ");
+  const name = [first, last].filter(Boolean).join(" ") || "No name given";
   const rows = Object.entries(readable).map(([q, a]) =>
     `<tr><td style="padding:8px 0;border-top:1px solid #eee;color:#6e6e73;vertical-align:top;width:45%">${esc(q)}</td><td style="padding:8px 0 8px 12px;border-top:1px solid #eee;font-weight:600">${esc(a)}</td></tr>`
   ).join("");
 
   const staff = shell(`
 <h1 style="font-size:24px;margin:0 0 6px">New Find your Zen lead</h1>
-<p style="margin:0 0 20px;color:#6e6e73">${visit ? `<b style="color:#1d1d1f">In-home consultation requested: ${esc(visit)}${bestTime && bestTime !== "Any time" ? `, ${esc(bestTime.toLowerCase())}` : ""}.</b> Call ${esc(first)} to confirm the time.` : `Call ${esc(first)}${bestTime ? ` (best time: ${esc(bestTime)})` : ""} and book an in-home consultation.`}</p>
+<p style="margin:0 0 20px;color:#6e6e73">${visit ? `<b style="color:#1d1d1f">In-home consultation requested: ${esc(visit)}${bestTime && bestTime !== "Any time" ? `, ${esc(bestTime.toLowerCase())}` : ""}.</b> ${phoneOk ? `Call ${esc(firstOr === "there" ? "them" : first)}` : `Email ${esc(firstOr === "there" ? "them" : first)} (no phone given)`} to confirm the time.` : `${phoneOk ? `Call ${esc(firstOr === "there" ? "them" : first)}` : `Email ${esc(firstOr === "there" ? "them" : first)} (no phone given)`}${bestTime ? ` (best time: ${esc(bestTime)})` : ""} and book an in-home consultation.`}</p>
 <p style="margin:0 0 4px;font-size:20px;font-weight:700">${esc(name)}</p>
-<p style="margin:0"><a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}" style="color:#347c6e">${esc(phone)}</a> &nbsp; <a href="mailto:${esc(email)}" style="color:#347c6e">${esc(email)}</a></p>
+<p style="margin:0">${phoneOk ? `<a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}" style="color:#347c6e">${esc(phone)}</a> &nbsp; ` : ""}${emailOk ? `<a href="mailto:${esc(email)}" style="color:#347c6e">${esc(email)}</a>` : ""}</p>
 ${city ? `<p style="margin:4px 0 0;color:#6e6e73">${esc(city)}</p>` : ""}
 ${rec ? `<div style="margin:24px 0;padding:16px 18px;background:#eef6f2;border-radius:12px"><strong>Suggested starting point (only you see this):</strong><br>${esc(rec)}</div>` : ""}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">${rows}</table>
@@ -157,8 +162,8 @@ ${rec ? `<div style="margin:24px 0;padding:16px 18px;background:#eef6f2;border-r
 <p style="margin:0 0 14px">Specs only go so far. When we meet, we'll find the one that fits you best, plan how we get it there and what you need ready for delivery day, and I'll show you the one detail that decides how little time you'll spend on your water.</p>` : "";
 
   const customer = shell(`
-<h1 style="font-size:24px;margin:0 0 16px">Thank you, ${esc(first)}.</h1>
-<p style="margin:0 0 14px">I've got your answers, and I'll call you${bestTime && bestTime !== "Any time" ? ` in the ${esc(bestTime.toLowerCase())}` : ""} ${visit ? `to confirm a time for your in-home consultation on ${esc(visit)}` : phoneFirst ? "to talk it through" : "to set up your in-home consultation"}.</p>
+<h1 style="font-size:24px;margin:0 0 16px">Thank you${first ? `, ${esc(first)}` : ""}.</h1>
+<p style="margin:0 0 14px">I've got your answers, and I'll ${phoneOk ? "call" : "email"} you${bestTime && bestTime !== "Any time" ? ` in the ${esc(bestTime.toLowerCase())}` : ""} ${visit ? `to confirm a time for your in-home consultation on ${esc(visit)}` : phoneFirst ? "to talk it through" : "to set up your in-home consultation"}.</p>
 ${picksHtml}
 <p style="margin:0 0 14px">Here's why I start with questions instead of a sales pitch. The reason people want a hot tub is they actually want a place of peace: twenty minutes a night where the phones stay inside and you can actually breathe and talk to the people you love. The right hot tub is the one built for exactly how you'll use it.</p>
 <p style="margin:0 0 14px">So I read every answer myself. When we talk, I'll tell you exactly which hot tub I'd choose for your family, and why.</p>
@@ -166,8 +171,8 @@ ${picksHtml}
 <p style="margin:0">Talk soon,<br><strong>Shaun McAvoy</strong><br>AquaZen, 7049 Russell Ave, Burnaby</p>`);
 
   await Promise.all([
-    sendEmail(key, { from: FROM, to: [to], reply_to: email, subject: `New lead${visit ? " + in-home consultation" : ""}: ${name}${city ? `, ${city}` : ""}${visit ? ` (${visit})` : ""}`, html: staff }),
-    sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: "Thanks for finding your Zen with AquaZen", html: customer }),
+    sendEmail(key, { from: FROM, to: [to], ...(emailOk ? { reply_to: email } : {}), subject: `New lead${visit ? " + in-home consultation" : ""}: ${name}${city ? `, ${city}` : ""}${visit ? ` (${visit})` : ""}`, html: staff }),
+    emailOk ? sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: "Thanks for finding your Zen with AquaZen", html: customer }) : Promise.resolve(),
   ]);
 
   return json({ ok: true });
