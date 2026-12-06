@@ -186,7 +186,7 @@
         field('first', 'First name', 'text', 'given-name', false) +
         field('phone', 'Phone', 'tel', 'tel', false) +
         field('email', 'Email', 'email', 'email', false) +
-        '<p class="fz-sub fz-wide" style="margin:0">A phone number or an email is all we need. Whichever you prefer.</p>' +
+        '<p class="fz-sub fz-wide" style="margin:0">A phone number or an email is all we need, whichever you prefer. We\'d love both, and we won\'t subscribe you to anything.</p>' +
         '<label class="fz-check fz-wide" for="emailOk"><input id="emailOk" type="checkbox"' + (contact.emailOk ? ' checked' : '') + '><span>Yes, AquaZen can email me about my hot tub search. I can unsubscribe any time.</span></label>' +
         '<div class="fz-hp" aria-hidden="true"><label for="website">Website</label><input id="website" type="text" tabindex="-1" autocomplete="off"></div>' +
         '</div>';
@@ -271,7 +271,7 @@
       var em = contact.email.trim(), ph = contact.phone.replace(/\D/g, '');
       if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return 'Check your email address. It should look like name@example.com.';
       if (ph && ph.length < 10) return 'Add your phone number with the area code.';
-      if (!em && !ph) return 'Add a phone number or an email, whichever you prefer.';
+      if (!em && !ph) return 'Add a phone number or an email, whichever you prefer. We\'d love both, and we won\'t subscribe you to anything.';
       return '';
     }
     if (s.type === 'contact') {
