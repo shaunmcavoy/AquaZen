@@ -165,6 +165,8 @@
         $(fzSec, '.hz-ask-say').textContent = 'Let\u2019s find yours. A few quick questions about where it goes and who\u2019s soaking, and we\u2019ll show you the two hot tubs that fit you best, with why. Then choose an in-home consultation or a phone call, to make sure the one that fits you fits your space too.';
         fzSec.classList.remove('asking');
         fzSec.classList.add('answered');
+        if (window.AZfzStep) window.AZfzStep(1);
+        try { window.fbq && fbq('trackCustom', 'FindMineTapped'); } catch (e) {}
         var r = $(fzSec, '.hz-ask-reply');
         if (r) r.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
       });

@@ -106,10 +106,28 @@
   function visible() { return STEPS.filter(function (s) { return !s.showIf || s.showIf(answers); }); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
+  // On the presentation: tell Shaun's numbers how far into Find your Zen they got
+  // (the screen number they reached: 1 = tapped Find mine and saw question 1, 2 = question 2, ...).
+  var fzBest = 0;
+  window.AZfzStep = function (n) {
+    if (!embedded || n <= fzBest) return;
+    fzBest = n;
+    try {
+      var vid = localStorage.getItem('azVid');
+      if (!vid) return;
+      fetch('https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/track_fz', { method: 'POST', keepalive: true,
+        headers: { apikey: 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_vid: vid, p_step: n }) }).catch(function () {});
+    } catch (e) {}
+  };
+  var fzOpened = false;
+
   function render(focus) {
     var steps = visible();
     if (idx >= steps.length) idx = steps.length - 1;
     var s = steps[idx];
+    if (focus) fzOpened = true;
+    if (fzOpened) window.AZfzStep(idx + 1);
     err.textContent = '';
     bar.style.width = Math.round((idx / steps.length) * 100) + '%';
     back.hidden = idx === 0;
