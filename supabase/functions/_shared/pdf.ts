@@ -81,7 +81,7 @@ export async function buildAgreementPdf(opts: {
     const msrp = Number(sale.msrp ?? 0), zen = Number(sale.hot_tub_value);
     const reg = Number(sale.zen_price ?? 0), extra = reg > zen ? reg - zen : 0;
     if (extra > 0) {
-      row([["MSRP", money(msrp || reg), 0.25], ["Zen price", money(reg), 0.25], ["Extra Zen discount", `-${money(extra)}`, 0.25], ["Your price", money(zen), 0.25]]);
+      row([["MSRP", money(msrp || reg), 0.25], ["Zen price", money(reg), 0.25], [(sale as { coupon?: string }).coupon ? `Coupon ${String((sale as { coupon?: string }).coupon).toUpperCase()}${extra > 500 ? " + extra" : ""}` : "Extra Zen discount", `-${money(extra)}`, 0.25], ["Your price", money(zen), 0.25]]);
     } else {
       row(msrp > zen
         ? [["MSRP", money(msrp), 0.34], ["Your Zen price", money(zen), 0.33], ["You save", money(msrp - zen), 0.33]]

@@ -169,7 +169,7 @@
   // Find your Zen results (on its own page or inside the presentation).
   document.addEventListener('az:fzdone', function (e) {
     var d = e.detail || {};
-    ctx.page = page = 'quiz'; ctx.picks = d.picks || ''; ctx.answers = d.answers || ''; ctx.first = d.first || ''; ctx.best_time = d.best_time || '';
+    ctx.page = page = 'quiz'; ctx.picks = d.picks || ''; ctx.answers = d.answers || ''; ctx.first = d.first || ''; ctx.coupon = d.coupon || ''; ctx.best_time = d.best_time || '';
     if (!ctx.picks) return; // swim spas and mini pools: the team takes it from here
     start();
   });

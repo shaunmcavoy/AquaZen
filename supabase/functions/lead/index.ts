@@ -104,12 +104,26 @@ Deno.serve(async (req) => {
   const firstOr = first || "there";
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const { data: row, error } = await db.from("leads").insert({
+  // $500 coupon (Shaun, Dec 6, 2026): everyone who sends Find your Zen at the end of the presentation gets a personal
+  // code toward any Series Two or Series Three hot tub. Hot tub leads only (the presentation never asks swim spa / mini pool).
+  const src = String((answers as Record<string, unknown>).source ?? "");
+  const wantsCoupon = src.startsWith("presentation");
+  const base = (first.normalize("NFD").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 8)) ||
+    Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
+  const lead = {
     first_name: first || "(no name)", last_name: last || null, email: email || null, phone: phone || null, city: city || null,
     best_time: bestTime || null, answers, recommendation: rec || null,
     email_ok: !!b.email_ok, newsletter: !!b.newsletter,
-  }).select("id").single();
-  if (error) {
+  };
+  let coupon = "";
+  let row: { id: string } | null = null, error: unknown = null;
+  for (let i = 0; i < 6; i++) {
+    coupon = wantsCoupon ? `ZEN-${base}${i ? Math.floor(Math.random() * 90 + 10) : ""}-500` : "";
+    const r = await db.from("leads").insert({ ...lead, coupon: coupon || null }).select("id").single();
+    row = r.data; error = r.error;
+    if (!error || !wantsCoupon || !String((error as { message?: string }).message ?? "").includes("leads_coupon_key")) break;
+  }
+  if (error || !row) {
     console.error("insert", error);
     return json({ error: "Could not save" }, 500);
   }
@@ -122,7 +136,8 @@ Deno.serve(async (req) => {
       `- Best time to call: ${bestTime || "not given"}`,
       `- ${phoneFirst ? "Wants a phone call first (no in-home consultation yet)" : emailFirst ? "Wants an email first (no call or in-home consultation yet)" : `In-home consultation: ${visit ? `asked for ${visit}` : "call to set a time"}`}`,
       (answers as Record<string, unknown>).interested_in ? `- Looked at: ${clip((answers as Record<string, unknown>).interested_in, 80)}` : "",
-      rec ? `- Suggested (Shaun only): ${rec}` : ""].filter(Boolean).join("\n");
+      rec ? `- Suggested (Shaun only): ${rec}` : "",
+      coupon ? `- $500 coupon: ${coupon} (any Series Two or Series Three hot tub)` : ""].filter(Boolean).join("\n");
     const { data: existing } = email
       ? await db.from("customers").select("id, notes").ilike("email", email).limit(1).maybeSingle()
       : await db.from("customers").select("id, notes").eq("cell", phone).limit(1).maybeSingle();
@@ -137,7 +152,7 @@ Deno.serve(async (req) => {
   const key = Deno.env.get("RESEND_API_KEY") || Deno.env.get("RESENC_API_KEY");
   if (!key) {
     console.error("RESEND_API_KEY not set; lead saved without emails", row.id);
-    return json({ ok: true, emailed: false });
+    return json({ ok: true, emailed: false, coupon: coupon || undefined });
   }
 
   const to = Deno.env.get("LEAD_TO") || "shaun@aquazen.ca";
@@ -163,6 +178,23 @@ Deno.serve(async (req) => {
     `<tr><td style="padding:8px 0;border-top:1px solid #eee;color:#6e6e73;vertical-align:top;width:45%">${esc(q)}</td><td style="padding:8px 0 8px 12px;border-top:1px solid #eee;font-weight:600">${esc(a)}</td></tr>`
   ).join("");
 
+  // The AquaZen $500 coupon, built from email-safe tables to match the coupon design (black, the logo's stripes, a stub with the code).
+  const STRIPES = ["#c93533", "#f78800", "#f0bf33", "#c5cf99", "#6eaa8f", "#347c6e"];
+  const couponHtml = (code: string) => `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;background:#0b0b0c;border-radius:18px;border-collapse:separate;overflow:hidden">
+<tr><td width="10" style="padding:0;width:10px"><table role="presentation" width="10" cellpadding="0" cellspacing="0">${STRIPES.map((c) => `<tr><td style="background:${c};height:34px;width:10px;font-size:0;line-height:0">&nbsp;</td></tr>`).join("")}</table></td>
+<td style="padding:22px 20px 20px;vertical-align:top;color:#f4f4de">
+<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#c5cf99;font-weight:700">AquaZen coupon</div>
+<div style="font-size:46px;line-height:1;font-weight:800;letter-spacing:-1px;color:#f0bf33;margin:10px 0 6px">$500 off</div>
+<div style="font-size:17px;font-weight:700;line-height:1.3">your Series Two or Series Three hot tub.</div>
+<div style="font-size:14px;color:#a1a1a6;line-height:1.45;margin-top:8px">Thank you for giving us 8 minutes. This is on top of the Founding Owner Offer.</div>
+<div style="font-size:12px;color:#86868b;line-height:1.45;margin-top:12px">Toward the purchase of any new AquaSolus Series Two or Series Three hot tub from AquaZen. One per household. Quote your code or show this coupon when you buy.</div>
+</td>
+<td width="170" style="width:170px;padding:22px 16px;background:#151517;border-left:3px dashed #3a3a3c;text-align:center;vertical-align:middle;color:#f4f4de">
+<div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#86868b;font-weight:700">Your code</div>
+<div style="margin-top:10px;border:2px solid #f4f4de;border-radius:10px;padding:10px 6px;font-size:17px;font-weight:800;letter-spacing:1px;white-space:nowrap">${esc(code)}</div>
+</td></tr></table>`;
+
   const staff = shell(`
 <h1 style="font-size:24px;margin:0 0 6px">New Find your Zen lead</h1>
 <p style="margin:0 0 18px;color:#1d1d1f;font-weight:600">${esc(todo)}</p>
@@ -170,6 +202,7 @@ Deno.serve(async (req) => {
 ${keyRow("Wants", esc(wants))}
 ${keyRow("Reach them by", esc(reach || "No contact given"))}
 ${bestTime ? keyRow("Best time", esc(bestTime)) : ""}
+${coupon ? keyRow("$500 coupon", `${esc(coupon)} <span style="font-weight:400;color:#6e6e73">(Series Two or Three; counts toward Noah's extra-off limit)</span>`) : ""}
 ${pk.length ? keyRow("Recommended", esc(pk.map((k, i) => `${TUBS[k][0]} (${TUBS[k][2]}${i === 0 ? ", best fit" : ", one step up"})`).join(" and "))) : ""}
 </table></div>
 <p style="margin:0 0 4px;font-size:20px;font-weight:700">${esc(name)}</p>
@@ -190,6 +223,7 @@ ${pk.length === 2 ? `<p style="margin:0 0 10px;font-weight:700">The two hot tubs
   const customer = shell(`
 <h1 style="font-size:24px;margin:0 0 16px">Thank you${first ? `, ${esc(first)}` : ""}.</h1>
 <p style="margin:0 0 14px">${emailFirst ? "I've got your answers. Your two matches are below, and I'll follow up by email to answer any questions you have, which means you can take your time." : `I've got your answers, and I'll ${phoneOk ? "call" : "email"} you${bestTime && bestTime !== "Any time" ? ` in the ${esc(bestTime.toLowerCase())}` : ""} ${visit ? `to confirm a time for your in-home consultation on ${esc(visit)}` : phoneFirst ? "to talk it through" : "to set up your in-home consultation"}.`}</p>
+${coupon ? `<p style="margin:0 0 12px">And here's your thank-you for giving us 8 minutes: $500 off any Series Two or Series Three hot tub, on top of the Founding Owner Offer.</p>${couponHtml(coupon)}` : ""}
 ${picksHtml}
 <p style="margin:0 0 14px">Here's why I start with questions instead of a sales pitch. The reason people want a hot tub is they actually want a place of peace: twenty minutes a night where the phones stay inside and you can actually breathe and talk to the people you love. The right hot tub is the one built for exactly how you'll use it.</p>
 <p style="margin:0 0 14px">So I read every answer myself. When we talk, I'll tell you exactly which hot tub I'd choose for your family, and why.</p>
@@ -198,8 +232,8 @@ ${picksHtml}
 
   await Promise.all([
     sendEmail(key, { from: FROM, to: [to], ...(emailOk ? { reply_to: email } : {}), subject: `New lead: ${name}${city ? `, ${city}` : ""} · ${wants}${pk.length ? ` · ${TUBS[pk[0]][0]}` : ""}`, html: staff }),
-    emailOk ? sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: "Thanks for finding your Zen with AquaZen", html: customer }) : Promise.resolve(),
+    emailOk ? sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: coupon ? "Thanks for finding your Zen. Your $500 coupon is inside." : "Thanks for finding your Zen with AquaZen", html: customer }) : Promise.resolve(),
   ]);
 
-  return json({ ok: true });
+  return json({ ok: true, coupon: coupon || undefined });
 });

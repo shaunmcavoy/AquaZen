@@ -126,7 +126,10 @@
     if (!v.total) return '';
     if (v.msrp) rows += '<div class="sv-row"><span>MSRP</span><s>' + m(v.msrp) + '</s></div>';
     if (v.msrp && v.zen && v.zen !== v.msrp) rows += '<div class="sv-row"><span>Zen price</span>' + (v.extra ? '<s>' + m(v.zen) + '</s>' : '<span>' + m(v.zen) + '</span>') + '</div>';
-    if (v.extra) rows += '<div class="sv-row sv-bonus"><span>Your extra Zen discount</span><b>&minus;' + m(v.extra) + '</b></div>';
+    // The $500 AquaZen coupon (Dec 6, 2026) shows as its own bonus row; anything beyond it stays the extra Zen discount.
+    var cp = s.coupon && v.extra ? Math.min(500, v.extra) : 0;
+    if (cp) rows += '<div class="sv-row sv-bonus"><span>Your AquaZen coupon (' + AZ.esc(String(s.coupon).toUpperCase()) + ')</span><b>&minus;' + m(cp) + '</b></div>';
+    if (v.extra - cp > 0) rows += '<div class="sv-row sv-bonus"><span>Your extra Zen discount</span><b>&minus;' + m(v.extra - cp) + '</b></div>';
     if (v.addon) rows += '<div class="sv-row sv-bonus"><span>' + (v.free.length ? AZ.esc(v.free.join(', ')) + ' included free' : 'Add-on discounts') + (v.free.length && v.cut.length ? ', plus add-on discounts' : '') + '</span><b>&minus;' + m(v.addon) + '</b></div>';
     rows += '<div class="sv-row sv-price"><span>Your price</span><b>' + m(v.price) + '</b></div>';
     return '<div class="savings">' + rows + '<p class="sv-total">You save <b>' + m(v.total) + '</b>' + (v.msrp ? ' off MSRP' : '') + '</p></div>';

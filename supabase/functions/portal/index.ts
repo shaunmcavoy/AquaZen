@@ -143,7 +143,7 @@ ${Number(sale.deposit) > 0 ? `<p>Once you've signed, you can pay your ${payTerms
 // GET ?t=token  -> agreement details for the customer to review.
 // POST {t, signature, typed_name, agree:true} -> customer signs; PDF is created, account made, welcome email sent.
 
-const PUBLIC_FIELDS = ["number","status","sale_date","product_type","tub_make","tub_model","shell_colour","siding","water_care","stereo","starter_kit","steps","lifter","spa_cover","other","est_delivery","hot_tub_value","sauna_make","sauna_model","sauna_electrical","sauna_total","notes","delivery_fee","tax_rate","tax","total","deposit","balance","payment_type","pay_methods","balance_method","rep_name","rep_signed_at","terms_version","delivery_window","msrp","zen_price","extras","extras_total"];
+const PUBLIC_FIELDS = ["number","status","sale_date","product_type","tub_make","tub_model","shell_colour","siding","water_care","stereo","starter_kit","steps","lifter","spa_cover","other","est_delivery","hot_tub_value","sauna_make","sauna_model","sauna_electrical","sauna_total","notes","delivery_fee","tax_rate","tax","total","deposit","balance","payment_type","pay_methods","balance_method","rep_name","rep_signed_at","terms_version","delivery_window","msrp","zen_price","coupon","extras","extras_total"];
 
 async function load(token: string) {
   if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
@@ -2616,6 +2616,8 @@ THE DEAL YOU CAN OFFER (all real)
 - Delivery beyond 50 km, GFCI, starter kit, white glove delivery and old spa removal are extra at the sheet price unless the team says otherwise.`;
 // Prices come from the deal builder (Products), so Noah's numbers always match the agreement.
 const NOAH_MAX_EXTRA: Record<string, number> = { "Series One": 500, "Series Two": 750, "Series Three": 1250 };
+// The $500 coupon (Shaun, Dec 6, 2026): earned by sending Find your Zen at the end of the presentation.
+const NOAH_COUPON = `THE $500 COUPON: people who finish the presentation and send Find your Zen get a personal AquaZen coupon (a code like ZEN-NAME-500): $500 off any new AquaSolus Series Two or Series Three hot tub, on top of the Founding Owner Offer, one per household. It does NOT apply to Series One. If someone who finished the presentation hasn't sent Find your Zen yet, you may tell them the five quick questions get them their two matches and a $500 coupon. Never hand out a code yourself and never invent one. The coupon COUNTS TOWARD your extra-off limit for that series (it's part of it, never on top of it): with a coupon, Series Two has $250 left to give and Series Three $750. When they say yes with a coupon, put the code in lead.deal and include the $500 in the extra discount.`;
 const NOAH_UPGRADES: Record<string, { names: string; total: number }> = {
   "Series One": { names: "UV + ozone delay chamber, Bluetooth + subwoofer", total: 2798 },
   "Series Two": { names: "UV + ozone delay chamber, Bluetooth + subwoofer", total: 2798 },
@@ -2723,7 +2725,7 @@ WHEN THEY SAY YES
 - Get their full name, phone number, email and the delivery address or city, and confirm the model, the shell colour, the price you agreed (and any extra discount), plus tax.
 - Payment: aim for paid in full. Lead with it as the normal, simple way ("Most people just pay it in full by card, and then there's nothing left to think about before delivery."), never as a question with options. Only if paying it all at once is genuinely the concern, offer the 50% deposit now with the balance two weeks before delivery. Put their choice in lead.deal.payment ("full" or "deposit").
 - Tell them exactly what happens next: Shaun sends the agreement to sign and a secure payment link, then calls to confirm delivery. You never take payment yourself. Thank them sincerely.
-- Set handoff to true and fill lead.deal (model, shell_colour, extra_discount, payment) plus lead.address and lead.city: the portal builds the deal from these, with the prices from the deal builder. In lead.summary write the deal exactly: model, shell colour, sale price, any extra discount, the free items, the total before tax, and anything they asked for.
+- Set handoff to true and fill lead.deal (model, shell_colour, extra_discount, payment, coupon) plus lead.address and lead.city: the portal builds the deal from these, with the prices from the deal builder. In lead.summary write the deal exactly: model, shell colour, sale price, any extra discount, the free items, the total before tax, and anything they asked for.
 WHEN THEY WANT A CALL: get first name, phone and best time, set handoff to true, and say Shaun will call them.`;
 
 // Where a chat is in the SCP process. Noah reports one with every message; the furthest one reached is kept on the thread.
@@ -2884,7 +2886,7 @@ const NOAH_TOOL = {
           name: { type: "string" }, phone: { type: "string" }, email: { type: "string" }, best_time: { type: "string" },
           interest: { type: "string" }, summary: { type: "string", description: "Short: the deal or the call, and anything they asked for. Under 80 words." },
           address: { type: "string" }, city: { type: "string" },
-          deal: { type: "object", properties: { model: { type: "string" }, shell_colour: { type: "string" }, extra_discount: { type: "number" }, payment: { type: "string", enum: ["full", "deposit", ""] } } },
+          deal: { type: "object", properties: { model: { type: "string" }, shell_colour: { type: "string" }, extra_discount: { type: "number" }, payment: { type: "string", enum: ["full", "deposit", ""] }, coupon: { type: "string" } } },
         },
       },
     },
@@ -2925,7 +2927,7 @@ async function noahThink(history: { role: string; text: string }[], extra = "", 
       tools: [NOAH_TOOL], tool_choice: { type: "auto" },
       messages: [{ role: "user", content: `THE CONVERSATION SO FAR:\n${convo || "(none)"}\n\n${extra || "Write Noah's next message."}
 Answer ONLY by calling the noah_reply tool, once. Write nothing outside it.
-Fill lead.deal ONLY when they have said yes to buying a specific hot tub: model (exact model name), shell_colour (Sterling Silver or Odyssey, or "" if not chosen), extra_discount (dollars of extra discount you agreed, 0 if none), payment ("full" or "deposit", "" if not discussed). Otherwise leave model "".
+Fill lead.deal ONLY when they have said yes to buying a specific hot tub: model (exact model name), shell_colour (Sterling Silver or Odyssey, or "" if not chosen), extra_discount (dollars of extra discount you agreed, 0 if none), payment ("full" or "deposit", "" if not discussed), coupon (their AquaZen coupon code if they have one, else ""). Otherwise leave model "".
 stage: where the chat is after your message (presentation_done means they've been through it; chosen means they've said which tub; price means you've shown the price; ask means you've asked for the decision). move: 2 to 5 words naming the SCP move you made (for example "pattern interrupt", "true hook", "takeaway", "sold the presentation", "bridge statement", "ownership question", "full value ask", "1 to 10 question", "A-C-A steer back", "extra discount step").
 Set handoff to true only when they've given a phone number for a call, or they're ready to buy and gave their details, or they asked for a person. Fill lead with whatever they've told you so far.` }],
     }),
@@ -2997,12 +2999,14 @@ async function noahDraftSale(customerId: string, deal: any, lead: any, channel: 
   const deposit = String(deal.payment ?? "").toLowerCase() === "deposit";
   const note = [`Built by Noah from a ${CH_NAME[channel] || "Messenger"} chat. Check it, then send it to sign.`,
     up ? `Included free: every available upgrade (${up.names}).` : "",
+    deal.coupon ? `AquaZen coupon: ${String(deal.coupon).toUpperCase()} (check it on their lead; it's part of the extra discount).` : "",
     extra ? `Extra discount Noah agreed: $${extra}${asked > cap ? ` (they asked for $${asked}; capped at $${cap} for ${line})` : ""}.` : "",
     deposit ? "Paying a 50% deposit now, balance two weeks before delivery." : String(deal.payment ?? "").toLowerCase() === "full" ? "Paying in full." : "Payment not discussed yet (set to paid in full).",
     colour ? "" : "Shell colour not chosen yet.", lead?.summary ? `Noah's note: ${lead.summary}` : ""].filter(Boolean).join("\n");
   const { data: sale, error } = await db.from("sales").insert({
     customer_id: customerId, status: "draft", product_type: "hot_tub", tub_make: "AquaSolus", tub_model: p.model, tub_line: line || null,
     shell_colour: colour || null, siding: "Luna Grey", hot_tub_value: Number(p.sale_price) - extra, msrp: p.msrp, zen_price: p.sale_price,
+    coupon: /^ZEN-[A-Z0-9]{2,12}-500$/i.test(String(deal.coupon ?? "")) && extra >= 500 && line !== "Series One" ? String(deal.coupon).toUpperCase() : null,
     extras, other: up ? `All available upgrades included: ${up.names}` : null, notes: note,
     payment_type: deposit ? "deposit" : "full", balance_method: "before_delivery",
   }).select("id, number, total").single();
@@ -3286,6 +3290,8 @@ THE ORDER (one step per message, each ending with one light question or small ye
 Also: short on time means efficient, not pushy. Never ask for the sale before steps 2 to 4. Never dump specs; every fact gets "which means". Never assume their amps: Series Two and Three need a dedicated 60 amp line, and Gerry, our electrician, can check theirs. Never ask the same question twice. If they push back ("why are you rushing me?"), one short line that takes the pressure off ("Fair, no rush at all."), then real value about what they asked. If they'd rather call, give 236-304-4424.` : "",
     "This is a chat box on aquazen.ca, not Messenger: links to pages on aquazen.ca are fine (they open on the site), but never suggest Messenger. The team can only follow up by phone or email, so when it's natural (a question you can't answer, a call, or a yes) ask for their first name and phone number or email. Count an email as enough for handoff when they'd rather not give a phone number.",
     seen ? NOAH_CLOSE : "",
+    seen ? NOAH_COUPON : "",
+    c.coupon ? `THEY HAVE THEIR $500 COUPON: ${clip(c.coupon, 24)}. It's in their email (if they gave one) and on their screen. Mention it naturally once ("your $500 coupon applies to either of those"), never push it.` : "",
     t.handed_off_at ? "The team already has their details and will call. Keep helping warmly, and don't ask for their details again." : "",
     start ? `THEY HAVEN'T WRITTEN YET. Write your FIRST message; it pops up on their screen right as their results appear. It's your pattern interrupt, so make it about them, not about us:
 - Open with "Hi ${clip(c.first, 30) || "there"}, I'm Noah, AquaZen's Internet Manager." and a genuine thank you for taking the time.

@@ -1164,3 +1164,23 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .hz-quick .hz-eight{order:5;margin-top:44px;font-size:clamp(21px,2.6vw,30px)}
 .hz-quick .hz-skip{order:6}
 @media (max-width:820px){.hz-quick .hz-start{order:3;width:min(320px,100%);margin-top:28px}.hz-quick .hz-eight{order:5;font-size:21px}}
+
+/* AquaZen $500 coupon (Find your Zen at the end of the presentation, Dec 6, 2026) */
+.finder-bar{position:relative}
+.fz-goal{position:absolute;right:8px;top:8px;font-size:12px;font-weight:700;letter-spacing:.02em;color:#0b0b0c;background:#f0bf33;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.fz-coupon{display:flex;background:#0b0b0c;border:1px solid #2c2c2e;border-radius:22px;overflow:hidden;margin:4px 0 22px;color:#f4f4de;text-align:left}
+.fzc-stripes{width:12px;flex:none;display:flex;flex-direction:column}
+.fzc-stripes i{flex:1}
+.fzc-stripes i:nth-child(1){background:#c93533}.fzc-stripes i:nth-child(2){background:#f78800}.fzc-stripes i:nth-child(3){background:#f0bf33}
+.fzc-stripes i:nth-child(4){background:#c5cf99}.fzc-stripes i:nth-child(5){background:#6eaa8f}.fzc-stripes i:nth-child(6){background:#347c6e}
+.fzc-main{flex:1;padding:20px 22px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.fzc-eye{font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#c5cf99}
+.fzc-main strong{font-size:clamp(40px,7vw,64px);line-height:.95;font-weight:800;letter-spacing:-.03em;background:var(--sunset);-webkit-background-clip:text;background-clip:text;color:transparent}
+.fzc-what{font-size:18px;font-weight:700;line-height:1.25}
+.fzc-thanks{font-size:14px;color:#a1a1a6;line-height:1.4}
+.fzc-terms{font-size:12px;color:#86868b;line-height:1.45;margin-top:4px}
+.fzc-stub{width:170px;flex:none;background:#151517;border-left:3px dashed #3a3a3c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px 12px;text-align:center}
+.fzc-stub .fzc-eye{color:#86868b}
+.fzc-stub b{border:2px solid #f4f4de;border-radius:12px;padding:10px 8px;font-size:16px;font-weight:800;letter-spacing:.05em;white-space:nowrap}
+.fz-coupon.locked .fzc-stub b{color:#a1a1a6;border-style:dashed}
+@media (max-width:600px){.fz-coupon{flex-direction:column}.fzc-stripes{width:auto;height:8px;flex-direction:row}.fzc-stub{width:auto;border-left:0;border-top:3px dashed #3a3a3c;flex-direction:row;justify-content:space-between;padding:12px 16px}}

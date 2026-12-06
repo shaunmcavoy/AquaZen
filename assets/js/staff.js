@@ -5,7 +5,7 @@
   var form = $('#saleForm');
   var CUST = ['name', 'email', 'cell', 'heard_about', 'address', 'city_pc'];
   // Product fields (category, model, make, electrical, prices) are handled by the product picker below.
-  var SALE = ['sale_date', 'est_delivery', 'shell_colour', 'siding', 'water_care', 'stereo', 'starter_kit', 'steps', 'lifter', 'spa_cover', 'other', 'notes', 'payment_type', 'pay_methods', 'balance_method'];
+  var SALE = ['sale_date', 'est_delivery', 'shell_colour', 'siding', 'water_care', 'stereo', 'starter_kit', 'steps', 'lifter', 'spa_cover', 'other', 'notes', 'payment_type', 'pay_methods', 'balance_method', 'coupon'];
   var WATER = ['shell_colour', 'siding', 'water_care', 'stereo', 'starter_kit', 'steps', 'lifter', 'spa_cover'];
   var MONEY = ['delivery_fee', 'deposit'];
   var TAX = 0.12; // BC: GST 5% + PST 7%

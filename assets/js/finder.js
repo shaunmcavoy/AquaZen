@@ -147,6 +147,20 @@
     Object.keys(answers).forEach(function (k) { if (typeof answers[k] === 'string') o[k] = answers[k]; });
     return o;
   }
+  // The AquaZen $500 coupon (Shaun, Dec 6, 2026): promised at Find mine, waiting at the end of the progress bar,
+  // shown with the code hidden on the contact screen, then revealed with their own code after they send.
+  function couponCard(code, locked) {
+    return '<div class="fz-coupon' + (locked ? ' locked' : '') + '"><div class="fzc-stripes"><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+      '<div class="fzc-main"><span class="fzc-eye">AquaZen coupon</span><strong>$500 off</strong>' +
+      '<span class="fzc-what">your Series Two or Series Three hot tub.</span>' +
+      '<span class="fzc-thanks">Thank you for giving us 8 minutes. This is on top of the Founding Owner Offer.</span>' +
+      '<span class="fzc-terms">Toward the purchase of any new AquaSolus Series Two or Series Three hot tub from AquaZen. One per household. Quote your code or show this coupon when you buy.</span></div>' +
+      '<div class="fzc-stub"><span class="fzc-eye">Your code</span><b>' + esc(code) + '</b></div></div>';
+  }
+  if (embedded && bar && bar.parentElement) {
+    var goal = document.createElement('span'); goal.className = 'fz-goal'; goal.textContent = '$500 coupon';
+    bar.parentElement.appendChild(goal);
+  }
   var fzOpened = false;
 
   function render(focus) {
@@ -158,11 +172,11 @@
     err.textContent = '';
     bar.style.width = Math.round((idx / steps.length) * 100) + '%';
     back.hidden = idx === 0;
-    next.textContent = s.type === 'contact' ? (embedded ? 'Show my two matches' : 'Send my answers') : 'Continue';
+    next.textContent = s.type === 'contact' ? (embedded ? 'Send me my $500 coupon' : 'Send my answers') : 'Continue';
 
     var short = embedded && s.type === 'contact';
-    var title = short ? 'Your two matches are ready. Where should I send them?' : s.title;
-    var sub = short ? (answers.meet === 'phone' ? "I'll show them to you right here, then call you to talk it through." : answers.meet === 'email' ? "I'll show them to you right here and send them to your email." : "I'll show them to you right here, then call to confirm your in-home consultation.") + " No pressure, and no one else sees your details." : s.sub;
+    var title = short ? 'Your two matches and your $500 coupon are ready.' : s.title;
+    var sub = short ? (answers.meet === 'phone' ? "Where should I send them? I'll show your matches right here, then call you to talk it through." : answers.meet === 'email' ? "Where should I send them? I'll show your matches right here and send them to your email." : "Where should I send them? I'll show your matches right here, then call to confirm your in-home consultation.") + " No pressure, and no one else sees your details." : s.sub;
     var h = '<p class="fz-count">' + (idx + 1) + ' of ' + steps.length + '</p>';
     h += (embedded ? '<h2' : '<h1') + ' class="fz-title" tabindex="-1">' + esc(title) + (embedded ? '</h2>' : '</h1>');
     if (sub) h += '<p class="fz-sub">' + esc(sub) + '</p>';
@@ -184,6 +198,7 @@
           '<input id="other_' + s.id + '" type="text" maxlength="120" placeholder="' + esc(s.otherHint || '') + '" value="' + esc(others[s.id] || '') + '"></div>';
       }
     } else if (short) {
+      h += couponCard('ZEN-\u2022\u2022\u2022-500', true);
       h += '<div class="fz-fields">' +
         field('first', 'First name', 'text', 'given-name', false) +
         field('phone', 'Phone', 'tel', 'tel', false) +
@@ -449,11 +464,11 @@
     };
     fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'send failed'); return j; }); })
-      .then(function () { try { if (window.fbq) fbq('track', 'Lead', { content_name: 'Find your Zen' }); } catch (e) {} try { if (window.AZVisit) window.AZVisit.form(); } catch (e) {} done(a); })
+      .then(function (j) { try { if (window.fbq) fbq('track', 'Lead', { content_name: 'Find your Zen' }); } catch (e) {} try { if (window.AZVisit) window.AZVisit.form(); } catch (e) {} done(a, j && j.coupon); })
       .catch(function () {
         sending = false;
         next.disabled = false;
-        next.textContent = embedded ? 'Show my two matches' : 'Send my answers';
+        next.textContent = embedded ? 'Send me my $500 coupon' : 'Send my answers';
         err.textContent = "Your answers didn't send. Check your connection and try again, or call or text us at 236-304-4424.";
       });
   }
@@ -466,7 +481,7 @@
     return 'I\'ll call you' + when + ' to set up your in-home consultation.';
   }
   var lastReadable = {};
-  function done(a) {
+  function done(a, coupon) {
     bar.style.width = '100%';
     var when = contact.time && contact.time !== 'Any time' ? ' in the ' + contact.time.toLowerCase() : '';
     var first = esc(contact.first.trim());
@@ -474,6 +489,9 @@
     var h = '<div class="fz-done">' +
       '<img src="../assets/img/logo-mark.png" alt="" width="160" height="67">' +
       (embedded ? '<h2' : '<h1') + ' class="fz-title sunset" tabindex="-1">Thank you' + (first ? ', ' + first : '') + '.' + (embedded ? '</h2>' : '</h1>');
+    if (coupon) {
+      h += '<p class="fz-sub">Here\'s your $500 coupon. ' + (contact.email.trim() ? 'It\'s on its way to your email too. ' : 'Take a screenshot so you have it. ') + 'Quote the code when you buy.</p>' + couponCard(coupon, false);
+    }
     if (pk) {
       var three = TUBS[pk.fit].s === 'three';
       h += '<p class="fz-sub">Here\'s where your answers point. Two hot tubs we\'d recommend, because the right hot tub starts with how you want to live.</p>' +
@@ -493,7 +511,7 @@
     try {
       var told = Object.keys(lastReadable).map(function (k) { return k + ': ' + lastReadable[k]; }).join('; ');
       var me = 'Name ' + contact.first.trim() + ' ' + contact.last.trim() + ', phone ' + contact.phone.trim() + ', email ' + contact.email.trim() + ', city ' + contact.city.trim() + ' (they gave these in the form, so never ask again)';
-      document.dispatchEvent(new CustomEvent('az:fzdone', { detail: { visit: !!(a && a.visit && a.visit !== 'call'), picks: pk ? TUBS[pk.fit].name + ' and ' + TUBS[pk.up].name : '', answers: me + '. ' + told, first: contact.first.trim(), best_time: contact.time && contact.time !== 'Any time' ? 'in the ' + contact.time.toLowerCase() : '' } }));
+      document.dispatchEvent(new CustomEvent('az:fzdone', { detail: { visit: !!(a && a.visit && a.visit !== 'call'), picks: pk ? TUBS[pk.fit].name + ' and ' + TUBS[pk.up].name : '', answers: me + '. ' + told, first: contact.first.trim(), coupon: coupon || '', best_time: contact.time && contact.time !== 'Any time' ? 'in the ' + contact.time.toLowerCase() : '' } }));
     } catch (e) {}
     var ask = form.querySelector('.fz-ask-noah');
     if (ask) ask.addEventListener('click', function () { if (window.AZNoah) window.AZNoah.open(); });
