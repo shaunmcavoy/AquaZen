@@ -164,7 +164,7 @@
     return '<div class="fz-coupon' + (locked ? ' locked' : '') + '"><div class="fzc-stripes"><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
       '<div class="fzc-main"><span class="fzc-eye">AquaZen coupon</span><strong>$500 off</strong>' +
       '<span class="fzc-what">your Series Two or Series Three hot tub.</span>' +
-      '<span class="fzc-thanks">Thank you for giving us 5 minutes. This is on top of the Founding Owner Offer.</span>' +
+      '<span class="fzc-thanks">Thank you for giving us 5 minutes. This is on top of the season of giving back.</span>' +
       '<span class="fzc-terms">Toward the purchase of any new AquaSolus Series Two or Series Three hot tub from AquaZen. One per household. Quote your code or show this coupon when you buy.</span></div>' +
       '<div class="fzc-stub"><span class="fzc-eye">Your code</span><b>' + esc(code) + '</b></div></div>';
   }

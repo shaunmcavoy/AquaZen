@@ -210,12 +210,12 @@
     // Price
     var upTotal = 0, incTotal = 0;
     var bigSave = p.msrp + ups.reduce(function (a, u) { return a + u.price; }, 0) + inc.reduce(function (a, x) { return a + x.price; }, 0) - (p.price - (couponOk() ? 500 : 0));
-    h += '<div class="yh-savebig"><span>You save</span><b>' + money(bigSave) + '</b><em>' + Math.round(bigSave / (bigSave + p.price - (couponOk() ? 500 : 0)) * 100) + '% off everything, with the Founding Owner Offer' + (couponOk() ? ' and your coupon' : '') + '</em></div>';
+    h += '<div class="yh-savebig"><span>You save</span><b>' + money(bigSave) + '</b><em>' + Math.round(bigSave / (bigSave + p.price - (couponOk() ? 500 : 0)) * 100) + '% off everything, with the season of giving back' + (couponOk() ? ' and your coupon' : '') + '</em></div>';
     h += '<div class="yh-step"><h3>2. Your price</h3><div class="yh-bill">' +
       '<div class="yh-row yh-main"><span>AquaSolus ' + esc(t.name) + '</span><span><s>' + money(p.msrp) + '</s> ' + money(p.price) + '</span></div>' +
-      '<p class="yh-group">Every available upgrade<em>Included with the Founding Owner Offer</em></p>';
+      '<p class="yh-group">Every available upgrade<em>Included for the season of giving back</em></p>';
     ups.forEach(function (u) { upTotal += u.price; h += '<div class="yh-row"><span>' + esc(u.name) + '</span><span><s>' + money(u.price) + '</s> <b class="zero">$0</b></span></div>'; });
-    h += '<p class="yh-group">Accessories and delivery<em>Our thank-you to Founding Owners</em></p>';
+    h += '<p class="yh-group">Accessories and delivery<em>Our season of giving back to you</em></p>';
     inc.forEach(function (a) { incTotal += a.price; h += '<div class="yh-row"><span>' + esc(a.kind === 'delivery' ? 'Delivery and set-up' : a.name) + '</span><span><s>' + money(a.price) + '</s> <b class="zero">$0</b></span></div>'; });
     var coupon = couponOk() ? 500 : 0;
     if (coupon) h += '<div class="yh-row coupon"><span>Your AquaZen coupon <small>' + esc(M.coupon) + '</small></span><span>&minus;$500</span></div>';
@@ -340,7 +340,7 @@
     return '<div class="fz-coupon' + (code ? '' : ' locked') + ' yh-cp-art"><div class="fzc-stripes"><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
       '<div class="fzc-main"><span class="fzc-eye">AquaZen coupon</span><strong>$500 off</strong>' +
       '<span class="fzc-what">your Series Two or Series Three hot tub.</span>' +
-      '<span class="fzc-thanks">' + cpThanks() + ' On top of the Founding Owner Offer, and it never expires.</span></div>' +
+      '<span class="fzc-thanks">' + cpThanks() + ' On top of the season of giving back, and it never expires.</span></div>' +
       '<div class="fzc-stub"><span class="fzc-eye">' + (code ? 'Your code' : 'Code') + '</span><b>' + (code ? esc(code) : 'ZEN-•••-500') + '</b></div></div>';
   }
   function cpBox() {

@@ -29,10 +29,10 @@
     'series-three': 'Series Three is our most advanced: programmable massage, real-time water monitoring and the full EcoPure water system, with 56-frame pumps, not 48-frame.'
   };
   var STORY = 'Why I started AquaZen: the reason people want a hot tub is they actually want a place of peace. Twenty minutes a night where nobody\'s on their phone, where you can breathe and actually talk to your family. Too many stores cut corners and skip the best options, then make it up on chemicals and service calls. We sell the best options from day one.';
-  var OFFER = 'Founding Owner Offer: AquaZen is a new Burnaby hot tub store, so our first owners get every available upgrade for their model, plus steps, a cover lifter and delivery included.';
+  var OFFER = 'The season of giving back: for a limited time, every available upgrade for your model is included at no cost, plus steps, a cover lifter and delivery.';
   var HOW = 'How it works: I come to your backyard first to check where it goes, how we get it there and your power. Your tub ships from AquaSolus, and our own crew delivers about three weeks after you order, anywhere from Whistler to Hope.';
   // Shaun's wording, Dec 2026: sell the opportunity, not the hot tub.
-  var FOUNDING = 'The Founding Owner Offer\nWe\'re a new hot tub store in Burnaby, and we want to thank the people who choose AquaZen from the start. As a founding owner, you\'ll get every upgrade available for your model, plus steps, a cover lifter and delivery, all included.\n\nNot sure where to start? Send me a message. I\'ll help you find a hot tub that fits your backyard and how you\'ll actually use it.';
+  var FOUNDING = 'The season of giving back\nIt\'s the season of giving back, so for a limited time every upgrade available for your model, the ones that usually cost extra, is included at no cost, plus steps, a cover lifter and delivery.\n\nNot sure where to start? Send me a message. I\'ll help you find a hot tub that fits your backyard and how you\'ll actually use it.';
   var SIGN = 'Call or text 236-304-4424\nShaun, AquaZen';
 
   function seatsText(m) {
@@ -53,7 +53,7 @@
     return [
       'Your phone can have the night off.',
       'A hot tub should be a place of peace at home, not another chore. That\'s why every AquaZen tub comes with the best options from day one.',
-      'Founding Owner Offer: every upgrade, steps, a cover lifter and delivery included. We install it where you want it (a crane, if needed, is extra).',
+      'The season of giving back: every upgrade, steps, a cover lifter and delivery included, for a limited time. We install it where you want it (a crane, if needed, is extra).',
       'How many seats are you after? Send me a message.',
       'Shaun, AquaZen\n236-304-4424'
     ].join('\n\n');
@@ -76,7 +76,7 @@
     var p = priceOf(m);
     return [
       'New in Burnaby: the AquaSolus ' + m.n + '. ' + m.tag,
-      m.people + ' people, ' + m.jets + ' jets, ' + m.size + '.' + (p ? ' ' + money(p.zen_price) + ' plus tax, with every available upgrade, steps, a cover lifter and delivery included (our Founding Owner Offer).' : ''),
+      m.people + ' people, ' + m.jets + ' jets, ' + m.size + '.' + (p ? ' ' + money(p.zen_price) + ' plus tax, with every available upgrade, steps, a cover lifter and delivery included (the season of giving back).' : ''),
       'I\'m Shaun, and I just opened AquaZen. Before you decide on any hot tub, take ten minutes with our presentation. It shows what to look for and ends with the two that fit you best:\n' + SITE + '?from=fbgrp-' + m.k,
       'Call or text 236-304-4424. (Admins, please remove if business posts aren\'t allowed.)'
     ].join('\n\n');

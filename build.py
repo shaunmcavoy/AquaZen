@@ -1020,7 +1020,7 @@ def build_yours():
 def build_zen():
     """/zen/ (Dec 6, 2026, Shaun): the ad landing page. It picks up the video's message (your phone can have the night off,
     too many hot tubs never give you that, I started AquaZen to change that), shows how in three "which means" lines,
-    the Founding Owner Offer with real Series Two and Three prices, then the five Find your Zen questions straight away,
+    the season of giving back with real Series Two and Three prices, then the five Find your Zen questions straight away,
     which open Your hot tub. The 5-minute presentation stays one tap away. Visits count in pres_runs as src zl-<from>."""
     two = next(x for x in SERIES if x["slug"] == "series-two")["models"]
     three = next(x for x in SERIES if x["slug"] == "series-three")["models"]
@@ -1065,9 +1065,9 @@ def build_zen():
 </div></section>
 
 <section class="zl-offer"><div class="wrap center">
-<p class="zl-eye dark">We&rsquo;re new. That&rsquo;s good news for you.</p>
-<h2 class="h2">The Founding Owner Offer.</h2>
-<p class="lede">Every available upgrade for your model, plus steps, a cover lifter and delivery, included. It&rsquo;s our thank-you to the people who choose us while we&rsquo;re new.</p>
+<p class="zl-eye dark">Right now is the best time to choose.</p>
+<h2 class="h2">The season of giving back.</h2>
+<p class="lede">Every available upgrade for your model, the ones that usually cost extra, is included at no cost for a limited time. Build your package to see how much more we&rsquo;re giving back to you.</p>
 <div class="zl-prices">
 <div class="zl-p"><span class="zl-n">Series Two</span><b data-zl-from="two">See your price</b><span class="zl-msrp" data-zl-msrp="two"></span><span class="zl-stock">In stock now</span></div>
 <div class="zl-p"><span class="zl-n">Series Three</span><b data-zl-from="three">See your price</b><span class="zl-msrp" data-zl-msrp="three"></span><span class="zl-stock">In stock now</span></div>

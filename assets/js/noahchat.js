@@ -58,7 +58,7 @@
   // The hook: what the teaser bubble shows.
   function opener() {
     chooseOpener();
-    if (openerKey === 'skip') return HI + "Short on time? Then you need this more than anyone. And you picked a good time: we're a new AquaSolus dealer, so our Founding Owners get every available upgrade for their model free, plus delivery, a cover lifter and steps.";
+    if (openerKey === 'skip') return HI + "Short on time? Then you need this more than anyone. And you picked a good time: it's the season of giving back, so every available upgrade for your model is included at no cost for a limited time, plus delivery, a cover lifter and steps.";
     if (openerKey === 'thanks') return HI + 'Thank you for going all the way through that. It was a lot to take in.';
     if (openerKey === 'price') return HI + "You're probably wondering about price, so here it is: the " + cfg.model + ' is ' + money(price.sale) + ' right now, normally ' + money(price.msrp) + ', with every upgrade, delivery, a cover lifter and steps included.';
     return HI + 'Did you know that ' + FACTS[openerKey.slice(5)];
