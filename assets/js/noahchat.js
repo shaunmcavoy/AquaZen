@@ -39,7 +39,7 @@
     jets: "most hot tub jets feel like an itch because of skinny plumbing, like a thumb over a garden hose? AquaSolus uses wide plumbing that sends four to five times more water to every jet.",
     clean: "a typical hot tub takes about 45 minutes to move all its water through the filter, and an AquaSolus does it in under 10?",
     heat: "most hot tub insulation leaves the pumps and lines bare, so heat escapes and the tub keeps running in the cold? An AquaSolus keeps all of its water insulated, all the time.",
-    care: "looking after the water in an AquaSolus comes down to about one teaspoon of chlorine after a soak?"
+    care: "the water in an AquaSolus moves through the filter and a double ozonator so often that it needs a lot fewer chemicals, which means a lot less to worry about?"
   };
   var HI = "Hi, I'm Noah, AquaZen's Internet Manager. ";
   function money(n) { return '$' + Math.round(n).toLocaleString('en-CA'); }

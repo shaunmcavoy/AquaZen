@@ -88,6 +88,13 @@
   });
 
   // Tap a photo to see it large, then step through the rest with the arrows, arrow keys or a swipe.
+  // Shell switch on the photos (Sterling Silver or Odyssey): only one set shows at a time.
+  document.querySelectorAll('.gal-shell').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.gal-shell').forEach(function (x) { var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+      document.querySelectorAll('.gal-rail[data-shell]').forEach(function (r) { r.hidden = r.dataset.shell !== b.dataset.shell; if (!r.hidden) r.scrollLeft = 0; });
+    });
+  });
   var lb = document.getElementById('lightbox');
   if (lb) {
     var lbImg = lb.querySelector('img');
@@ -112,10 +119,12 @@
       var pre = new Image(); pre.src = items[(at + 1) % items.length].getAttribute('data-full');
     };
     var close = function () { lb.hidden = true; document.body.style.overflow = ''; if (lastBtn) lastBtn.focus(); };
-    items.forEach(function (b, i) {
+    var all = items;
+    all.forEach(function (b) {
       b.addEventListener('click', function () {
         lastBtn = b;
-        show(i);
+        items = all.filter(function (x) { return !x.closest('[hidden]'); });
+        show(items.indexOf(b));
         lb.hidden = false;
         document.body.style.overflow = 'hidden';
         lb.querySelector('.lb-close').focus();

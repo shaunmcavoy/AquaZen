@@ -211,19 +211,16 @@
    "heater": "Gecko 1 kW at 120V, or 4 kW at 240V",
    "panel": "Gecko K330",
    "photos": [
-    "brook-quarter",
+    "st-brook-ss-1",
     "brook-overhead",
-    "bro-relax",
-    "bro-dial",
-    "bro-jets-hand",
-    "bro-jets",
-    "bro-speaker",
-    "bro-filter",
-    "brook-d1",
-    "brook-d2",
-    "brook-d3",
-    "brook-site-quarter",
-    "brook-site-overhead"
+    "st-brook-ss-2",
+    "st-brook-ss-3",
+    "st-brook-ss-4",
+    "st-brook-ss-5",
+    "st-brook-ss-6",
+    "st-brook-ss-7",
+    "st-brook-ss-8",
+    "st-brook-ss-9"
    ],
    "choose": {
     "lead": "Four seats doesn't have to mean four people. Each seat is a different massage, so the two of you can move around and find the one your body is asking for tonight.",
@@ -232,7 +229,19 @@
      "Fits a smaller patio or yard.",
      "Room for the kids or a friend when they join you."
     ]
-   }
+   },
+   "photos_od": [
+    "st-brook-od-1",
+    "st-brook-od-2",
+    "st-brook-od-3",
+    "st-brook-od-4",
+    "st-brook-od-5",
+    "st-brook-od-6",
+    "st-brook-od-7",
+    "st-brook-od-8",
+    "st-brook-od-9",
+    "st-brook-od-10"
+   ]
   },
   "zephyr": {
    "name": "Zephyr",
@@ -255,18 +264,16 @@
    "heater": "Gecko 1 kW at 120V, or 4 kW at 240V",
    "panel": "Gecko K330",
    "photos": [
-    "zephyr-quarter",
+    "st-zephyr-ss-1",
     "zephyr-overhead",
-    "bro-relax",
-    "bro-dial",
-    "bro-jets-hand",
-    "bro-jets",
-    "bro-speaker",
-    "bro-filter",
-    "zephyr-d1",
-    "zephyr-d2",
-    "zephyr-site-quarter",
-    "zephyr-site-overhead"
+    "st-zephyr-ss-2",
+    "st-zephyr-ss-3",
+    "st-zephyr-ss-4",
+    "st-zephyr-ss-5",
+    "st-zephyr-ss-6",
+    "st-zephyr-ss-7",
+    "st-zephyr-ss-8",
+    "st-zephyr-ss-9"
    ],
    "choose": {
     "lead": "Two loungers means nobody has to give one up. Made for a couple who both want to stretch out, with three more seats for when company comes.",
@@ -275,7 +282,19 @@
      "Plug and play on a standard outlet.",
      "Seats for the kids or friends on a Friday night."
     ]
-   }
+   },
+   "photos_od": [
+    "st-zephyr-od-1",
+    "st-zephyr-od-2",
+    "st-zephyr-od-3",
+    "st-zephyr-od-4",
+    "st-zephyr-od-5",
+    "st-zephyr-od-6",
+    "st-zephyr-od-7",
+    "st-zephyr-od-8",
+    "st-zephyr-od-9",
+    "st-zephyr-od-10"
+   ]
   },
   "cypress": {
    "name": "Cypress",
@@ -298,18 +317,16 @@
    "heater": "Gecko 1 kW at 120V, or 4 kW at 240V",
    "panel": "Gecko K330",
    "photos": [
-    "cypress-quarter",
+    "st-cypress-ss-1",
     "cypress-overhead",
-    "bro-relax",
-    "bro-dial",
-    "bro-jets-hand",
-    "bro-jets",
-    "bro-speaker",
-    "bro-filter",
-    "cypress-d1",
-    "cypress-d2",
-    "cypress-site-quarter",
-    "cypress-site-overhead"
+    "st-cypress-ss-2",
+    "st-cypress-ss-3",
+    "st-cypress-ss-4",
+    "st-cypress-ss-5",
+    "st-cypress-ss-6",
+    "st-cypress-ss-7",
+    "st-cypress-ss-8",
+    "st-cypress-ss-9"
    ],
    "choose": {
     "lead": "One lounger and five different seats. Most nights it's perfect for a couple trading between the lounger and the seat that hits the spot, with room for the whole family on the weekend.",
@@ -318,7 +335,19 @@
      "Room for up to six when everyone joins.",
      "Runs on a standard outlet."
     ]
-   }
+   },
+   "photos_od": [
+    "st-cypress-od-1",
+    "st-cypress-od-2",
+    "st-cypress-od-3",
+    "st-cypress-od-4",
+    "st-cypress-od-5",
+    "st-cypress-od-6",
+    "st-cypress-od-7",
+    "st-cypress-od-8",
+    "st-cypress-od-9",
+    "st-cypress-od-10"
+   ]
   },
   "cove": {
    "name": "Cove",
@@ -341,18 +370,16 @@
    "heater": "Gecko 1 kW at 120V, or 4 kW at 240V",
    "panel": "Gecko K330",
    "photos": [
-    "cove-quarter",
+    "st-cove-ss-1",
     "cove-overhead",
-    "bro-relax",
-    "bro-dial",
-    "bro-jets-hand",
-    "bro-jets",
-    "bro-speaker",
-    "bro-filter",
-    "cove-d1",
-    "cove-d2",
-    "cove-site-quarter",
-    "cove-site-overhead"
+    "st-cove-ss-2",
+    "st-cove-ss-3",
+    "st-cove-ss-4",
+    "st-cove-ss-5",
+    "st-cove-ss-6",
+    "st-cove-ss-7",
+    "st-cove-ss-8",
+    "st-cove-ss-9"
    ],
    "choose": {
     "lead": "Seven upright seats means seven different massages. Everyone sits face to face, which means you actually talk.",
@@ -361,7 +388,19 @@
      "Made for the house everyone ends up at.",
      "Plug and play on a standard outlet."
     ]
-   }
+   },
+   "photos_od": [
+    "st-cove-od-1",
+    "st-cove-od-2",
+    "st-cove-od-3",
+    "st-cove-od-4",
+    "st-cove-od-5",
+    "st-cove-od-6",
+    "st-cove-od-7",
+    "st-cove-od-8",
+    "st-cove-od-9",
+    "st-cove-od-10"
+   ]
   },
   "sierra": {
    "name": "Sierra",
@@ -384,16 +423,16 @@
    "heater": "Gecko 4 kW, 240V",
    "panel": "Gecko K506",
    "photos": [
-    "sierra-quarter",
+    "st-sierra-ss-1",
     "sierra-overhead",
-    "bro-relax",
-    "bro-dial",
-    "bro-jets-hand",
-    "bro-jets",
-    "bro-speaker",
-    "bro-filter",
-    "sierra-site-quarter",
-    "sierra-site-overhead"
+    "st-sierra-ss-2",
+    "st-sierra-ss-3",
+    "st-sierra-ss-4",
+    "st-sierra-ss-5",
+    "st-sierra-ss-6",
+    "st-sierra-ss-7",
+    "st-sierra-ss-8",
+    "st-sierra-ss-9"
    ],
    "choose": {
     "lead": "Built for two. Two loungers side by side plus a seat, which means you both lie back and float under the sky, every night.",
@@ -402,7 +441,19 @@
      "Two massage pumps and a circulation pump on a dedicated line, which means full power every night.",
      "A smaller footprint for a smaller space."
     ]
-   }
+   },
+   "photos_od": [
+    "st-sierra-od-1",
+    "st-sierra-od-2",
+    "st-sierra-od-3",
+    "st-sierra-od-4",
+    "st-sierra-od-5",
+    "st-sierra-od-6",
+    "st-sierra-od-7",
+    "st-sierra-od-8",
+    "st-sierra-od-9",
+    "st-sierra-od-10"
+   ]
   },
   "harmony": {
    "name": "Harmony",
@@ -425,18 +476,15 @@
    "heater": "Gecko 4 kW, 240V",
    "panel": "Gecko K506",
    "photos": [
-    "harmony-quarter",
+    "st-harmony-ss-1",
     "harmony-overhead",
-    "ls-harmony-diverters",
-    "ls-harmony-waterfall",
-    "bro-relax",
-    "bro-dial",
-    "bro-jets-hand",
-    "bro-jets",
-    "bro-speaker",
-    "bro-filter",
-    "harmony-site-quarter",
-    "harmony-site-overhead"
+    "st-harmony-ss-2",
+    "st-harmony-ss-3",
+    "st-harmony-ss-4",
+    "st-harmony-ss-5",
+    "st-harmony-ss-6",
+    "st-harmony-ss-7",
+    "st-harmony-ss-8"
    ],
    "choose": {
     "lead": "Five seats is five different massages, not five people you need to fit. Two loungers and three seats means a couple never has to share the best spot, with room for family when they join.",
@@ -445,7 +493,19 @@
      "42 jets across five different massage seats.",
      "Full power on a dedicated 60 amp line."
     ]
-   }
+   },
+   "photos_od": [
+    "st-harmony-od-1",
+    "st-harmony-od-2",
+    "st-harmony-od-3",
+    "st-harmony-od-4",
+    "st-harmony-od-5",
+    "st-harmony-od-6",
+    "st-harmony-od-7",
+    "st-harmony-od-8",
+    "st-harmony-od-9",
+    "st-harmony-od-10"
+   ]
   },
   "eden": {
    "name": "Eden",
@@ -468,16 +528,16 @@
    "heater": "Gecko 4 kW, 240V",
    "panel": "Gecko K506",
    "photos": [
-    "eden-quarter",
+    "st-eden-ss-1",
     "eden-overhead",
-    "bro-relax",
-    "bro-dial",
-    "bro-jets-hand",
-    "bro-jets",
-    "bro-speaker",
-    "bro-filter",
-    "eden-site-quarter",
-    "eden-site-overhead"
+    "st-eden-ss-2",
+    "st-eden-ss-3",
+    "st-eden-ss-4",
+    "st-eden-ss-5",
+    "st-eden-ss-6",
+    "st-eden-ss-7",
+    "st-eden-ss-8",
+    "st-eden-ss-9"
    ],
    "choose": {
     "lead": "Six seats doesn't mean six people. It means six different massages. For a couple, the Eden is perfect: move from the lounger to the seat your body is craving tonight, with plenty of room when guests come over.",
@@ -486,7 +546,19 @@
      "42 jets on two 6 horsepower pumps.",
      "Room for the family on the weekend."
     ]
-   }
+   },
+   "photos_od": [
+    "st-eden-od-1",
+    "st-eden-od-2",
+    "st-eden-od-3",
+    "st-eden-od-4",
+    "st-eden-od-5",
+    "st-eden-od-6",
+    "st-eden-od-7",
+    "st-eden-od-8",
+    "st-eden-od-9",
+    "st-eden-od-10"
+   ]
   },
   "aspen": {
    "name": "Aspen",
@@ -509,21 +581,16 @@
    "heater": "Gecko 4 kW, 240V",
    "panel": "Gecko K506",
    "photos": [
-    "aspen-quarter",
+    "st-aspen-ss-1",
     "aspen-overhead",
-    "ls-aspen-waterfall",
-    "ls-aspen-corner",
-    "bro-relax",
-    "bro-dial",
-    "bro-jets-hand",
-    "bro-jets",
-    "bro-speaker",
-    "bro-filter",
-    "aspen-d1",
-    "aspen-d2",
-    "aspen-d3",
-    "aspen-site-quarter",
-    "aspen-site-overhead"
+    "st-aspen-ss-2",
+    "st-aspen-ss-3",
+    "st-aspen-ss-4",
+    "st-aspen-ss-5",
+    "st-aspen-ss-6",
+    "st-aspen-ss-7",
+    "st-aspen-ss-8",
+    "st-aspen-ss-9"
    ],
    "choose": {
     "lead": "The Eden's layout with 48 jets, the most in Series Two, which means the deepest massage in the series. Perfect for a couple who want a different massage every night, with room for four more.",
@@ -555,19 +622,16 @@
    "heater": "Gecko 4 kW, 240V",
    "panel": "Gecko K506",
    "photos": [
-    "calma-quarter",
+    "st-calma-ss-1",
     "calma-overhead",
-    "ls-calma-filter",
-    "bro-relax",
-    "bro-dial",
-    "bro-jets-hand",
-    "bro-jets",
-    "bro-speaker",
-    "bro-filter",
-    "calma-d1",
-    "calma-d2",
-    "calma-site-quarter",
-    "calma-site-overhead"
+    "st-calma-ss-2",
+    "st-calma-ss-3",
+    "st-calma-ss-4",
+    "st-calma-ss-5",
+    "st-calma-ss-6",
+    "st-calma-ss-7",
+    "st-calma-ss-8",
+    "st-calma-ss-9"
    ],
    "choose": {
     "lead": "Seven upright seats means seven different massages. Everyone sits face to face, which means family night actually feels like family night.",
@@ -576,7 +640,19 @@
      "Full power for every seat on a dedicated line.",
      "Made for people who love having friends over."
     ]
-   }
+   },
+   "photos_od": [
+    "st-calma-od-1",
+    "st-calma-od-2",
+    "st-calma-od-3",
+    "st-calma-od-4",
+    "st-calma-od-5",
+    "st-calma-od-6",
+    "st-calma-od-7",
+    "st-calma-od-8",
+    "st-calma-od-9",
+    "st-calma-od-10"
+   ]
   },
   "cascade": {
    "name": "Cascade",
@@ -599,21 +675,16 @@
    "heater": "Gecko 4 kW, 240V",
    "panel": "Gecko K1001",
    "photos": [
-    "cascade-quarter",
+    "st-cascade-ss-1",
     "cascade-overhead",
-    "ls-cascade-golden",
-    "bro-touch",
-    "bro-s3-headrest",
-    "bro-s3-corner",
-    "bro-s3-waterfall",
-    "bro-s3-jets",
-    "bro-s3-cup",
-    "bro-s3-filter",
-    "bro-night",
-    "ls-s3-inside-2",
-    "ls-s3-inside",
-    "cascade-site-quarter",
-    "cascade-site-overhead"
+    "st-cascade-ss-2",
+    "st-cascade-ss-3",
+    "st-cascade-ss-4",
+    "st-cascade-ss-5",
+    "st-cascade-ss-6",
+    "st-cascade-ss-7",
+    "st-cascade-ss-8",
+    "st-cascade-ss-9"
    ],
    "choose": {
     "lead": "Two loungers and a programmable massage, which means a couple can each lie back and let the tub run the sequence they love. Three more seats for when friends come over.",
@@ -645,21 +716,16 @@
    "heater": "Gecko 4 kW, 240V",
    "panel": "Gecko K1001",
    "photos": [
-    "serenity-quarter",
+    "st-serenity-ss-1",
     "serenity-overhead",
-    "ls-serenity-golden",
-    "bro-touch",
-    "bro-s3-headrest",
-    "bro-s3-corner",
-    "bro-s3-waterfall",
-    "bro-s3-jets",
-    "bro-s3-cup",
-    "bro-s3-filter",
-    "bro-night",
-    "ls-s3-inside-2",
-    "ls-s3-inside",
-    "serenity-site-quarter",
-    "serenity-site-overhead"
+    "st-serenity-ss-2",
+    "st-serenity-ss-3",
+    "st-serenity-ss-4",
+    "st-serenity-ss-5",
+    "st-serenity-ss-6",
+    "st-serenity-ss-7",
+    "st-serenity-ss-8",
+    "st-serenity-ss-9"
    ],
    "choose": {
     "lead": "A lounger and five different massage seats, with the best water care AquaSolus makes. Perfect for a couple who want a choice every night, with plenty of room when the family joins.",
@@ -691,20 +757,16 @@
    "heater": "Gecko 4 kW, 240V",
    "panel": "Gecko K1001",
    "photos": [
-    "zenith-quarter",
+    "st-zenith-ss-1",
     "zenith-overhead",
-    "bro-touch",
-    "bro-s3-headrest",
-    "bro-s3-corner",
-    "bro-s3-waterfall",
-    "bro-s3-jets",
-    "bro-s3-cup",
-    "bro-s3-filter",
-    "bro-night",
-    "ls-s3-inside-2",
-    "ls-s3-inside",
-    "zenith-site-quarter",
-    "zenith-site-overhead"
+    "st-zenith-ss-2",
+    "st-zenith-ss-3",
+    "st-zenith-ss-4",
+    "st-zenith-ss-5",
+    "st-zenith-ss-6",
+    "st-zenith-ss-7",
+    "st-zenith-ss-8",
+    "st-zenith-ss-9"
    ],
    "choose": {
     "lead": "61 jets, the most of any hot tub we carry, across a lounger and six seats. That's seven different massages, so even the two of you will never run out of new ones to try.",
@@ -736,21 +798,16 @@
    "heater": "Gecko 4 kW, 240V",
    "panel": "Gecko K1001",
    "photos": [
-    "solstice-quarter",
+    "st-solstice-ss-1",
     "solstice-overhead",
-    "ls-solstice-silver",
-    "bro-touch",
-    "bro-s3-headrest",
-    "bro-s3-corner",
-    "bro-s3-waterfall",
-    "bro-s3-jets",
-    "bro-s3-cup",
-    "bro-s3-filter",
-    "bro-night",
-    "ls-s3-inside-2",
-    "ls-s3-inside",
-    "solstice-site-quarter",
-    "solstice-site-overhead"
+    "st-solstice-ss-2",
+    "st-solstice-ss-3",
+    "st-solstice-ss-4",
+    "st-solstice-ss-5",
+    "st-solstice-ss-6",
+    "st-solstice-ss-7",
+    "st-solstice-ss-8",
+    "st-solstice-ss-9"
    ],
    "choose": {
     "lead": "Seven upright seats, face to face, with the best water care AquaSolus makes. Made for families and friends who soak together and actually talk.",
@@ -759,7 +816,19 @@
      "Programmable massage and real-time water monitoring.",
      "Room for everyone."
     ]
-   }
+   },
+   "photos_od": [
+    "st-solstice-od-1",
+    "st-solstice-od-2",
+    "st-solstice-od-3",
+    "st-solstice-od-4",
+    "st-solstice-od-5",
+    "st-solstice-od-6",
+    "st-solstice-od-7",
+    "st-solstice-od-8",
+    "st-solstice-od-9",
+    "st-solstice-od-10"
+   ]
   }
  },
  "swimspas": {

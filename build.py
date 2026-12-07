@@ -459,11 +459,20 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
     page = head(f"{m['name']} {noun} | AquaZen", f"The AquaSolus {m['name']} {noun}: {m['tag']} {m['people']} {'seats' if kind == 'tub' else 'people'}, {m['jets']} jets. See it at AquaZen in Burnaby.")
     page += subnav(crumbs + [(s["name"], base), (m["name"], None)], sibs)
 
-    photos = m["photos"]
-    gallery = "".join(
-        f'<button class="gal-item" type="button" data-full="{IMG}{p}.webp" aria-label="Enlarge photo {i + 1} of the {e(m["name"])}"><img src="{IMG}{p}.webp" alt="" loading="lazy"></button>'
-        for i, p in enumerate(photos)
-    )
+    photos = m["photos"][:10]
+    def gal_items(ph, shell):
+        return "".join(
+            f'<button class="gal-item" type="button" data-full="{IMG}{p}.webp" aria-label="Enlarge photo {i + 1} of the {e(m["name"])}{shell}"><img src="{IMG}{p}.webp" alt="" loading="lazy"></button>'
+            for i, p in enumerate(ph)
+        )
+    # Each model's own studio photos, max 10 (Shaun, Dec 7, 2026); a shell switch when we have Odyssey photos too.
+    od = m.get("photos_od", [])[:10]
+    if od:
+        gallery = (f'<div class="gal-shells wrap" role="group" aria-label="Shell colour"><button type="button" class="gal-shell on" data-shell="ss" aria-pressed="true">Sterling Silver</button><button type="button" class="gal-shell" data-shell="od" aria-pressed="false">Odyssey</button></div>'
+                   f'<div class="rail gal-rail" data-shell="ss" tabindex="0" aria-label="Photos in Sterling Silver, scroll sideways">{gal_items(photos, " in Sterling Silver")}</div>'
+                   f'<div class="rail gal-rail" data-shell="od" tabindex="0" aria-label="Photos in Odyssey, scroll sideways" hidden>{gal_items(od, " in Odyssey")}</div>')
+    else:
+        gallery = f'<div class="rail gal-rail" tabindex="0" aria-label="Photos, scroll sideways">{gal_items(photos, "")}</div>'
     feats = "".join(
         f"""<article class="card"><img src="{IMG}{img}.webp" alt="" loading="lazy"><div class="card-copy"><h3>{e(t)}</h3><p>{e(d)}</p></div></article>"""
         for img, t, d in s["features"]
@@ -510,7 +519,7 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
 
 <section class="gallery">
   <div class="wrap"><h2 class="h2">A closer look.</h2></div>
-  <div class="rail gal-rail" tabindex="0" aria-label="Photos, scroll sideways">{gallery}</div>
+  {gallery}
 </section>
 
 <section class="highlights">
@@ -990,9 +999,11 @@ def build_yours():
             data[k] = {"name": m["name"], "series": se["name"], "sslug": se["slug"], "seats": m["people"], "upright": m["seats"],
                        "loungers": m["loungers"], "jets": m["jets"], "size": m["in"], "power": m["power"], "gal": m["gal"],
                        "tag": m["tag"], "choose": (m.get("choose") or {}).get("points", []),
-                       # Top-down first so the layouts can be compared, then the rest of the model's photos.
-                       "photos": [x for x in [k + "-overhead", k + "-quarter"] + [p for p in m.get("photos", []) if p not in (k + "-overhead", k + "-quarter")]
-                                  if os.path.exists(os.path.join(ROOT, "assets/img/models", x + ".webp"))][:8]}
+                       # Top-down first so the layouts can be compared, then the model's own studio photos (max 10).
+                       # photos_od: the same model in the Odyssey shell, shown when they pick Odyssey (Shaun, Dec 7, 2026).
+                       "photos": [x for x in [k + "-overhead"] + [p for p in m.get("photos", []) if p != k + "-overhead"]
+                                  if os.path.exists(os.path.join(ROOT, "assets/img/models", x + ".webp"))][:10],
+                       "photos_od": m.get("photos_od", [])[:10]}
     page = head("Your hot tub | AquaZen", "Your two hot tubs from Find your Zen, side by side. Choose yours, pick your colour and build it.")
     page += """<main class="yh">
 <section class="yh-hero"><div class="wrap center">

@@ -341,7 +341,10 @@ a{color:inherit}
 .gallery{background:var(--mist);color:var(--ink);padding:100px 0}
 .gallery .h2{margin-bottom:36px}
 .gal-item{flex:0 0 min(560px,84vw);scroll-snap-align:start;padding:0;border:0;background:none;border-radius:var(--r-lg);overflow:hidden;cursor:zoom-in}
-.gal-item img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;transition:transform .4s ease}
+.gal-item img{width:100%;aspect-ratio:3/2;object-fit:contain;background:#fff;display:block;transition:transform .4s ease}
+.gal-shells{display:flex;gap:10px;margin:-12px auto 24px}
+.gal-shell{font:inherit;font-size:15px;font-weight:600;padding:9px 18px;border-radius:999px;border:1px solid #d2d2d7;background:#fff;color:var(--ink);cursor:pointer}
+.gal-shell.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .gal-item:hover img{transform:scale(1.03)}
 .lightbox{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) 16px 16px}
 .lightbox img{max-width:min(1400px,100%);max-height:88vh;border-radius:16px}
@@ -1289,9 +1292,11 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 }
 /* Your hot tub gallery: top-down first, swipe or tap the arrows */
 .yh-gal{position:relative;background:#232325}
+.yh-shellnote{margin:18px 0 10px}
+#yhBuild .yh-gal{border-radius:18px;overflow:hidden;max-width:720px}
 .yh-gal-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;outline:none}
 .yh-gal-track::-webkit-scrollbar{display:none}
-.yh-gal-track img{flex:0 0 100%;width:100%;aspect-ratio:3/2;object-fit:cover;scroll-snap-align:start;margin:0;display:block}
+.yh-gal-track img{flex:0 0 100%;width:100%;aspect-ratio:3/2;object-fit:contain;background:#fff;scroll-snap-align:start;margin:0;display:block}
 .yh-arr{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:30px;line-height:40px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:0}
 .yh-arr.prev{left:10px}.yh-arr.next{right:10px}
 .yh-arr[hidden]{display:none}

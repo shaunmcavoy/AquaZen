@@ -126,13 +126,19 @@
       '<a class="yh-more" href="/hot-tubs/' + t.sslug + '/' + k + '/">See every detail</a></article>';
   }
   // A swipeable gallery that starts from above (Shaun, Dec 6, 2026: the top-down view shows the difference), with arrows.
+  // Odyssey photos when they've picked Odyssey for this tub and we have them (Shaun, Dec 7, 2026: show that colour only).
+  function shellPhotos(k) {
+    var t = T[k];
+    if (k === chosen && colour === 'Odyssey' && t.photos_od && t.photos_od.length) return t.photos_od;
+    return (t.photos && t.photos.length) ? t.photos : [k + '-overhead', k + '-quarter'];
+  }
   function gallery(k) {
-    var t = T[k], ph = (t.photos && t.photos.length) ? t.photos : [k + '-overhead', k + '-quarter'];
+    var t = T[k], ph = shellPhotos(k);
     return '<div class="yh-gal" data-n="' + ph.length + '"><div class="yh-gal-track" tabindex="0" aria-label="Photos of the ' + esc(t.name) + '">' +
       ph.map(function (p, i) { return '<img src="/assets/img/models/' + p + '.webp" alt="' + (i === 0 ? 'The ' + esc(t.name) + ' from above, showing the seats' : 'The AquaSolus ' + esc(t.name)) + '"' + (i ? ' loading="lazy"' : '') + '>'; }).join('') +
       '</div>' + (ph.length > 1 ? '<button type="button" class="yh-arr prev" aria-label="Previous photo" hidden>&#8249;</button><button type="button" class="yh-arr next" aria-label="Next photo">&#8250;</button>' +
       '<div class="yh-dots">' + ph.map(function (p, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') +
-      (ph[0].indexOf('overhead') > -1 ? '<span class="yh-gal-k">From above</span>' : '') + '</div>';
+      (ph[0].indexOf('overhead') > -1 || (k === chosen && colour === 'Odyssey' && /-od-1$/.test(ph[0]) && k !== 'brook') ? '<span class="yh-gal-k">From above</span>' : '') + '</div>';
   }
   function wireGal(g) {
     var tr = g.querySelector('.yh-gal-track'), n = +g.dataset.n, prev = g.querySelector('.prev'), next = g.querySelector('.next'), dots = g.querySelectorAll('.yh-dots i'), lab = g.querySelector('.yh-gal-k');
@@ -198,14 +204,17 @@
     if (!chosen) { sec.hidden = true; return; }
     sec.hidden = false;
     var t = T[chosen], p = priceOf(chosen), ups = P && P.upgrades[t.series] || [], inc = P ? P.included : [];
-    var h = '<div class="yh-bhead"><img src="/assets/img/models/' + chosen + '-overhead.webp" alt="The ' + esc(t.name) + ' from above" loading="lazy">' +
+    var odd = colour === 'Odyssey' && t.photos_od && t.photos_od.length;
+    var h = '<div class="yh-bhead"><img src="/assets/img/models/' + (odd ? t.photos_od[0] : chosen + '-overhead') + '.webp" alt="The ' + esc(t.name) + (odd ? ' in Odyssey' : ' from above') + '" loading="lazy">' +
       '<div><p class="yh-k">Build yours</p><h2>The ' + esc(t.name) + '</h2><p class="yh-sub">' + esc(t.series) + ' &middot; ' + esc(layout(t)) + ' &middot; ' + t.jets + ' jets</p></div></div>';
     // Colour
     h += '<div class="yh-step"><h3>1. Your shell colour</h3><p class="yh-sub">Every cabinet is Luna Grey. Pick the shell you&rsquo;ll see every night.</p><div class="yh-colours">' +
       [['Sterling Silver', 'sterling', 'Bright and clean, like moonlight on the water.'], ['Odyssey', 'odyssey', 'Warm and deep, with a soft stone look.']].map(function (c) {
         return '<button type="button" class="yh-colour' + (colour === c[0] ? ' on' : '') + '" data-c="' + c[0] + '" aria-pressed="' + (colour === c[0]) + '">' +
           '<img src="/assets/img/models/swatch-' + c[1] + '.webp" alt="" loading="lazy"><b>' + c[0] + '</b><span>' + c[2] + '</span>' + (stockLine(chosen, c[0]) ? '<em class="yh-left">' + esc(stockLine(chosen, c[0])) + '</em>' : '') + '</button>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div>' +
+      (colour ? '<p class="yh-sub yh-shellnote">' + (colour === 'Odyssey' && !(t.photos_od && t.photos_od.length) ? 'Here&rsquo;s the ' + esc(t.name) + ' in Sterling Silver. Odyssey photos of this model are coming soon.' : 'Your ' + esc(t.name) + ' in ' + esc(colour) + '.') + '</p>' + gallery(chosen) : '') +
+      '</div>';
     if (!p) { $('#yhBuild').innerHTML = h + '<p class="yh-sub">Loading your price&hellip;</p>'; wire(); return; }
     // Price
     var upTotal = 0, incTotal = 0;
@@ -258,8 +267,9 @@
     return '<div class="fz-field' + (k === 'address' ? ' fz-wide' : '') + '"><label for="yh_' + k + '">' + label + '</label><input id="yh_' + k + '" type="' + type + '" autocomplete="' + ac + '" value="' + esc(v) + '"></div>';
   }
   function wire() {
+    document.querySelectorAll('#yhBuild .yh-gal').forEach(wireGal);
     document.querySelectorAll('.yh-colour').forEach(function (b) {
-      b.addEventListener('click', function () { colour = b.dataset.c; M.colour = colour; save(); keep(); build(); tell(); });
+      b.addEventListener('click', function () { colour = b.dataset.c; M.colour = colour; save(); keep(); two(); build(); tell(); });
     });
     document.querySelectorAll('input[name=pay]').forEach(function (r) { r.addEventListener('change', function () { pay = r.value; keep(); build(); }); });
     var reg = $('.yh-reg-b'); if (reg) reg.addEventListener('click', function () { if (window.AZNoah && window.AZNoah.register) window.AZNoah.register(); try { if (window.fbq) fbq('trackCustom', 'CouponRegisterTapped'); } catch (e) {} });
