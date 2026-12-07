@@ -1070,7 +1070,8 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .choose-pts li{background:#1c1c1e;border-radius:16px;padding:16px 20px;font-size:18px;font-weight:600;color:#f5f5f7}
 @media (max-width:560px){.choose{padding:72px 0 40px}.choose-pts li{font-size:17px}}
 /* Homepage hero uses the series-page opening */
-.home-hero .s-name{font-size:clamp(52px,9vw,112px)}
+.home-hero .s-name{font-size:clamp(52px,9vw,112px);padding-bottom:.14em;margin-bottom:-.1em}
+.home-hero .s-hero-img img{object-position:center bottom;transform-origin:center bottom}
 .home-hero .s-head{color:#f5f5f7;font-weight:600}
 .home-hero .hero-ctas{margin-top:26px;justify-content:center}
 /* Homepage zing: the logo's colour stripes sweep in from the side; tiles slide in one by one with a colour bar */
