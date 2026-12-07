@@ -1359,3 +1359,8 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
   .zl-shaun{flex-direction:column;text-align:center}
   .zl-gap,.zl-how,.zl-offer{padding:72px 0}
 }
+.zl-feel{background:#000;color:#fff;padding:96px 0}
+.zl-moments{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;max-width:960px;margin:44px auto 0;text-align:left}
+.zl-moments b{display:block;font-size:26px;letter-spacing:-.02em;margin-bottom:8px;color:#fff}
+.zl-moments p{font-size:18px;line-height:1.45;color:#a1a1a6;margin:0}
+@media (max-width:760px){.zl-moments{grid-template-columns:1fr;gap:24px}.zl-feel{padding:72px 0}}

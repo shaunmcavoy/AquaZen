@@ -1023,18 +1023,27 @@ def build_zen():
     which open Your hot tub. The 8-minute presentation stays one tap away. Visits count in pres_runs as src zl-<from>."""
     two = next(x for x in SERIES if x["slug"] == "series-two")["models"]
     three = next(x for x in SERIES if x["slug"] == "series-three")["models"]
-    page = head("Your phone can have the night off | AquaZen", "A place of peace at home, every night. See the two AquaSolus hot tubs that fit you, with your price, in five quick questions. AquaZen, Burnaby.")
+    page = head("Come back to each other | AquaZen", "Warm water, soft light and the person you love beside you. A place of peace and rejuvenation at home, every night. See the two AquaSolus hot tubs that fit you, with your price.")
     page += """<main class="zl">
 <section class="zl-hero"><div class="wrap center">
 <p class="zl-eye">Your Zen is calling</p>
-<h1 class="display zl-h1">Your phone can have<br>the night off.</h1>
-<p class="lede">People don&rsquo;t really want a hot tub. They want a place of peace at home. Twenty minutes a night to breathe and actually talk with the people you love.</p>
+<h1 class="display zl-h1">Come back to<br>each other.</h1>
+<p class="lede">Warm water, soft light and the stars overhead. The person you love beside you, and nowhere else to be. A place of peace in your own backyard, where the day melts away and you step out rejuvenated, every night.</p>
 <div class="hero-ctas"><a class="pill" href="#finder" data-zl-go>Find my hot tub</a><a class="link" href="/how-we-deliver-zen/?from=zl">Watch the 8-minute presentation</a></div>
 <p class="zl-small">Five quick questions. Your two hot tubs side by side, with your price.</p>
 </div></section>
 
+<section class="zl-feel"><div class="wrap center">
+<h2 class="h2">The best part of your day.</h2>
+<div class="zl-moments">
+<div><b>Slip in.</b><p>The warmth wraps around you and the jets find the knots the day left behind.</p></div>
+<div><b>Slow down.</b><p>The lights glow under the water. You talk, really talk, the way you used to.</p></div>
+<div><b>Step out renewed.</b><p>Rested, rejuvenated and a little closer than when you got in. Tomorrow night, you do it again.</p></div>
+</div>
+</div></section>
+
 <section class="zl-gap"><div class="wrap center">
-<h2 class="h2">Too many hot tubs never give you that.</h2>
+<h2 class="h2">Too many hot tubs get in the way of that.</h2>
 <div class="zl-out">
 <div><span class="zl-k">What&rsquo;s out there</span><b>Jets that itch.</b></div>
 <div><span class="zl-k">What&rsquo;s out there</span><b>A hydro bill that climbs.</b></div>
@@ -1046,7 +1055,7 @@ def build_zen():
 </div></section>
 
 <section class="zl-how"><div class="wrap">
-<h2 class="h2 center">Here&rsquo;s how we deliver it.</h2>
+<h2 class="h2 center">Here&rsquo;s how we make every evening feel this good.</h2>
 <div class="zl-three">
 <div class="zl-t"><span class="zl-n">The massage</span><h3>56-frame pumps and bigger plumbing,</h3><p><i>which means</i> four to five times more water through the jets, <i>which means</i> a massage that feels amazing, not itchy.</p></div>
 <div class="zl-t"><span class="zl-n">The water</span><h3>All that water moves through the filter and ozone,</h3><p><i>which means</i> cleaner water, faster, <i>which means</i> fewer chemicals and no part-time chemist.</p></div>
@@ -1067,7 +1076,7 @@ def build_zen():
 <section class="find zl-find" id="find-your-zen"><div class="wrap center">
 <img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
 <h2 class="display sunset">Find your Zen.</h2>
-<p class="lede">Five quick questions. Then see your two hot tubs side by side, build yours and see your price.</p>
+<p class="lede">Five quick questions, and you&rsquo;ll see the two hot tubs made for your evenings, side by side. Then build yours and see your price.</p>
 </div>
 <div class="finder hz-finder" id="finder">
 <div class="finder-bar" aria-hidden="true"><span id="fzBar"></span></div>
