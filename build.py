@@ -697,8 +697,8 @@ def stamp_assets():
 
 
 SITE = "https://aquazen.ca"
-ADDRESS = "7049 Russell Ave, Burnaby, BC V5J 4R8"
-MAPS_URL = "https://www.google.com/maps/search/?api=1&query=AquaZen+7049+Russell+Ave+Burnaby+BC+V5J+4R8"
+ADDRESS = "7180 Union Street, Burnaby, BC V5A 1H9"
+MAPS_URL = "https://www.google.com/maps/search/?api=1&query=AquaZen+Burnaby+BC"
 # Paste the content value of Google Search Console's HTML tag here (google-site-verification) and rebuild.
 GOOGLE_SITE_VERIFICATION = ""
 # Meta (Facebook) pixel ID from Events Manager. Empty = no pixel. Loads on public pages only, never the back office.
