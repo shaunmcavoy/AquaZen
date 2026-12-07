@@ -1364,3 +1364,26 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .zl-moments b{display:block;font-size:26px;letter-spacing:-.02em;margin-bottom:8px;color:#fff}
 .zl-moments p{font-size:18px;line-height:1.45;color:#a1a1a6;margin:0}
 @media (max-width:760px){.zl-moments{grid-template-columns:1fr;gap:24px}.zl-feel{padding:72px 0}}
+/* The $500 coupon box on Your hot tub (Dec 6, 2026) */
+.yh-cp-sec{padding:8px 0 28px}
+.yh-cp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center;max-width:980px;margin:0 auto;background:#111113;border:1px solid #2c2c2e;border-radius:24px;padding:26px}
+.yh-cp .yh-cp-art{margin:0}
+.yh-cp-r h2{font-size:28px;letter-spacing:-.02em;margin:0 0 8px;color:#fff}
+.yh-cp-r p{color:#a1a1a6;margin:0 0 14px;font-size:16px;line-height:1.45}
+.yh-cp-f{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.yh-cp-f input{font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid #3a3a3c;background:#1c1c1e;color:#fff;min-width:0}
+.yh-cp-f input[name=first]{grid-column:1/-1}
+.yh-cp-r .pill{border:0;cursor:pointer}
+.yh-cp-err{color:#ff8a80!important;margin:10px 0 0!important;min-height:0}
+.yh-cp-skip{display:inline-block;margin-top:12px;font-size:15px}
+.yh-cp.done h2{color:#c5cf99}
+@media (max-width:760px){.yh-cp{grid-template-columns:1fr;padding:18px;gap:18px}.yh-cp-r h2{font-size:24px}}
+
+.yh-cp-tag{display:none}
+@media (max-width:760px){
+  .yh-cp .yh-cp-art{display:none}
+  .yh-cp-tag{display:block;font-size:12px!important;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#c5cf99!important;margin:0 0 6px!important}
+  .yh-cp-tag span{font-size:22px;letter-spacing:-.02em;text-transform:none;background:var(--sunset);-webkit-background-clip:text;background-clip:text;color:transparent;margin-right:6px;vertical-align:-2px}
+  .yh-cp.done .yh-cp-art{display:flex}
+  .yh-cp-r p{font-size:15px;margin-bottom:10px}
+}

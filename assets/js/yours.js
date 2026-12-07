@@ -311,7 +311,7 @@
   function tell() { try { document.dispatchEvent(new CustomEvent('az:yhctx', { detail: detail() })); } catch (e) {} }
   document.addEventListener('az:coupon', function (e) {
     var code = e.detail && e.detail.code; if (!code) return;
-    M.coupon = code; save(); keep(); build();
+    M.coupon = code; save(); keep(); build(); cpBox();
     var row = $('.yh-row.coupon'); if (row) { row.classList.add('new'); }
   });
   function noah() {
@@ -331,7 +331,68 @@
     setTimeout(start, 1500);
   }
 
-  hero(); two(); build(); noah();
+
+  // ---------- The $500 coupon box (Shaun, Dec 6, 2026): shown on the page, not only through Noah. They can register it
+  // here (first name, email, phone) or keep scrolling to their hot tubs; Noah reinforces it in the chat. ----------
+  var LEAD = 'https://zfqzajshbjfmflbttabq.supabase.co/functions/v1/lead';
+  function cpThanks() { return /^presentation/.test((M.answers || {}).source || '') ? 'A thank-you for watching.' : 'Our thank-you for finding your Zen.'; }
+  function cpArt(code) {
+    return '<div class="fz-coupon' + (code ? '' : ' locked') + ' yh-cp-art"><div class="fzc-stripes"><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+      '<div class="fzc-main"><span class="fzc-eye">AquaZen coupon</span><strong>$500 off</strong>' +
+      '<span class="fzc-what">your Series Two or Series Three hot tub.</span>' +
+      '<span class="fzc-thanks">' + cpThanks() + ' On top of the Founding Owner Offer, and it never expires.</span></div>' +
+      '<div class="fzc-stub"><span class="fzc-eye">' + (code ? 'Your code' : 'Code') + '</span><b>' + (code ? esc(code) : 'ZEN-•••-500') + '</b></div></div>';
+  }
+  function cpBox() {
+    var sec = $('#yhCp'), box = $('#yhCpIn'); if (!sec || !box) return;
+    sec.hidden = false;
+    if (M.coupon) {
+      box.innerHTML = '<div class="yh-cp done">' + cpArt(M.coupon) + '<div class="yh-cp-r"><h2>It’s yours' + (first ? ', ' + esc(first) : '') + '.</h2>' +
+        '<p>Your $500 coupon is registered to you and applied when you customize either hot tub below. Shaun will give you a call to answer your questions.</p>' +
+        '<a class="link" href="#yhTwo" data-cp-go>See your hot tubs</a></div></div>';
+    } else {
+      box.innerHTML = '<div class="yh-cp">' + cpArt('') + '<form class="yh-cp-r" novalidate><p class="yh-cp-tag"><span>$500 off</span> AquaZen coupon \u00b7 Series Two or Three \u00b7 never expires</p><h2>Your $500 coupon is waiting.</h2>' +
+        '<p>Tell us where to send it and it’s registered to you. Shaun will give you a call to answer your questions, no pressure.</p>' +
+        '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +
+        '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
+        '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone" aria-label="Phone"></div>' +
+        '<button class="pill" type="submit">Register my $500 coupon</button><p class="yh-cp-err" role="alert"></p>' +
+        '<a class="link yh-cp-skip" href="#yhTwo" data-cp-go>Or see your hot tubs first</a></form></div>';
+      var f = $('.yh-cp form');
+      f.addEventListener('submit', function (e) { e.preventDefault(); cpSend(f); });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-cp-go]'), function (a) {
+      a.addEventListener('click', function (e) { e.preventDefault(); $('.yh-pick').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    });
+  }
+  function cpSend(f) {
+    var fn = f.first.value.trim(), em = f.email.value.trim(), ph = f.phone.value.trim(), er = $('.yh-cp-err'), btn = f.querySelector('button');
+    er.textContent = '';
+    if (!fn) return (er.textContent = 'Add your first name so the coupon is registered to you.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = 'Add your email so we can send you your code.');
+    if (ph && ph.replace(/\D/g, '').length < 10) return (er.textContent = 'Add your phone number with the area code, or leave it blank.');
+    btn.disabled = true; btn.textContent = 'Registering…';
+    var a = JSON.parse(JSON.stringify(M.answers || {}));
+    if (!/^(presentation|finder|landing)/.test(a.source || '')) a.source = 'finder';
+    if (chosen) a.build_model = T[chosen].name;
+    if (colour) a.build_colour = colour;
+    a.picks = picks.slice(0, 2);
+    var rd = JSON.parse(JSON.stringify(M.readable || {}));
+    rd['Registered by'] = 'The coupon box on Your hot tub' + (ph ? ', wants a call' : '');
+    fetch(LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      first_name: fn.split(/\s+/)[0].slice(0, 60), last_name: fn.split(/\s+/).slice(1).join(' ').slice(0, 60), email: em.slice(0, 160), phone: ph.slice(0, 40),
+      email_ok: true, answers: a, readable: rd, picks: picks.slice(0, 2), recommendation: String(M.recommendation || '').slice(0, 500), meet: '', visit: '' }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.coupon) throw new Error(j.error || 'failed'); return j; }); })
+      .then(function (j) {
+        M.coupon = j.coupon; M.first = fn.split(/\s+/)[0]; first = M.first; save();
+        try { if (window.fbq) fbq('track', 'Lead', { content_name: 'Coupon box' }); } catch (e) {}
+        cpBox(); build(); tell();
+        try { if (window.AZNoah && window.AZNoah.back) window.AZNoah.back('You got your $500 coupon, ' + first + ', perfect! It’s on its way to your inbox, and Shaun will give you a call.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
+      })
+      .catch(function (e) { btn.disabled = false; btn.textContent = 'Register my $500 coupon'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + 'It didn’t go through. Try again, or call or text 236-304-4424.'; });
+  }
+
+  hero(); cpBox(); two(); build(); noah();
   // From a model page's "Customize" button: straight to the builder.
   if (q.get('build') && chosen) setTimeout(function () { $('#build').scrollIntoView({ block: 'start' }); }, 400);
   fetch(API).then(function (r) { return r.json(); }).then(function (j) {

@@ -1001,6 +1001,7 @@ def build_yours():
 <p class="lede" id="yhLede">Two hot tubs picked from your answers. Choose the one you see in your backyard, then build it.</p>
 <div id="yhCoupon"></div>
 </div></section>
+<section class="yh-cp-sec" id="yhCp" hidden><div class="wrap" id="yhCpIn"></div></section>
 <section class="yh-pick"><div class="wrap"><div class="yh-two" id="yhTwo"></div><div id="yhDiff"></div></div></section>
 <section class="yh-build" id="build" hidden><div class="wrap" id="yhBuild"></div></section>
 <section class="yh-none" id="yhNone" hidden><div class="wrap center">

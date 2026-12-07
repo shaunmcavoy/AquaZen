@@ -111,7 +111,9 @@ Deno.serve(async (req) => {
   // code toward any Series Two or Series Three hot tub. Hot tub leads only (the presentation never asks swim spa / mini pool).
   const src = String((answers as Record<string, unknown>).source ?? "");
   // The coupon: everyone who sends it at the end of the presentation, and anyone Noah registers in the builder (Find your Zen page too).
-  const wantsCoupon = src.startsWith("presentation") || String(b.readable?.["Registered by"] ?? "").startsWith("Noah");
+  const regBy = String(b.readable?.["Registered by"] ?? "");
+  // ...and anyone who registers it in the coupon box on Your hot tub (Shaun, Dec 6, 2026).
+  const wantsCoupon = src.startsWith("presentation") || regBy.startsWith("Noah") || regBy.startsWith("The coupon box");
   const base = (first.normalize("NFD").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 8)) ||
     Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
   const lead = {
@@ -167,7 +169,7 @@ Deno.serve(async (req) => {
   const wants = phoneFirst ? "A phone call first"
     : emailFirst ? "An email first"
     : meet === "home" ? (visit ? `In-home consultation on ${visit}` : "In-home consultation, call to pick a day")
-    : String(b.readable?.["Registered by"] ?? "").startsWith("Noah") ? "Coupon registered by Noah in the builder" : "Not asked yet: on the call, offer an in-home consultation or a call first";
+    : regBy.startsWith("Noah") ? "Coupon registered by Noah in the builder" : regBy.startsWith("The coupon box") ? (phone ? "Registered the $500 coupon on Your hot tub and wants a call" : "Registered the $500 coupon on Your hot tub (email only)") : "Not asked yet: on the call, offer an in-home consultation or a call first";
   const todo = emailFirst
     ? (emailOk ? `Email ${who} their two matches and answer their questions.` : `They asked for email but gave only a phone number. Call ${who}.`)
     : phoneFirst
@@ -217,7 +219,7 @@ ${pk.length === 2 ? `<p style="margin:0 0 10px;font-weight:700">The two hot tubs
   const customer = shell(`
 <h1 style="font-size:24px;margin:0 0 16px">Thank you${first ? `, ${esc(first)}` : ""}.</h1>
 <p style="margin:0 0 14px">${emailFirst ? "I've got your answers. Your two matches are below, and I'll follow up by email to answer any questions you have, which means you can take your time." : `I've got your answers, and I'll ${phoneOk ? "call" : "email"} you${bestTime && bestTime !== "Any time" ? ` in the ${esc(bestTime.toLowerCase())}` : ""} ${visit ? `to confirm a time for your in-home consultation on ${esc(visit)}` : phoneFirst ? "to talk it through" : "to set up your in-home consultation"}.`}</p>
-${coupon ? `<p style="margin:0 0 12px">And here's your thank-you for giving us 8 minutes: $500 off any Series Two or Series Three hot tub, on top of the Founding Owner Offer.</p>${couponHtml(coupon)}` : ""}
+${coupon ? `<p style="margin:0 0 12px">${src.startsWith("presentation") ? "And here's your thank-you for giving us 8 minutes" : "And here's your thank-you for finding your Zen"}: $500 off any Series Two or Series Three hot tub, on top of the Founding Owner Offer. It never expires.${phone ? " I'll give you a call to answer your questions." : ""}</p>${couponHtml(coupon)}` : ""}
 ${coupon && pk.length && b.readable && b.readable["Registered by"] ? `<p style="margin:0 0 18px"><a href="${SITE}/your-hot-tub/?m=${pk.join(",")}${coupon ? `&c=${encodeURIComponent(coupon)}` : ""}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Back to building yours</a></p>` : ""}
 ${picksHtml}
 <p style="margin:0 0 14px">Here's why I start with questions instead of a sales pitch. The reason people want a hot tub is they actually want a place of peace: twenty minutes a night where the phones stay inside and you can actually breathe and talk to the people you love. The right hot tub is the one built for exactly how you'll use it.</p>
