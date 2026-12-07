@@ -33,7 +33,7 @@
       ] },
     { id: 'size', title: 'What size do you think you want?',
       sub: "Go with your gut. Each seat is a different massage, so this helps us match the layout, not just the head count.",
-      type: 'single', showIf: function () { return embedded; }, options: [
+      type: 'single', showIf: function (a) { return embedded || toTubs(a); }, options: [
         { v: 'small', l: 'Small', d: 'Cozy, about 3 seats' },
         { v: 'medium', l: 'Medium', d: 'About 5 to 6 seats' },
         { v: 'large', l: 'Large', d: '7 seats, room for everyone' },
@@ -48,7 +48,7 @@
       ] },
     { id: 'spot', title: 'Do you have a spot picked out for your hot tub?',
       sub: "Either way is fine. It tells us how much help you'd like finding the right spot, and how we'll get it there.",
-      type: 'single', showIf: function () { return embedded; }, options: [
+      type: 'single', showIf: function (a) { return embedded || toTubs(a); }, options: [
         { v: 'yes', l: 'Yes, I know exactly where it goes' },
         { v: 'ideas', l: 'I have a couple of ideas' },
         { v: 'no', l: 'Not yet', d: "We'll find the best spot together" }
@@ -131,7 +131,9 @@
   // (Shaun, Dec 5, 2026: "9 is too long, 3 is too short"): how many people, what size, lounger or not, a spot picked out,
   // how long they've wanted one, then where to send their two matches (a phone number OR an email).
   // The other questions (full: true) are for the stand-alone page; Shaun covers them on the call.
-  function visible() { return STEPS.filter(function (s) { return (!embedded || !s.full) && (!s.showIf || s.showIf(answers)); }); }
+  // The Find your Zen page asks hot tub shoppers the same five questions as the presentation (Shaun, Dec 6, 2026);
+  // the longer set (full: true) is only for swim spas and mini pools, which still send the contact form.
+  function visible() { return STEPS.filter(function (s) { return (!s.full || (!embedded && !toTubs(answers))) && (!s.showIf || s.showIf(answers)); }); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   // On the presentation: tell Shaun's numbers how far into Find your Zen they got
