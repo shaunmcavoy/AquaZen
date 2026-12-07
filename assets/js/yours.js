@@ -224,7 +224,7 @@
       '<div class="yh-row save"><span>You save</span><span>' + money(value - total) + '</span></div>' +
       '<p class="yh-note">Plus GST and PST, about ' + money(total * 1.12) + ' in total.</p></div>';
     if (!coupon && !isSeries1(chosen)) {
-      h += '<div class="yh-reg"><div class="yh-reg-l"><b>Register for $500 off</b><span>' + (/^finder/.test((M.answers || {}).source || '') ? 'Our thank-you for finding your Zen.' : 'A thank-you for watching.') + ' Noah registers it for you and emails you the code. It takes about 30 seconds.</span></div>' +
+      h += '<div class="yh-reg"><div class="yh-reg-l"><b>Register for $500 off</b><span>' + (/^presentation/.test((M.answers || {}).source || '') ? 'A thank-you for watching.' : 'Our thank-you for finding your Zen.') + ' Noah registers it to you and emails you the code, and Shaun gives you a call to answer your questions. It never expires.</span></div>' +
         '<button type="button" class="pill yh-reg-b">Register for $500 off</button></div>';
     }
     h += '</div>';
