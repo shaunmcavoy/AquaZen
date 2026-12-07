@@ -48,6 +48,16 @@ a{color:inherit}
 .nav{position:sticky;top:0;z-index:50;background:rgba(0,0,0,.72);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(255,255,255,.08)}
 .nav-in{width:min(1080px,100% - 32px);margin-inline:auto;height:52px;display:flex;align-items:center;gap:24px}
 .nav-logo img{width:96px;height:auto}
+/* The wordmark in the sunset gradient, like 'Your Zen is calling.' (Shaun, Dec 7, 2026): the logo image is the mask. */
+.nav-logo{display:inline-block;line-height:0;background:var(--sunset);-webkit-mask:url(/assets/img/logo-word.png) center/contain no-repeat;mask:url(/assets/img/logo-word.png) center/contain no-repeat}
+.nav-logo img{opacity:0}
+/* Each menu item in a colour from the logo stripes (Shaun, Dec 7, 2026), slightly lifted so it reads on black. */
+.nav-links > :nth-child(1){color:#ef5f5c}
+.nav-links > :nth-child(2){color:var(--orange)}
+.nav-links > :nth-child(3){color:var(--yellow)}
+.nav-links > :nth-child(4){color:#7fc0a2}
+.nav-links > :nth-child(5){color:#55a896}
+.nav-links > a:hover,.nav-links > .nav-drop:hover,.nav-links > .nav-drop[aria-expanded="true"]{color:#fff}
 .nav-links{display:flex;gap:28px;margin-left:auto;font-size:13px}
 .nav-links a{text-decoration:none;color:#d2d2d7}
 .nav-links a:hover{color:var(--paper)}
