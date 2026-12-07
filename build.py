@@ -89,7 +89,7 @@ def header():
       {swim_cols}
       <div class="mega-col mega-side">
         {promo("solara-quarter", "All swim spas", "Six swim spas, 14 to 19 ft. Swim, train and soak.", "/swim-spas/")}
-        <a class="mega-zen" href="/find-your-zen/">Not sure? Find your Zen</a>
+        <a class="mega-zen" href="/find-your-zen/">Not sure? Find my hot tub</a>
       </div>
     </div>
   </div>
@@ -105,7 +105,7 @@ def header():
       <a href="/about-us/">About us</a>
       <a class="nav-signin" href="/login/">Sign in</a>
     </nav>
-    <a class="pill pill-sm" href="/find-your-zen/">Find your Zen</a>
+    <a class="pill pill-sm" href="/find-your-zen/">Find my hot tub</a>
     <button class="nav-burger" type="button" aria-expanded="false" aria-controls="mmenu" aria-label="Open menu"><span></span><span></span></button>
   </div>
   <div class="mega" id="mega-tubs" hidden>
@@ -113,7 +113,7 @@ def header():
       {tub_cols}
       <div class="mega-col mega-side">
         {promo("cove-quarter", "All hot tubs", "Thirteen tubs, three series. Compare them all.", "/hot-tubs/")}
-        <a class="mega-zen" href="/find-your-zen/">Not sure? Find your Zen</a>
+        <a class="mega-zen" href="/find-your-zen/">Not sure? Find my hot tub</a>
       </div>
     </div>
   </div>
@@ -124,7 +124,7 @@ def header():
     <a href="/how-we-deliver-zen/">How we deliver Zen</a>
     <a href="/about-us/">About us</a>
     <a href="/login/">Sign in <span class="mmenu-sub">Customers and staff</span></a>
-    <a class="pill" href="/find-your-zen/">Find your Zen</a>
+    <a class="pill" href="/find-your-zen/">Find my hot tub</a>
     <a class="mmenu-call" href="tel:+12363044424">Call or text 236-304-4424</a>
   </div>
 </header>
@@ -251,7 +251,7 @@ FOOT = """
     <img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
     <h2 id="fz-title" class="display sunset">Find your Zen.</h2>
     <p class="lede">Not sure which one is right? Five quick questions and you&rsquo;ll see the two hot tubs that fit you best, with why. Then build yours, with your colour and your price. No pressure, no rush.</p>
-    <div class="hero-ctas"><a class="pill" href="{fz}">Find your Zen</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
+    <div class="hero-ctas"><a class="pill" href="{fz}">Find my hot tub</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
   </div>
 </section>
 </main>
@@ -395,7 +395,7 @@ def build_series(s, models=MODELS, base=None, crumbs=None, kind="tub"):
 <section class="picks-sec" id="models">
   <div class="wrap center"><h2 class="h2">Choose your {e(s['name'])}.</h2><p class="picks-lede">Tap any {noun} for the full details, photos and specs.</p></div>
   <div class="wrap picks picks-{len(ms)}">{picks}</div>
-  <div class="wrap center picks-help"><p>Not sure which one fits? Answer a few quick questions and we&rsquo;ll help you find the perfect model.</p><a class="pill pill-dark" href="/find-your-zen/">Find your Zen</a>{f'<a class="link" href="/your-hot-tub/?m={",".join(s["models"][:2])}">Or compare two side by side</a>' if s['models'][0] in MODELS else ''}</div>
+  <div class="wrap center picks-help"><p>Not sure which one fits? Answer a few quick questions and we&rsquo;ll help you find the perfect model.</p><a class="pill pill-dark" href="/find-your-zen/">Find my {noun}</a>{f'<a class="link" href="/your-hot-tub/?m={",".join(s["models"][:2])}">Or compare two side by side</a>' if s['models'][0] in MODELS else ''}</div>
 </section>
 
 <section class="highlights">
@@ -482,7 +482,7 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
     <p class="m-tag">{e(m['tag'])}</p>
     {f'<p class="stock-note">{e(STOCK_NOTE[m.get("series")])}</p>' if m.get("series") in STOCK_NOTE else ""}
     <p class="zen-price zp-hero" data-price="{pkey(kind, m['name'])}" hidden></p>
-    <div class="hero-ctas">{f'<a class="pill" href="/your-hot-tub/?m={k}&amp;build=1">Customize the {e(m["name"])}</a><a class="link" href="/your-hot-tub/?m={k}&amp;compare=1">Compare it</a>' if kind == "tub" else f'<a class="pill" href="/find-your-zen/?model={k}">Find your Zen</a>'}<a class="link" href="#specs">Tech specs</a></div>
+    <div class="hero-ctas">{f'<a class="pill" href="/your-hot-tub/?m={k}&amp;build=1">Customize the {e(m["name"])}</a><a class="link" href="/your-hot-tub/?m={k}&amp;compare=1">Compare it</a>' if kind == "tub" else f'<a class="pill" href="/find-your-zen/?model={k}">Find my swim spa</a>'}<a class="link" href="#specs">Tech specs</a></div>
   </div>
   <div class="tilt" data-tilt><img src="{IMG}{photos[0]}.webp" alt="The {e(m['name'])} {noun}" fetchpriority="high"></div>
 </section>
@@ -1007,7 +1007,7 @@ def build_yours():
 <section class="yh-none" id="yhNone" hidden><div class="wrap center">
 <h1 class="display">Let&rsquo;s find yours first.</h1>
 <p class="lede">Answer a few quick questions and we&rsquo;ll show you the two hot tubs that fit you best.</p>
-<div class="hero-ctas"><a class="pill" href="/find-your-zen/">Find your Zen</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
+<div class="hero-ctas"><a class="pill" href="/find-your-zen/">Find my hot tub</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
 </div></section>
 <script>window.AZ_YH=""" + json.dumps(data) + """;</script>
 <script src="/assets/js/yours.js" defer></script>

@@ -561,6 +561,16 @@
   });
 
   render(false);
+  // The stand-alone Find your Zen page: count each visit (site_visits src 'fzpage') so we can see whether people use it.
+  if (!embedded) {
+    try {
+      var fv = localStorage.getItem('azVid');
+      if (!fv) { fv = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('azVid', fv); }
+      fetch('https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/track_visit', { method: 'POST', keepalive: true,
+        headers: { apikey: 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_vid: fv, p_src: 'fzpage', p_page: '/find-your-zen/' + (cameFrom ? cameFrom.slice(0, 40) + '/' : ''), p_seconds: 0 }) }).catch(function () {});
+    } catch (e) {}
+  }
   // Landing page: count the visit (src zl-<from>) so it can be compared with the presentation,
   // and step 1 once the questions are on screen.
   if (landing) {

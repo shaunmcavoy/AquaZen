@@ -85,7 +85,7 @@
   var href = src ? src.getAttribute('href') : '/find-your-zen/';
   var bar = document.createElement('div');
   bar.className = 'zen-float';
-  bar.innerHTML = '<a href="' + href + '"><span class="zf-mark" aria-hidden="true"></span><span class="zf-text"><b>Find your Zen</b><small>We&rsquo;ll help you find the perfect model</small></span><span class="zf-go" aria-hidden="true">Start</span></a>';
+  bar.innerHTML = '<a href="' + href + '"><span class="zf-mark" aria-hidden="true"></span><span class="zf-text"><b>Find my hot tub</b><small>Five quick questions. Your two, with your price.</small></span><span class="zf-go" aria-hidden="true">Start</span></a>';
   document.body.appendChild(bar);
   var finds = Array.prototype.slice.call(document.querySelectorAll('.find, .home-welcome'));
   var inView = 0;
@@ -130,4 +130,20 @@
   document.addEventListener('visibilitychange', function () { tick(); if (document.visibilityState === 'hidden') send(); });
   window.addEventListener('pagehide', function () { tick(); send(); });
   setInterval(function () { tick(); }, 5000);
+})();
+
+/* Find my hot tub taps (Dec 6, 2026, Shaun: does anyone use it?): every tap on a link to /find-your-zen/ is counted
+   anonymously in site_visits as src 'fzbtn', page '/<where>/<page they were on>' (where: nav, float, section, page). */
+(function () {
+  if (!window.fetch) return;
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href*="find-your-zen"]');
+    if (!a) return;
+    var where = a.closest('header, .nav, .mega') ? 'nav' : a.closest('.zen-float') ? 'float' : a.closest('.find, .picks-help') ? 'section' : 'page';
+    var vid;
+    try { vid = localStorage.getItem('azVid'); if (!vid) { vid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('azVid', vid); } } catch (x) { return; }
+    try { fetch('https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/track_visit', { method: 'POST', keepalive: true,
+      headers: { apikey: 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_vid: vid, p_src: 'fzbtn', p_page: ('/' + where + location.pathname).slice(0, 100), p_seconds: 0 }) }).catch(function () {}); } catch (x) {}
+  }, true);
 })();
