@@ -1392,3 +1392,11 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .pill.zl-ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.7)}
 .pill.zl-ghost:hover{background:rgba(255,255,255,.12)}
 .zl-find .hz-phone{line-height:1.7}
+
+/* The opening breath (Dec 7, 2026): a soft circle in the logo's colours, one slow breath in and out */
+.hz-breath{width:min(46vw,220px);aspect-ratio:1;margin:0 auto 34px;position:relative}
+.hz-breath span{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(197,207,153,.55),rgba(240,191,51,.28) 55%,rgba(202,52,50,.12) 75%,transparent 76%);box-shadow:0 0 60px rgba(240,191,51,.25);transform:scale(.5);animation:hzBreath 3.6s ease-in-out infinite}
+@keyframes hzBreath{0%{transform:scale(.5);opacity:.6}45%{transform:scale(1);opacity:1}55%{transform:scale(1);opacity:1}100%{transform:scale(.5);opacity:.6}}
+.hz-breath-say{text-align:center}
+.hz-breath-say span{display:block;color:#a1a1a6;font-weight:500}
+@media (prefers-reduced-motion:reduce){.hz-breath span{animation:none;transform:scale(.8)}}

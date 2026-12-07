@@ -973,7 +973,7 @@ def build_story():
 <section class="story-why"><div class="wrap narrow center">
 <h2 class="h2">Aqua and Zen. You need both.</h2>
 <p class="lede">The best hot tub in the world doesn&rsquo;t help if you never get in it, and the best intentions don&rsquo;t help if the water&rsquo;s a chore. Shaun makes sure your hot tub is built right from day one. Tovi makes sure it becomes the place you go to breathe. Together, that&rsquo;s your Zen.</p>
-<div class="hero-ctas"><a class="pill" href="/how-we-deliver-zen/">Play the 8-minute presentation</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
+<div class="hero-ctas"><a class="pill" href="/how-we-deliver-zen/">Play the 5-minute presentation</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
 </div></section>
 """
     page += FOOT.format(fz="/find-your-zen/")
@@ -1021,7 +1021,7 @@ def build_zen():
     """/zen/ (Dec 6, 2026, Shaun): the ad landing page. It picks up the video's message (your phone can have the night off,
     too many hot tubs never give you that, I started AquaZen to change that), shows how in three "which means" lines,
     the Founding Owner Offer with real Series Two and Three prices, then the five Find your Zen questions straight away,
-    which open Your hot tub. The 8-minute presentation stays one tap away. Visits count in pres_runs as src zl-<from>."""
+    which open Your hot tub. The 5-minute presentation stays one tap away. Visits count in pres_runs as src zl-<from>."""
     two = next(x for x in SERIES if x["slug"] == "series-two")["models"]
     three = next(x for x in SERIES if x["slug"] == "series-three")["models"]
     page = head("Come back to each other | AquaZen", "Warm water, soft light and the person you love beside you. A place of peace and rejuvenation at home, every night. See the two AquaSolus hot tubs that fit you, with your price.")
@@ -1030,7 +1030,7 @@ def build_zen():
 <p class="zl-eye">Your Zen is calling</p>
 <h1 class="display zl-h1">Come back to<br>each other.</h1>
 <p class="lede">Warm water, soft light and the stars overhead. The person you love beside you, and nowhere else to be. A place of peace in your own backyard, where the day melts away and you step out rejuvenated, every night.</p>
-<div class="hero-ctas zl-choose"><a class="pill" href="#finder" data-zl-go>Find my hot tub</a><a class="pill zl-ghost" href="/how-we-deliver-zen/?from=zl">Watch the 8-minute presentation</a></div>
+<div class="hero-ctas zl-choose"><a class="pill" href="#finder" data-zl-go>Find my hot tub</a><a class="pill zl-ghost" href="/how-we-deliver-zen/?from=zl">Watch the 5-minute presentation</a></div>
 <p class="zl-small">Your choice: five quick questions to see your two hot tubs and your price, or the whole story first.</p>
 </div></section>
 
@@ -1091,7 +1091,7 @@ def build_zen():
 </form>
 <noscript><p class="finder-noscript">Find your Zen needs JavaScript. You can also call or text us at 236-304-4424 or email shaun@aquazen.ca.</p></noscript>
 </div>
-<p class="hz-phone center">Rather see the whole story first? <a href="/how-we-deliver-zen/?from=zl">Watch the 8-minute presentation</a>.<br>Rather talk it through? Call or text <a href="tel:+12363044424">236-304-4424</a>, or <a href="#" data-noah-skip>ask Noah</a>.</p>
+<p class="hz-phone center">Rather see the whole story first? <a href="/how-we-deliver-zen/?from=zl">Watch the 5-minute presentation</a>.<br>Rather talk it through? Call or text <a href="tel:+12363044424">236-304-4424</a>, or <a href="#" data-noah-skip>ask Noah</a>.</p>
 </section>
 <script>
 (function () {

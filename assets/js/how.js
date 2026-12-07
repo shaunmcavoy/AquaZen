@@ -26,7 +26,7 @@
       qc.classList.add('hz-quick');
       var qe = $(qc, '.hz-cover-eye'); if (qe) qe.textContent = 'You saw the video. Here\u2019s the whole story.';
       var qs = $(qc, '.hz-start'); if (qs) qs.innerHTML = '<span class="i-play" aria-hidden="true"></span>Play';
-      var qn = $(qc, '.hz-cover-note'); if (qn) qn.textContent = 'Narrated, about 8 minutes. Tap Play and sit back. Pause any time.';
+      var qn = $(qc, '.hz-cover-note'); if (qn) qn.textContent = 'Narrated, about 5 minutes. Tap Play and sit back. Pause any time.';
     }
   }
   var go = function (sel) {
