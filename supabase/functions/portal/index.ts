@@ -291,12 +291,14 @@ ${payWhy(sale, payLink)}
     const { data: rep } = await db.from("profiles").select("email").eq("id", sale.salesperson_id).single();
     const { data: admins } = await db.from("profiles").select("email").eq("role", "admin").eq("active", true);
     const to = [...new Set([rep?.email, ...(admins ?? []).map((a) => a.email)].filter(Boolean))] as string[];
+    const webOrder = !sale.rep_signature_path && sale.rep_name === "AquaZen" && method === "online";
     if (to.length) await sendEmail({
-      from: FROM, to, subject: `Signed: agreement #${sale.number}, ${c.name}`,
+      from: FROM, to, subject: webOrder ? `Online order signed: agreement #${sale.number}, ${c.name}. Secure it, then countersign` : `Signed: agreement #${sale.number}, ${c.name}`,
       html: emailShell({ preheader: `${c.name} signed agreement #${sale.number}.`, body:
         `<p>${escapeHtml(c.name)} ${method === "paper" ? "signed on paper:" : "just signed"} agreement #${sale.number} for the ${escapeHtml(what)}. Total ${money(sale.total)}. They agreed to pay ${pt.full ? "in full" : `a deposit of ${money(sale.deposit)}`} ${pt.how}.</p>
 ${Number(sale.deposit) > 0 ? `<p><b>Payment isn't in yet.</b> You'll get a separate "${pt.full ? "Paid in full" : "Deposit paid"}" email the moment their card payment goes through. Until then, don't order from the manufacturer. If their card is declined, you'll get an email about that too.</p>` : ""}
 <p>Delivery window: <b>${escapeHtml(windowLabel(sale.delivery_window) || "not chosen")}</b>.</p><p>They've been sent their signed copy, how to get their spot ready and a link to their portal.</p>
+${webOrder ? `<p style="background:#fffaf0;border:2px solid #f0bf33;border-radius:10px;padding:12px 14px"><b>This one came in online, so it needs your signature.</b> Once payment is in, secure their hot tub with AquaSolus, then open the order and countersign. They'll get the agreement signed by both of you and an email that their hot tub is ordered and theirs.</p>` : ""}
 ${Number(sale.deposit) > 0 && !payLink ? `<p style="background:#fff4e5;border-radius:10px;padding:12px 14px"><b>No pay link went to the customer.</b> ${escapeHtml(invoiceProblem || "The pay link couldn't be created.")} Once that's sorted, open the sale and tap "Email pay link to customer".</p>` : ""}${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open in staff portal")}` }),
       attachments: [{ filename: `Agreement #${sale.number}.pdf`, content: toBase64(pdfBytes) }],
     });
@@ -871,8 +873,9 @@ ${button(portal, "Open my portal")}
     const { data: rep } = await db.from("profiles").select("email").eq("id", sale.salesperson_id ?? "").maybeSingle();
     const { data: admins } = await db.from("profiles").select("email").eq("role", "admin").eq("active", true);
     const to = [...new Set([rep?.email, ...(admins ?? []).map((a) => a.email)].filter(Boolean))] as string[];
-    if (to.length) await sendEmail({ from: FROM, to, subject: `${pt.full ? "Paid in full" : "Deposit paid"}: agreement #${sale.number}, ${c.name}`,
-      html: emailShell({ preheader: `${pt.received}.`, body: `<p>${escapeHtml(c.name)} paid ${pt.full ? "in full" : "the deposit"} (${money(sale.deposit)}) on agreement #${sale.number}. Time to place the order with AquaSolus.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open in staff portal")}` }) });
+    const webOrder = !sale.rep_signature_path && sale.rep_name === "AquaZen";
+    if (to.length) await sendEmail({ from: FROM, to, subject: `${pt.full ? "Paid in full" : "Deposit paid"}: agreement #${sale.number}, ${c.name}${webOrder ? ". Secure it, then countersign" : ""}`,
+      html: emailShell({ preheader: `${pt.received}.`, body: `<p>${escapeHtml(c.name)} paid ${pt.full ? "in full" : "the deposit"} (${money(sale.deposit)}) on agreement #${sale.number}. Time to place the order with AquaSolus.</p>${webOrder ? `<p style="background:#fffaf0;border:2px solid #f0bf33;border-radius:10px;padding:12px 14px"><b>Online order: your turn.</b> Secure their ${escapeHtml(sale.tub_model || "hot tub")}${sale.shell_colour ? ` in ${escapeHtml(sale.shell_colour)}` : ""} with AquaSolus, then open the order and countersign. They'll get the agreement signed by both of you and an email that their hot tub is ordered and theirs.</p>` : ""}${button(`${SITE_URL}/staff/#sale-${sale.id}`, webOrder ? "Open and countersign" : "Open in staff portal")}` }) });
   } catch (e) { console.error("paid email staff", sale.number, e); }
   return true;
 }
@@ -3493,6 +3496,58 @@ async function route_noah_admin(req: Request): Promise<Response> {
   });
 }
 
+// Countersign an online order (Dec 6, 2026, Shaun): once he's secured the hot tub with AquaSolus, an admin signs; the
+// agreement is rebuilt with both signatures and the customer gets it with "your hot tub is ordered and it's yours".
+async function route_countersign(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me || me.profile.role !== "admin") return jsonAuth(req, { error: "Only an admin can countersign." }, 403);
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  const { data: sale } = await db.from("sales").select("*, customers(*)").eq("id", String(b.sale_id ?? "")).maybeSingle();
+  if (!sale) return jsonAuth(req, { error: "Sale not found." }, 404);
+  if (sale.rep_name !== "AquaZen" || sale.signing_method === "paper") return jsonAuth(req, { error: "Only online orders are countersigned here." }, 400);
+  if (sale.rep_signature_path) return jsonAuth(req, { error: "This agreement is already signed by AquaZen." }, 400);
+  if (!sale.customer_signed_at || !sale.customer_signature_path) return jsonAuth(req, { error: "The customer hasn't signed yet." }, 400);
+  const sig = dataUrlToBytes(String(b.rep_signature ?? ""));
+  if (!sig) return jsonAuth(req, { error: "Please sign in the box first." }, 400);
+  const path = `${sale.id}/rep-signature.png`;
+  const up = await db.storage.from("agreements").upload(path, sig, { contentType: "image/png", upsert: true });
+  if (up.error) return jsonAuth(req, { error: "Couldn't save the signature. Try again." }, 500);
+  const now = new Date().toISOString();
+  const repName = me.profile.full_name || me.profile.email;
+  const custSig = new Uint8Array(await (await db.storage.from("agreements").download(sale.customer_signature_path)).data!.arrayBuffer());
+  const { data: terms } = await db.from("agreement_terms").select("*").eq("version", sale.terms_version).single();
+  const c = sale.customers;
+  const signed = { ...sale, rep_name: repName, rep_signed_at: now };
+  const pdfBytes = await buildAgreementPdf({ sale: signed, customer: c, terms, repSig: sig, custSig });
+  const pdfPath = `${sale.id}/agreement-${sale.number}-countersigned.pdf`;
+  await db.storage.from("agreements").upload(pdfPath, pdfBytes, { contentType: "application/pdf", upsert: true });
+  const hash = await sha256Hex(pdfBytes);
+  const { error } = await db.from("sales").update({ rep_signature_path: path, rep_signed_at: now, rep_name: repName, agreement_pdf_path: pdfPath, agreement_sha256: hash }).eq("id", sale.id);
+  if (error) return jsonAuth(req, { error: "Couldn't save the countersigned agreement." }, 500);
+  await logEvent(sale.id, "countersigned", me.user.id, { sha256: hash, customer_pdf: sale.agreement_pdf_path });
+  const first = firstNameOf(c.name);
+  const what = `AquaSolus ${sale.tub_model || "hot tub"}${sale.shell_colour ? ` in ${sale.shell_colour}` : ""}`;
+  try {
+    await sendEmail({
+      from: FROM, to: c.email, reply_to: REPLY_TO,
+      subject: `It's official, ${first}. Your Zen is secured.`,
+      html: emailShell({ preheader: `Your ${what} is ordered and it's yours. Here's your agreement, signed by both of us.`, body:
+        `<p>Hi ${escapeHtml(first)},</p>
+<p>Great news: your <b>${escapeHtml(what)}</b> is ordered and set aside with your name on it. It's securely yours, which means nobody else can buy it out from under you, even with every dealer in North America drawing from the same stock.</p>
+<p>I've signed your agreement too, so it's now signed by both of us. Your copy is attached for your records.</p>
+<p><b>What happens next:</b> I'll call to confirm your delivery day${sale.delivery_window ? ` in the window you picked (${escapeHtml(windowLabel(sale.delivery_window))})` : ""}. In the meantime, your pre-delivery guide shows how to get your spot ready, so delivery day goes smoothly.</p>
+${button(`${SITE_URL}/assets/docs/aquazen-pre-delivery-guide.pdf`, "Open your pre-delivery guide")}
+<p>Thank you for choosing AquaZen. Your Zen Time is almost here.</p>
+<p>Shaun<br>AquaZen, Burnaby, BC<br>236-304-4424</p>`,
+      }),
+      attachments: [{ filename: `Agreement #${sale.number} (signed by both).pdf`, content: toBase64(pdfBytes) }],
+    });
+  } catch (e) { console.error("countersign email", e); }
+  return jsonAuth(req, { ok: true });
+}
+
 // "Only N left" (Dec 6, 2026, Shaun): once a day, Noah emails anyone who registered a coupon while building a model and
 // colour that's now under 3 in stock across North America (the real number from the stock table), once per model and
 // colour, at least 12 hours after they registered, and not if they've already bought. pg_cron posts with x-cron-secret.
@@ -3653,7 +3708,7 @@ const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "qb-status": route_qb_status, "qb-connect": route_qb_connect, "qb-callback": route_qb_callback,
   "deliveries": route_deliveries, "delivery-record": route_delivery_record, "portal-details": route_portal_details,
   "service-request": route_service_request, "service-list": route_service_list, "service-update": route_service_update,
-  "web-order": route_web_order, "stock-alerts": route_stock_alerts, "pay": route_pay, "pay-link": route_pay_link, "stripe-webhook": route_stripe_webhook, "stripe-setup": route_stripe_setup,
+  "web-order": route_web_order, "countersign": route_countersign, "stock-alerts": route_stock_alerts, "pay": route_pay, "pay-link": route_pay_link, "stripe-webhook": route_stripe_webhook, "stripe-setup": route_stripe_setup,
   "qb-settings": route_qb_settings, "qb-invoice": route_qb_invoice, "qb-balance-invoice": route_qb_balance_invoice, "qb-sync": route_qb_sync,
 };
 Deno.serve(async (req) => {

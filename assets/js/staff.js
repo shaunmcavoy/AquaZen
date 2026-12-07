@@ -419,7 +419,7 @@
       }
       if (current.agreement_pdf_path) {
         $('#donePanel').hidden = false;
-        renderDeposit(); renderProgress();
+        renderCountersign(); renderDeposit(); renderProgress();
         $('#doneText').textContent = (current.signing_method === 'paper'
           ? 'Signed on paper, recorded ' + AZ.dateTime(current.customer_signed_at) + '. '
           : (current.customer_typed_name || 'The customer') + ' signed on ' + AZ.dateTime(current.customer_signed_at) + '. ') +
@@ -691,6 +691,34 @@
       .catch(function (err) { m.textContent = err.message; })
       .finally(function () { btn.disabled = false; });
   });
+
+  // ---------- Countersign an online order (Dec 6, 2026, Shaun) ----------
+  // Online orders reach the customer without a rep signature. Once the hot tub is secured with AquaSolus, an admin signs
+  // here; the agreement is rebuilt with both signatures and the customer is emailed that their hot tub is ordered and theirs.
+  var csPad = null;
+  function renderCountersign() {
+    var box = $('#countersignBox'), s = current;
+    if (!box) return;
+    var online = !s.rep_signature_path && s.rep_name === 'AquaZen' && s.signing_method !== 'paper' && ['signed', 'deposit_paid', 'delivery_scheduled', 'delivered'].indexOf(s.status) >= 0;
+    if (!online) { box.innerHTML = ''; csPad = null; return; }
+    var paid = !!s.deposit_paid_at || s.status !== 'signed';
+    box.innerHTML = '<div class="cs-card"><h3>Countersign this online order</h3>' +
+      '<p>' + AZ.esc(s.customers && s.customers.name || 'The customer') + ' built and signed this order online. ' +
+      (paid ? '<b>Payment is in.</b> Secure their hot tub with AquaSolus, then sign below.' : '<b>Payment isn&rsquo;t in yet.</b> Wait for the payment email, secure their hot tub with AquaSolus, then sign below.') +
+      ' They&rsquo;ll get the agreement signed by both of you and an email that their hot tub is ordered and theirs.</p>' +
+      '<div class="sigwrap"><canvas id="csSig" aria-label="Your signature"></canvas><button type="button" class="linkbtn" id="csClear">Clear</button></div>' +
+      '<div class="formactions"><button class="btn btn-ink" type="button" id="csGo">I&rsquo;ve secured the hot tub. Sign and send</button><p class="formmsg" id="csMsg"></p></div></div>';
+    csPad = AZ.signaturePad($('#csSig'));
+    $('#csClear').onclick = function () { csPad.clear(); };
+    $('#csGo').onclick = function () {
+      var m = $('#csMsg'), btn = $('#csGo');
+      if (csPad.isEmpty()) { m.textContent = 'Please sign in the box first.'; return; }
+      btn.disabled = true; m.textContent = 'Signing and sending...';
+      AZ.api('countersign', { sale_id: s.id, rep_signature: csPad.toDataURL() })
+        .then(function () { AZ.toast('Countersigned. The customer has their signed agreement.'); openSale(s.id); })
+        .catch(function (e) { m.textContent = e.message; btn.disabled = false; });
+    };
+  }
 
   // ---------- Deposit (Stripe card payment) ----------
   function renderDeposit() {
