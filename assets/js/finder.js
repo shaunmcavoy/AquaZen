@@ -111,7 +111,9 @@
 
   var answers = {};
   // Built into the end of How we deliver Zen?
-  var embedded = !!document.querySelector('main.hz #fzForm');
+  var embedded = !!document.querySelector('main.hz #fzForm, main.zl #fzForm');
+  // The ad landing page (/zen/, Dec 6, 2026): the same five questions as the presentation, straight away.
+  var landing = !!document.querySelector('main.zl #fzForm');
   var cameFrom = (function () { try { return (new URLSearchParams(location.search).get('from') || '').replace(/[^a-z]/g, '').slice(0, 20); } catch (e) { return ''; } })();
   // Came from a model page? Remember which tub caught their eye.
   var fromModel = (function () { try { return (new URLSearchParams(location.search).get('model') || '').replace(/[^a-z-]/g, '').slice(0, 30); } catch (e) { return ''; } })();
@@ -492,8 +494,8 @@
     var a = JSON.parse(JSON.stringify(answers));
     if (fromModel) a.interested_in = fromModel;
     var via = cameFrom === 'noah' ? ', sent by Noah' : cameFrom === 'fbad' ? ', from a Facebook ad (Shaun\'s video)' : cameFrom === 'fbadreel' ? ', from a Facebook ad (Tovi\'s reel)' : cameFrom ? ', from ' + cameFrom : '';
-    a.source = embedded ? 'presentation' + (cameFrom ? '_' + cameFrom : '') : 'finder' + (cameFrom ? '_' + cameFrom : '');
-    var readable = embedded ? { 'Came from': 'How we deliver Zen' + via, 'Finished the presentation': 'Yes, tapped Find mine' } : { 'Came from': 'The Find your Zen page' + via };
+    a.source = (landing ? 'landing' : embedded ? 'presentation' : 'finder') + (cameFrom ? '_' + cameFrom : '');
+    var readable = landing ? { 'Came from': 'The ad landing page (/zen/)' + via } : embedded ? { 'Came from': 'How we deliver Zen' + via, 'Finished the presentation': 'Yes, tapped Find mine' } : { 'Came from': 'The Find your Zen page' + via };
     if (fromModel) readable['Came from the model page'] = fromModel.charAt(0).toUpperCase() + fromModel.slice(1);
     visible().forEach(function (s) { if (s.type !== 'contact' && a[s.id]) readable[s.title] = labelFor(s.id, a[s.id]); });
     var pk = picks(a);
@@ -559,6 +561,23 @@
   });
 
   render(false);
+  // Landing page: count the visit (src zl-<from>) so it can be compared with the presentation,
+  // and step 1 once the questions are on screen.
+  if (landing) {
+    try {
+      var lv = localStorage.getItem('azVid');
+      if (!lv) { lv = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('azVid', lv); }
+      fetch('https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/track_pres', { method: 'POST', keepalive: true,
+        headers: { apikey: 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_vid: lv, p_src: ('zl-' + (cameFrom || 'direct')).slice(0, 30), p_furthest: 0, p_chapter: 'landing' }) })
+        .then(function () {
+          var fr = document.getElementById('finder');
+          if (!fr || !window.IntersectionObserver) return;
+          var io = new IntersectionObserver(function (es) { if (es.some(function (x) { return x.isIntersecting; })) { window.AZfzStep(1); io.disconnect(); } }, { threshold: 0.4 });
+          io.observe(fr);
+        }).catch(function () {});
+    } catch (e) {}
+  }
 })();
 
 

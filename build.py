@@ -871,14 +871,14 @@ def seo():
                             "s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');"
                             f"fbq('init','{META_PIXEL_ID}');fbq('track','PageView');</script>")
             # Noah, the website chat: at the end of the presentation, after Find your Zen, and on model pages.
-            if path in ("/", "/how-we-deliver-zen/", "/find-your-zen/", "/your-hot-tub/") or (kind and kind[0] == "model"):
+            if path in ("/", "/how-we-deliver-zen/", "/find-your-zen/", "/your-hot-tub/", "/zen/") or (kind and kind[0] == "model"):
                 import hashlib
                 v = hashlib.md5(open(os.path.join(ROOT, "assets/js/noahchat.js"), "rb").read()).hexdigest()[:8]
                 if kind and kind[0] == "model":
                     s_, k_, m_ = kind[1]
                     tags.append("<script>window.AZ_NOAH=" + json.dumps({"page": "model", "model": m_["name"], "series": s_["name"]}) + ";</script>")
                 tags.append(f'<script src="/assets/js/noahchat.js?v={v}" defer></script>')
-            if path == "/your-hot-tub/":
+            if path in ("/your-hot-tub/", "/zen/"):
                 tags.insert(0, '<meta name="robots" content="noindex">')
             tags += [f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in lds]
             tags = "\n".join(tags) + "<!-- /seo -->"
@@ -1016,6 +1016,97 @@ def build_yours():
     page += foot
     write("your-hot-tub/index.html", page)
 
+def build_zen():
+    """/zen/ (Dec 6, 2026, Shaun): the ad landing page. It picks up the video's message (your phone can have the night off,
+    too many hot tubs never give you that, I started AquaZen to change that), shows how in three "which means" lines,
+    the Founding Owner Offer with real Series Two and Three prices, then the five Find your Zen questions straight away,
+    which open Your hot tub. The 8-minute presentation stays one tap away. Visits count in pres_runs as src zl-<from>."""
+    two = next(x for x in SERIES if x["slug"] == "series-two")["models"]
+    three = next(x for x in SERIES if x["slug"] == "series-three")["models"]
+    page = head("Your phone can have the night off | AquaZen", "A place of peace at home, every night. See the two AquaSolus hot tubs that fit you, with your price, in five quick questions. AquaZen, Burnaby.")
+    page += """<main class="zl">
+<section class="zl-hero"><div class="wrap center">
+<p class="zl-eye">Your Zen is calling</p>
+<h1 class="display zl-h1">Your phone can have<br>the night off.</h1>
+<p class="lede">People don&rsquo;t really want a hot tub. They want a place of peace at home. Twenty minutes a night to breathe and actually talk with the people you love.</p>
+<div class="hero-ctas"><a class="pill" href="#finder" data-zl-go>Find my hot tub</a><a class="link" href="/how-we-deliver-zen/?from=zl">Watch the 8-minute presentation</a></div>
+<p class="zl-small">Five quick questions. Your two hot tubs side by side, with your price.</p>
+</div></section>
+
+<section class="zl-gap"><div class="wrap center">
+<h2 class="h2">Too many hot tubs never give you that.</h2>
+<div class="zl-out">
+<div><span class="zl-k">What&rsquo;s out there</span><b>Jets that itch.</b></div>
+<div><span class="zl-k">What&rsquo;s out there</span><b>A hydro bill that climbs.</b></div>
+<div><span class="zl-k">What&rsquo;s out there</span><b>A part-time chemist.</b></div>
+</div>
+<div class="zl-shaun"><img src="/assets/img/shaun.jpg" alt="Shaun, founder of AquaZen" width="120" height="120" loading="lazy">
+<div><p class="zl-why">Some stores cut corners and skip the best options, then make it back on chemicals and service calls. Shaun started AquaZen to change that: the best options from day one, because the best experience is what keeps you in it.</p>
+<blockquote><p>&ldquo;People want a hot tub because they want a place of peace. My job is to help you find yours.&rdquo;</p><cite>Shaun, over twenty years in the hot tub business</cite></blockquote></div></div>
+</div></section>
+
+<section class="zl-how"><div class="wrap">
+<h2 class="h2 center">Here&rsquo;s how we deliver it.</h2>
+<div class="zl-three">
+<div class="zl-t"><span class="zl-n">The massage</span><h3>56-frame pumps and bigger plumbing,</h3><p><i>which means</i> four to five times more water through the jets, <i>which means</i> a massage that feels amazing, not itchy.</p></div>
+<div class="zl-t"><span class="zl-n">The water</span><h3>All that water moves through the filter and ozone,</h3><p><i>which means</i> cleaner water, faster, <i>which means</i> fewer chemicals and no part-time chemist.</p></div>
+<div class="zl-t"><span class="zl-n">The heat</span><h3>AQ10 insulation,</h3><p><i>which means</i> 100% of the water stays insulated, 100% of the time, <i>which means</i> the heat stays in and the hydro bill stays low.</p></div>
+</div>
+</div></section>
+
+<section class="zl-offer"><div class="wrap center">
+<p class="zl-eye dark">We&rsquo;re new. That&rsquo;s good news for you.</p>
+<h2 class="h2">The Founding Owner Offer.</h2>
+<p class="lede">Every available upgrade for your model, plus steps, a cover lifter and delivery, included. It&rsquo;s our thank-you to the people who choose us while we&rsquo;re new.</p>
+<div class="zl-prices">
+<div class="zl-p"><span class="zl-n">Series Two</span><b data-zl-from="two">See your price</b><span class="zl-msrp" data-zl-msrp="two"></span><span class="zl-stock">In stock now</span></div>
+<div class="zl-p"><span class="zl-n">Series Three</span><b data-zl-from="three">See your price</b><span class="zl-msrp" data-zl-msrp="three"></span><span class="zl-stock">In stock now</span></div>
+</div>
+</div></section>
+
+<section class="find zl-find" id="find-your-zen"><div class="wrap center">
+<img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
+<h2 class="display sunset">Find your Zen.</h2>
+<p class="lede">Five quick questions. Then see your two hot tubs side by side, build yours and see your price.</p>
+</div>
+<div class="finder hz-finder" id="finder">
+<div class="finder-bar" aria-hidden="true"><span id="fzBar"></span></div>
+<form id="fzForm" class="finder-form" novalidate>
+<div id="fzStage" class="finder-stage" aria-live="polite"></div>
+<div class="finder-actions">
+<button type="button" class="link-btn" id="fzBack">Back</button>
+<button type="button" class="pill" id="fzNext">Continue</button>
+</div>
+<p class="finder-err" id="fzErr" role="alert"></p>
+</form>
+<noscript><p class="finder-noscript">Find your Zen needs JavaScript. You can also call or text us at 236-304-4424 or email shaun@aquazen.ca.</p></noscript>
+</div>
+<p class="hz-phone center">Rather talk it through? Call or text <a href="tel:+12363044424">236-304-4424</a>, or <a href="#" data-noah-skip>ask Noah</a>.</p>
+</section>
+<script>
+(function () {
+  var S = """ + json.dumps({"two": two, "three": three}) + """;
+  var fmt = function (n) { return '$' + Math.round(n).toLocaleString('en-CA'); };
+  fetch('https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/public_prices', { method: 'POST', headers: { apikey: 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz', 'Content-Type': 'application/json' }, body: '{}' })
+    .then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+      var by = {}; (rows || []).forEach(function (r) { by[r.key] = r; });
+      Object.keys(S).forEach(function (k) {
+        var best = null;
+        S[k].forEach(function (m) { var p = by['hot_tub:' + m]; if (p && p.zen_price && (!best || p.zen_price < best.zen_price)) best = p; });
+        if (!best) return;
+        document.querySelector('[data-zl-from="' + k + '"]').textContent = 'From ' + fmt(best.zen_price);
+        if (best.msrp > best.zen_price) document.querySelector('[data-zl-msrp="' + k + '"]').innerHTML = 'MSRP <s>' + fmt(best.msrp) + '</s>';
+      });
+    }).catch(function () {});
+  document.querySelectorAll('[data-zl-go]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); document.getElementById('find-your-zen').scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
+})();
+</script>
+"""
+    foot = FOOT.format(fz="/find-your-zen/")
+    foot = re.sub(r'<section class="find find-sm".*?</section>\n', "", foot, count=1, flags=re.S)
+    foot = foot.replace('<script src="/assets/js/tubs.js"></script>', '<script src="/assets/js/finder.js"></script>')
+    write("zen/index.html", page + foot)
+
 if __name__ == "__main__":
     build_hub()
     for s in SERIES:
@@ -1036,6 +1127,7 @@ if __name__ == "__main__":
     build_visit()
     build_story()
     build_yours()
+    build_zen()
     build_app()
     socials()
     stamp_assets()
