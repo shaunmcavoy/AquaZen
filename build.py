@@ -1013,7 +1013,7 @@ def build_yours():
 <div id="yhCoupon"></div>
 </div></section>
 <section class="yh-cp-sec" id="yhCp" hidden><div class="wrap" id="yhCpIn"></div></section>
-<section class="yh-pick"><div class="wrap"><div class="yh-two" id="yhTwo"></div><div id="yhDiff"></div></div></section>
+<section class="yh-pick"><div class="wrap"><div class="yh-pair" id="yhPair" hidden></div><div class="yh-two" id="yhTwo"></div><div id="yhDiff"></div></div></section>
 <section class="yh-build" id="build" hidden><div class="wrap" id="yhBuild"></div></section>
 <section class="yh-none" id="yhNone" hidden><div class="wrap center">
 <h1 class="display">Let&rsquo;s find yours first.</h1>

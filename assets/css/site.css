@@ -1468,3 +1468,7 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
   .yh-mv-go{flex-direction:column}.yh-mv-go .pill{width:100%;text-align:center}
   .yh-undo{bottom:84px;font-size:13.5px;border-radius:18px;flex-wrap:wrap}
 }
+.yh-pair{max-width:760px;margin:0 auto 22px;text-align:center}
+.yh-pair-t{font-size:clamp(19px,2.6vw,24px);line-height:1.4;font-weight:600;letter-spacing:-.01em;color:#f5f5f7;margin:8px 0 8px}
+.yh-pair-s{color:#a1a1a6;font-size:15.5px;line-height:1.5;margin:0}
+.yh-move-big{margin:0 0 10px;font-size:16px;font-weight:600;line-height:1.45;background:var(--sunset);-webkit-background-clip:text;background-clip:text;color:transparent}

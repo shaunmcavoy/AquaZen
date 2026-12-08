@@ -123,8 +123,7 @@
       (hasAnswers ? whyHtml(k, i) : '') +
       (p ? '<p class="yh-price"><s>' + money(p.msrp) + '</s> <b>' + money(p.price) + '</b><span>You save ' + money(cardSave(k, p)) + ' with every upgrade and extra included</span></p>' : '<p class="yh-price yh-wait">Loading your price</p>') +
       (stockLine(k) ? '<p class="yh-stock">' + esc(stockLine(k)) + '</p>' : '') +
-      '<button type="button" class="pill yh-choose" data-k="' + k + '">' + (chosen === k ? 'Customizing the ' : 'Customize the ') + esc(t.name) + '</button>' +
-      '<a class="yh-more" href="/hot-tubs/' + t.sslug + '/' + k + '/">See every detail</a></article>';
+      '<button type="button" class="pill yh-choose" data-k="' + k + '">' + (chosen === k ? 'Customizing the ' : 'Customize the ') + esc(t.name) + '</button></article>';
   }
   // ---------- Certainty (Shaun, Dec 7, 2026): one clear pick, explained in their own words ----------
   // Series Two and Three tubs with the same layout, for moving up or down without changing how it feels to sit in.
@@ -186,6 +185,22 @@
       two(); build(); tell(); track('NotSureCompared', { model: T[a].name });
       $('.yh-pick').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
+  }
+  // Above both cards (Shaun, Dec 7, 2026): why we chose these two, in their words, so they start from certainty.
+  function pairWhy() {
+    if (!hasAnswers || picks.length < 2) return '';
+    var a = T[picks[0]], b = T[picks[1]], told = [];
+    if (A.people === '1-2') told.push('it’s mostly the two of you');
+    else if (A.people === '3-4') told.push('it’s usually three or four of you');
+    else if (A.people === '5+') told.push('there’ll often be five or more of you');
+    if (A.seat === 'lounger') told.push('you’d like a lounger');
+    else if (A.seat === 'seats') told.push('you’d like all upright seats');
+    if (/^(small|medium|large)$/.test(A.size || '')) told.push('you had a ' + A.size + ' size in mind');
+    var said = told.length ? 'You told us ' + (told.length > 1 ? told.slice(0, -1).join(', ') + ' and ' + told[told.length - 1] : told[0]) + '. ' : '';
+    var second = SAME_UP[picks[0]] === picks[1] ? 'The ' + b.name + ' is the same feel' + (gains(picks[0], picks[1]).bigger ? ', bigger,' : '') + ' with the best of everything on top, if you want more.'
+      : 'The ' + b.name + ' is the other way to go, with ' + layout(b).toLowerCase() + ', so you can see both before you decide.';
+    return '<p class="yh-k">Why these two</p><p class="yh-pair-t">' + esc(said + 'The ' + a.name + ' fits exactly that. ' + second) + '</p>' +
+      '<p class="yh-pair-s">' + esc('Either way you get the 56-frame pumps, the wide plumbing and AQ10 insulation, which means a massage you can feel, clear water and warm nights for years. You can’t pick wrong here.') + '</p>';
   }
   function track(ev, o) { try { if (window.fbq) fbq('trackCustom', ev, o || {}); } catch (e) {} }
   // What else they looked at, for Shaun and Noah.
@@ -253,6 +268,7 @@
     return h + '</div></div>';
   }
   function two() {
+    var pw = pairWhy(), pe = $('#yhPair'); if (pe) { pe.innerHTML = pw; pe.hidden = !pw; }
     $('#yhTwo').innerHTML = picks.map(card).join('') + addSecond();
     $('#yhTwo').classList.remove('one');
     $('#yhDiff').innerHTML = notSure() + diff();
@@ -334,19 +350,36 @@
   // ---------- Moving up or down a series (Shaun, Dec 7, 2026: offer the best of everything, never push it; and help
   // someone who loves the layout but wants to spend less). Same layout either way, a preview over their build, and
   // a way straight back: nothing they've chosen or typed is lost. ----------
+  // Size, seats, water and jets, so moving up sounds as good as it is (Shaun, Dec 7, 2026: the Calma to the Solstice
+  // is a size increase too, say so) and moving down is honest about it.
+  function dims(t) { var m = String(t.size || '').match(/(\d+)\s*x\s*(\d+)/); return m ? [+m[1], +m[2]] : null; }
+  function gains(from, to) {
+    var a = T[from], b = T[to], da = dims(a), db = dims(b), g = [];
+    var bigger = da && db && db[0] * db[1] > da[0] * da[1];
+    if (bigger) g.push(db[0] + ' x ' + db[1] + ' inches instead of ' + da[0] + ' x ' + da[1]);
+    if (b.seats > a.seats) g.push((b.seats - a.seats) + ' more seat' + (b.seats - a.seats > 1 ? 's' : ''));
+    if (+b.gal > +a.gal) g.push((b.gal - a.gal) + ' more gallons of warm water to sink into');
+    if (b.jets > a.jets) g.push(b.jets - a.jets + ' more jets');
+    return { bigger: bigger, list: g };
+  }
   function moveHtml(p) {
     var up = SAME_UP[chosen], down = SAME_DOWN[chosen];
     if (up && T[up]) {
       var pu = priceOf(up), d = pu ? pu.price - p.price : null;
-      return '<div class="yh-move up"><p class="yh-k">Want the best of everything?</p><h3>The ' + esc(T[up].name) + ': the same layout as your ' + esc(T[chosen].name) + ', plus Series Three</h3><ul>' +
+      var gu = gains(chosen, up), same = T[up].seats === T[chosen].seats && T[up].loungers === T[chosen].loungers;
+      var head = 'The ' + T[up].name + ': ' + (gu.bigger ? 'bigger, with ' : '') + (same ? 'the same ' + (T[up].loungers ? 'layout' : 'all-upright seats') + ' as your ' + T[chosen].name : 'the same feel as your ' + T[chosen].name) + ', plus Series Three';
+      return '<div class="yh-move up"><p class="yh-k">Want the best of everything?</p><h3>' + esc(head) + '</h3>' +
+        (gu.list.length ? '<p class="yh-move-big">' + esc((gu.bigger ? 'More room to stretch out: ' : 'More of everything: ') + (gu.list.length > 1 ? gu.list.slice(0, -1).join(', ') + ' and ' + gu.list[gu.list.length - 1] : gu.list[0]) + '.') + '</p>' : '') + '<ul>' +
         EXTRAS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
         '<div class="yh-move-go">' + (d !== null ? '<b>' + (d >= 0 ? '+' : '&minus;') + money(Math.abs(d)) + '</b>' : '') +
         '<button type="button" class="pill yh-move-b" data-k="' + up + '" data-dir="up">See the ' + esc(T[up].name) + ' side by side</button></div></div>';
     }
     if (down && T[down]) {
       var pd = priceOf(down), dd = pd ? p.price - pd.price : null;
+      var gd = gains(down, chosen), dd0 = dims(T[down]);
       return '<div class="yh-move down"><p class="yh-k">Want the same layout for less?</p><h3>The ' + esc(T[down].name) + ' in Series Two</h3>' +
-        '<p class="yh-sub">Same comfort, fewer extras. You keep the 56-frame pumps, the wide plumbing, AQ10 insulation, ozone and the circulation pump. You’d give up WaterLab monitoring, the touchscreen and app, the extra lighting and the bigger sound system.</p>' +
+        '<p class="yh-sub">Same comfort, fewer extras. You keep the 56-frame pumps, the wide plumbing, AQ10 insulation, ozone and the circulation pump. You’d give up WaterLab monitoring, the touchscreen and app, the extra lighting and the bigger sound system' +
+        (gd.bigger && dd0 ? ', and it’s a little smaller at ' + dd0[0] + ' x ' + dd0[1] + ' inches' : '') + '.</p>' +
         '<div class="yh-move-go">' + (dd !== null && dd > 0 ? '<b>&minus;' + money(dd) + '</b>' : '') +
         '<button type="button" class="link-btn yh-move-b" data-k="' + down + '" data-dir="down">See the ' + esc(T[down].name) + ' side by side</button></div></div>';
     }
@@ -356,7 +389,7 @@
   function moveOpen(k, dir) {
     var cur = chosen, a = T[cur], b = T[k], pa = priceOf(cur), pb = priceOf(k), fa = FEAT[a.series] || {}, fb = FEAT[b.series] || {};
     seen(k); track(dir === 'up' ? 'UpsellViewed' : 'DownsellViewed', { from: a.name, to: b.name });
-    var rows = [['Seats', layout(a), layout(b)], ['Jets', a.jets + ' jets', b.jets + ' jets'], ['Controls', fa.controls, fb.controls], ['Lighting', fa.light, fb.light],
+    var rows = [['Seats', layout(a), layout(b)], ['Size', a.size, b.size], ['Water', a.gal + ' gallons', b.gal + ' gallons'], ['Jets', a.jets + ' jets', b.jets + ' jets'], ['Controls', fa.controls, fb.controls], ['Lighting', fa.light, fb.light],
       ['Sound', fa.sound, fb.sound], ['Water care', fa.water, fb.water], ['App', fa.app || 'Not included', fb.app || 'Not included'], ['Power', a.power, b.power]];
     if (pa && pb) rows.push(['Your price', money(pa.price), money(pb.price)]);
     var col = function (k2, t2) { var od = colour === 'Odyssey' && t2.photos_od && t2.photos_od.length; return '<div class="yh-mv-col"><img src="/assets/img/models/' + (od ? t2.photos_od[0] : k2 + '-overhead') + '.webp" alt="The ' + esc(t2.name) + '"><b>The ' + esc(t2.name) + '</b><span>' + esc(t2.series) + '</span></div>'; };
