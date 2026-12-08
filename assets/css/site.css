@@ -1472,3 +1472,25 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .yh-pair-t{font-size:clamp(19px,2.6vw,24px);line-height:1.4;font-weight:600;letter-spacing:-.01em;color:#f5f5f7;margin:8px 0 8px}
 .yh-pair-s{color:#a1a1a6;font-size:15.5px;line-height:1.5;margin:0}
 .yh-move-big{margin:0 0 10px;font-size:16px;font-weight:600;line-height:1.45;background:var(--sunset);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* /zen/ for Shaun's video ad (from=fbadlp): Shaun first, his words, the button right there (Dec 7, 2026) */
+.zl-hero.zl-v{background:#000;padding:110px 0 70px}
+.zl-v-in{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:48px;align-items:center}
+.zl-v-img{width:100%;aspect-ratio:1;object-fit:cover;object-position:center 30%;border-radius:28px;display:block;box-shadow:0 0 0 1px #1d1d1f}
+.zl-v-t .zl-h1{font-size:clamp(40px,5.6vw,72px);line-height:1.02;margin:10px 0 14px}
+.zl-v-t .lede{margin:0 0 16px}
+.zl-v-ticks{list-style:none;padding:0;margin:0 0 22px;display:flex;flex-wrap:wrap;gap:8px}
+.zl-v-ticks li{font-size:15px;font-weight:600;color:#f5f5f7;background:#161617;border:1px solid #2c2c2e;border-radius:999px;padding:7px 14px}
+.zl-v-ticks li::before{content:"\2713";color:#7fc0a2;margin-right:7px}
+.zl-v-t .zl-choose{justify-content:flex-start}
+.zl-v-t .zl-small{text-align:left}
+.zl-v-q{margin:18px 0 0;color:#a1a1a6;font-size:16px;line-height:1.45;font-style:italic}
+.zl-v-q span{font-style:normal;font-weight:600;color:#f0bf33;margin-left:6px}
+@media (max-width:760px){
+  .zl-hero.zl-v{padding:78px 0 40px}
+  .zl-v-in{grid-template-columns:1fr;gap:18px}
+  .zl-v-img{aspect-ratio:16/11;max-height:32vh;object-position:center 28%}
+  .zl-v-t .zl-h1{font-size:38px}
+  .zl-v-t .lede{font-size:17px}
+  .zl-v-ticks{gap:6px;margin-bottom:16px}.zl-v-ticks li{font-size:13.5px;padding:6px 11px}
+  .zl-v-q{display:none}
+}
