@@ -142,7 +142,7 @@
     if (A.people === '1-2') r.push('You said it’s mostly the two of you: ' + seatsWhy + '.');
     else if (A.people === '3-4') r.push('You said three or four of you at once: ' + t.seats + ' seats means nobody waits for a turn.');
     else if (A.people === '5+') r.push('You said five or more: ' + t.seats + ' seats, room for everyone at once.');
-    if (A.seat === 'lounger') r.push('You wanted a lounger: ' + (t.loungers > 1 ? 'two of them' : 'one') + ', so you can stretch right out, shoulders to feet.');
+    if (A.seat === 'lounger') r.push('You wanted a lounger: it has ' + (t.loungers > 1 ? 'two' : 'one') + ', so you can stretch right out, shoulders to feet.');
     else if (A.seat === 'seats') r.push('You wanted no lounger: all upright seats, which means more room for everyone to get comfortable.');
     else if (t.loungers) r.push('A lounger and upright seats, so you can try both and keep your favourite.');
     var sz = { small: 'small', medium: 'medium', large: 'large' }[A.size];
