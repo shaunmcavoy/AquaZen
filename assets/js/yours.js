@@ -70,7 +70,7 @@
   }
 
   // ---------- The two, side by side ----------
-  var LABEL = ['Your best fit', 'One step up'];
+  var LABEL = ['Our pick for you', 'If you want more'];
   function priceOf(k) {
     if (!P) return null;
     var n = T[k].name.toLowerCase();
@@ -114,17 +114,83 @@
   }
   function card(k, i) {
     var t = T[k], p = priceOf(k);
-    if (i === 1 && T[picks[0]].series === t.series) LABEL[1] = 'Also worth a look';
+    if (i === 1 && T[picks[0]].series === t.series && LABEL[1] === 'If you want more') LABEL[1] = 'Also worth a look';
     return '<article class="yh-card' + (chosen === k ? ' on' : '') + '">' +
       '<div class="yh-k-row"><p class="yh-k">' + (hasAnswers ? LABEL[i] : esc(t.series)) + '</p>' + swap(i) + '</div>' +
       gallery(k) +
       '<h2>The ' + esc(t.name) + ' <span>' + esc(t.series) + '</span></h2>' +
       '<p class="yh-tag">' + esc(t.tag) + '</p>' +
+      (hasAnswers ? whyHtml(k, i) : '') +
       (p ? '<p class="yh-price"><s>' + money(p.msrp) + '</s> <b>' + money(p.price) + '</b><span>You save ' + money(cardSave(k, p)) + ' with every upgrade and extra included</span></p>' : '<p class="yh-price yh-wait">Loading your price</p>') +
       (stockLine(k) ? '<p class="yh-stock">' + esc(stockLine(k)) + '</p>' : '') +
       '<button type="button" class="pill yh-choose" data-k="' + k + '">' + (chosen === k ? 'Customizing the ' : 'Customize the ') + esc(t.name) + '</button>' +
       '<a class="yh-more" href="/hot-tubs/' + t.sslug + '/' + k + '/">See every detail</a></article>';
   }
+  // ---------- Certainty (Shaun, Dec 7, 2026): one clear pick, explained in their own words ----------
+  // Series Two and Three tubs with the same layout, for moving up or down without changing how it feels to sit in.
+  var SAME_UP = { sierra: 'cascade', harmony: 'cascade', eden: 'serenity', aspen: 'serenity', calma: 'solstice' };
+  var SAME_DOWN = { cascade: 'harmony', serenity: 'eden', solstice: 'calma', zenith: 'aspen' };
+  var EXTRAS = ['WaterLab water monitoring that keeps you posted on your water', 'Touchscreen controls', 'An app to run it from your phone', 'More lighting: base, corners and logo', 'Transducer sound and LED speakers'];
+  function why(k, i) {
+    var t = T[k], r = [];
+    if (i === 1) {
+      var base = T[picks[0]];
+      if (base && t.series !== base.series && SAME_UP[picks[0]] === k) return ['The same feel as the ' + base.name + ', with the best of everything on top: WaterLab water monitoring, touchscreen and app control, more lighting and a bigger sound system.'];
+      return ['A different layout to compare with your pick: ' + layout(t).toLowerCase() + '.'];
+    }
+    var seatsWhy = t.loungers ? 'every seat is a different massage, so you can move around and find the one your body wants tonight' : 'every seat is a different massage, with room to get comfortable';
+    if (A.people === '1-2') r.push('You said it’s mostly the two of you: ' + seatsWhy + '.');
+    else if (A.people === '3-4') r.push('You said three or four of you at once: ' + t.seats + ' seats means nobody waits for a turn.');
+    else if (A.people === '5+') r.push('You said five or more: ' + t.seats + ' seats, room for everyone at once.');
+    if (A.seat === 'lounger') r.push('You wanted a lounger: ' + (t.loungers > 1 ? 'two of them' : 'one') + ', so you can stretch right out, shoulders to feet.');
+    else if (A.seat === 'seats') r.push('You wanted no lounger: all upright seats, which means more room for everyone to get comfortable.');
+    else if (t.loungers) r.push('A lounger and upright seats, so you can try both and keep your favourite.');
+    var sz = { small: 'small', medium: 'medium', large: 'large' }[A.size];
+    if (sz) r.push('It’s the ' + sz + ' size you had in mind: ' + t.size + '.');
+    return r.slice(0, 3);
+  }
+  function whyHtml(k, i) {
+    var r = why(k, i); if (!r.length) return '';
+    return '<div class="yh-why"><p class="yh-why-h">' + (i === 0 ? 'Why it fits you' : 'Why it’s here') + '</p><ul>' + r.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+      (i === 0 ? '<p class="yh-why-p">Before anything is delivered, Shaun makes sure it’s the right one for your space. <a href="tel:+12363044424">Call</a> or <a href="sms:+12363044424">text him</a> anytime.</p>' : '') + '</div>';
+  }
+  // "Still not sure?": exactly one other option, the one that answers the most likely doubt (the other layout, same
+  // series), with what they'd gain and give up, and a way straight back to their pick. Never the whole catalogue.
+  function altOf(k) {
+    var t = T[k];
+    if (t.series === 'Series Three') return k === 'solstice' ? 'serenity' : 'solstice';
+    if (k === 'calma') return 'eden';
+    return 'calma';
+  }
+  function notSure() {
+    if (!hasAnswers || !picks.length) return '';
+    var k = picks[0], a = altOf(k); if (!T[a] || picks.indexOf(a) > -1) return '';
+    var t = T[k], o = T[a], p = priceOf(k), po = priceOf(a);
+    var trade = o.loungers && !t.loungers ? 'You’d gain a lounger to stretch out in, and give up ' + (t.seats - o.upright) + ' upright seat' + (t.seats - o.upright === 1 ? '' : 's') + '.'
+      : !o.loungers && t.loungers ? 'You’d gain all upright seats, more room for everyone, and give up the lounger.'
+      : 'A different layout: ' + layout(o).toLowerCase() + '.';
+    var diffP = p && po ? po.price - p.price : null;
+    return '<div class="yh-ns" id="yhNs"><button type="button" class="yh-ns-b" aria-expanded="false" aria-controls="yhNsIn">Still not sure? See one other option</button>' +
+      '<div class="yh-ns-in" id="yhNsIn" hidden><div class="yh-ns-card"><img src="/assets/img/models/' + a + '-overhead.webp" alt="The ' + esc(o.name) + ' from above" loading="lazy">' +
+      '<div><p class="yh-k">The other way to go</p><h3>The ' + esc(o.name) + ' <span>' + esc(o.series) + '</span></h3><p class="yh-sub">' + esc(layout(o)) + ' &middot; ' + o.jets + ' jets &middot; ' + esc(o.size) + '</p>' +
+      '<p class="yh-ns-t">' + esc(trade) + (diffP !== null ? ' ' + (diffP === 0 ? 'Same price.' : (diffP > 0 ? money(diffP) + ' more.' : money(-diffP) + ' less.')) : '') + '</p>' +
+      '<div class="yh-ns-go"><button type="button" class="pill yh-ns-cmp" data-k="' + a + '">Compare it with the ' + esc(t.name) + '</button><button type="button" class="link-btn yh-ns-back">Back to my pick</button></div></div></div></div></div>';
+  }
+  function wireNotSure() {
+    var b = $('.yh-ns-b'); if (!b) return;
+    var inn = $('#yhNsIn');
+    b.addEventListener('click', function () { var open = inn.hidden; inn.hidden = !open; b.setAttribute('aria-expanded', open); if (open) track('NotSureOpened'); });
+    $('.yh-ns-back').addEventListener('click', function () { inn.hidden = true; b.setAttribute('aria-expanded', false); $('.yh-pick').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    $('.yh-ns-cmp').addEventListener('click', function () {
+      var a = this.dataset.k; picks = [picks[0], a]; LABEL[1] = 'The other way to go'; seen(a);
+      two(); build(); tell(); track('NotSureCompared', { model: T[a].name });
+      $('.yh-pick').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+  function track(ev, o) { try { if (window.fbq) fbq('trackCustom', ev, o || {}); } catch (e) {} }
+  // What else they looked at, for Shaun and Noah.
+  function seen(k) { M.looked = M.looked || []; if (M.looked.indexOf(T[k].name) < 0) M.looked.push(T[k].name); save(); }
+
   // A swipeable gallery that starts from above (Shaun, Dec 6, 2026: the top-down view shows the difference), with arrows.
   // Odyssey photos when they've picked Odyssey for this tub and we have them (Shaun, Dec 7, 2026: show that colour only).
   function shellPhotos(k) {
@@ -189,7 +255,8 @@
   function two() {
     $('#yhTwo').innerHTML = picks.map(card).join('') + addSecond();
     $('#yhTwo').classList.remove('one');
-    $('#yhDiff').innerHTML = diff();
+    $('#yhDiff').innerHTML = notSure() + diff();
+    wireNotSure();
     document.querySelectorAll('.yh-gal').forEach(wireGal);
     document.querySelectorAll('.yh-swap select').forEach(function (sel) { sel.addEventListener('change', function () { var n = picks.slice(); n[+sel.dataset.i] = sel.value; setPicks(n); }); });
     var add = $('#yhAdd'); if (add) add.addEventListener('change', function () { if (add.value) setPicks([picks[0], add.value]); });
@@ -206,7 +273,7 @@
     var t = T[chosen], p = priceOf(chosen), ups = P && P.upgrades[t.series] || [], inc = P ? P.included : [];
     var odd = colour === 'Odyssey' && t.photos_od && t.photos_od.length;
     var h = '<div class="yh-bhead"><img src="/assets/img/models/' + (odd ? t.photos_od[0] : chosen + '-overhead') + '.webp" alt="The ' + esc(t.name) + (odd ? ' in Odyssey' : ' from above') + '" loading="lazy">' +
-      '<div><p class="yh-k">Build yours</p><h2>The ' + esc(t.name) + '</h2><p class="yh-sub">' + esc(t.series) + ' &middot; ' + esc(layout(t)) + ' &middot; ' + t.jets + ' jets</p></div></div>';
+      '<div><p class="yh-k">Build yours</p><h2>The ' + esc(t.name) + '</h2><p class="yh-sub">' + esc(t.series) + ' &middot; ' + esc(layout(t)) + ' &middot; ' + t.jets + ' jets</p>' + backLink() + '</div></div>';
     // Colour
     h += '<div class="yh-step"><h3>1. Your shell colour</h3><p class="yh-sub">Every cabinet is Luna Grey. Pick the shell you&rsquo;ll see every night.</p><div class="yh-colours">' +
       [['Sterling Silver', 'sterling', 'Bright and clean, like moonlight on the water.'], ['Odyssey', 'odyssey', 'Warm and deep, with a soft stone look.']].map(function (c) {
@@ -237,6 +304,7 @@
         '<button type="button" class="pill yh-reg-b">Register for $500 off</button></div>';
     }
     h += '</div>';
+    h += moveHtml(p);
     // Delivery
     var out = p.stock === 'out';
     // The deposit: 50% or $10,000, whichever is more (Shaun, Dec 6, 2026).
@@ -263,6 +331,78 @@
     $('#yhBuild').innerHTML = h;
     wire();
   }
+  // ---------- Moving up or down a series (Shaun, Dec 7, 2026: offer the best of everything, never push it; and help
+  // someone who loves the layout but wants to spend less). Same layout either way, a preview over their build, and
+  // a way straight back: nothing they've chosen or typed is lost. ----------
+  function moveHtml(p) {
+    var up = SAME_UP[chosen], down = SAME_DOWN[chosen];
+    if (up && T[up]) {
+      var pu = priceOf(up), d = pu ? pu.price - p.price : null;
+      return '<div class="yh-move up"><p class="yh-k">Want the best of everything?</p><h3>The ' + esc(T[up].name) + ': the same layout as your ' + esc(T[chosen].name) + ', plus Series Three</h3><ul>' +
+        EXTRAS.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
+        '<div class="yh-move-go">' + (d !== null ? '<b>' + (d >= 0 ? '+' : '&minus;') + money(Math.abs(d)) + '</b>' : '') +
+        '<button type="button" class="pill yh-move-b" data-k="' + up + '" data-dir="up">See the ' + esc(T[up].name) + ' side by side</button></div></div>';
+    }
+    if (down && T[down]) {
+      var pd = priceOf(down), dd = pd ? p.price - pd.price : null;
+      return '<div class="yh-move down"><p class="yh-k">Want the same layout for less?</p><h3>The ' + esc(T[down].name) + ' in Series Two</h3>' +
+        '<p class="yh-sub">Same comfort, fewer extras. You keep the 56-frame pumps, the wide plumbing, AQ10 insulation, ozone and the circulation pump. You’d give up WaterLab monitoring, the touchscreen and app, the extra lighting and the bigger sound system.</p>' +
+        '<div class="yh-move-go">' + (dd !== null && dd > 0 ? '<b>&minus;' + money(dd) + '</b>' : '') +
+        '<button type="button" class="link-btn yh-move-b" data-k="' + down + '" data-dir="down">See the ' + esc(T[down].name) + ' side by side</button></div></div>';
+    }
+    return '';
+  }
+  var undo = null; // { from, picks } after a switch, so they can always go back
+  function moveOpen(k, dir) {
+    var cur = chosen, a = T[cur], b = T[k], pa = priceOf(cur), pb = priceOf(k), fa = FEAT[a.series] || {}, fb = FEAT[b.series] || {};
+    seen(k); track(dir === 'up' ? 'UpsellViewed' : 'DownsellViewed', { from: a.name, to: b.name });
+    var rows = [['Seats', layout(a), layout(b)], ['Jets', a.jets + ' jets', b.jets + ' jets'], ['Controls', fa.controls, fb.controls], ['Lighting', fa.light, fb.light],
+      ['Sound', fa.sound, fb.sound], ['Water care', fa.water, fb.water], ['App', fa.app || 'Not included', fb.app || 'Not included'], ['Power', a.power, b.power]];
+    if (pa && pb) rows.push(['Your price', money(pa.price), money(pb.price)]);
+    var col = function (k2, t2) { var od = colour === 'Odyssey' && t2.photos_od && t2.photos_od.length; return '<div class="yh-mv-col"><img src="/assets/img/models/' + (od ? t2.photos_od[0] : k2 + '-overhead') + '.webp" alt="The ' + esc(t2.name) + '"><b>The ' + esc(t2.name) + '</b><span>' + esc(t2.series) + '</span></div>'; };
+    var d = document.createElement('div'); d.className = 'yh-mv'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'The ' + a.name + ' and the ' + b.name + ' side by side');
+    d.innerHTML = '<div class="yh-mv-box"><button type="button" class="yh-mv-x" aria-label="Close and keep my ' + esc(a.name) + '">&times;</button>' +
+      '<p class="yh-k">' + (dir === 'up' ? 'The best of everything' : 'The same layout for less') + '</p><h2>Your ' + esc(a.name) + ' or the ' + esc(b.name) + '?</h2>' +
+      '<p class="yh-sub">Your colour, payment choice, coupon and details all stay as they are either way.</p>' +
+      '<div class="yh-mv-cols">' + col(cur, a) + col(k, b) + '</div><div class="yh-table" role="table">' +
+      rows.map(function (r) { return '<div class="yh-tr' + (r[1] !== r[2] ? ' d' : '') + '" role="row"><span role="rowheader">' + esc(r[0]) + '</span><span role="cell">' + esc(r[1]) + '</span><span role="cell">' + esc(r[2]) + '</span></div>'; }).join('') +
+      '</div><div class="yh-mv-go"><button type="button" class="pill yh-mv-keep">Keep my ' + esc(a.name) + '</button><button type="button" class="pill yh-mv-sw">Switch to the ' + esc(b.name) + '</button></div></div>';
+    document.body.appendChild(d); document.body.style.overflow = 'hidden';
+    var close = function () { d.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', esc1); var mb = $('.yh-move-b'); if (mb) mb.focus(); };
+    var esc1 = function (e) { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', esc1);
+    d.addEventListener('click', function (e) { if (e.target === d) close(); });
+    d.querySelector('.yh-mv-x').addEventListener('click', close);
+    d.querySelector('.yh-mv-keep').addEventListener('click', function () { track('KeptMyPick', { model: a.name, looked: b.name }); close(); });
+    d.querySelector('.yh-mv-sw').addEventListener('click', function () { close(); switchTo(k, dir); });
+    d.querySelector('.yh-mv-keep').focus();
+  }
+  function switchTo(k, dir) {
+    keep();
+    undo = { from: chosen, picks: picks.slice(), label: LABEL[1] };
+    var i = picks.indexOf(chosen);
+    if (picks.indexOf(k) < 0) picks[i < 0 ? 0 : i] = k;
+    chosen = k; M.chosen = k; save();
+    track(dir === 'up' ? 'UpsellSwitched' : 'DownsellSwitched', { from: T[undo.from].name, to: T[k].name });
+    two(); build(); tell(); undoBar();
+    $('#build').scrollIntoView({ block: 'start' });
+  }
+  function undoBar() {
+    var old = $('.yh-undo'); if (old) old.remove();
+    if (!undo) return;
+    var bar = document.createElement('div'); bar.className = 'yh-undo'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span>Now building the ' + esc(T[chosen].name) + '.</span><button type="button" class="link-btn">Undo, back to my ' + esc(T[undo.from].name) + '</button><button type="button" class="yh-undo-x" aria-label="Dismiss">&times;</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('.link-btn').addEventListener('click', function () {
+      keep(); var u = undo; undo = null; picks = u.picks; LABEL[1] = u.label; chosen = u.from; M.chosen = chosen; save();
+      track('SwitchUndone', { model: T[chosen].name }); bar.remove(); two(); build(); tell(); $('#build').scrollIntoView({ block: 'start' });
+    });
+    bar.querySelector('.yh-undo-x').addEventListener('click', function () { bar.remove(); });
+    setTimeout(function () { if (bar.parentNode) bar.classList.add('gone'); setTimeout(function () { if (bar.parentNode) bar.remove(); }, 400); }, 25000);
+  }
+  // Inside the builder, the way back stays until they switch again.
+  function backLink() { return undo && undo.from !== chosen ? '<button type="button" class="link-btn yh-back-b">Back to my ' + esc(T[undo.from].name) + '</button>' : ''; }
+
   function fld(k, label, type, ac, v) {
     return '<div class="fz-field' + (k === 'address' ? ' fz-wide' : '') + '"><label for="yh_' + k + '">' + label + '</label><input id="yh_' + k + '" type="' + type + '" autocomplete="' + ac + '" value="' + esc(v) + '"></div>';
   }
@@ -275,6 +415,8 @@
     var reg = $('.yh-reg-b'); if (reg) reg.addEventListener('click', function () { if (window.AZNoah && window.AZNoah.register) window.AZNoah.register(); try { if (window.fbq) fbq('trackCustom', 'CouponRegisterTapped'); } catch (e) {} });
     var nb = $('.yh-noah'); if (nb) nb.addEventListener('click', function () { if (window.AZNoah) window.AZNoah.open(); });
     var go = $('#yhGo'); if (go) go.addEventListener('click', buy);
+    var mb = $('.yh-move-b'); if (mb) mb.addEventListener('click', function () { moveOpen(mb.dataset.k, mb.dataset.dir); });
+    var bb = $('.yh-back-b'); if (bb) bb.addEventListener('click', function () { var u = $('.yh-undo .link-btn'); if (u) u.click(); else if (undo) { keep(); var x = undo; undo = null; picks = x.picks; LABEL[1] = x.label; chosen = x.from; M.chosen = chosen; save(); two(); build(); tell(); } });
     ['name', 'email', 'phone', 'address', 'city'].forEach(function (k) { var el = $('#yh_' + k); if (el && typed[k]) el.value = typed[k]; });
   }
   // Keep what they've typed when the builder redraws.
@@ -315,7 +457,7 @@
   function readable() { var r = M.readable || {}; return Object.keys(r).map(function (k) { return k + ': ' + r[k]; }).join('; '); }
   function detail() {
     return { picks: picks.map(function (k) { return T[k].name; }).join(' and '), answers: readable(), first: first, coupon: M.coupon || '', build: true,
-      chosen: chosen ? T[chosen].name : '', colour: colour,
+      chosen: chosen ? T[chosen].name : '', colour: colour, looked: (M.looked || []).join(', '),
       lead: { answers: M.answers || {}, readable: M.readable || {}, picks: picks, recommendation: M.recommendation || '' } };
   }
   function tell() { try { document.dispatchEvent(new CustomEvent('az:yhctx', { detail: detail() })); } catch (e) {} }
@@ -358,15 +500,15 @@
     sec.hidden = false;
     if (M.coupon) {
       box.innerHTML = '<div class="yh-cp done">' + cpArt(M.coupon) + '<div class="yh-cp-r"><h2>It’s yours' + (first ? ', ' + esc(first) : '') + '.</h2>' +
-        '<p>Your $500 coupon is registered to you and applied when you customize either hot tub below. Shaun will give you a call to answer your questions.</p>' +
+        '<p>Your hot tubs are saved and your $500 coupon is registered to you. It’s applied when you customize either one below, and the link in your email brings you straight back. Shaun will give you a call to answer your questions.</p>' +
         '<a class="link" href="#yhTwo" data-cp-go>See your hot tubs</a></div></div>';
     } else {
-      box.innerHTML = '<div class="yh-cp">' + cpArt('') + '<form class="yh-cp-r" novalidate><p class="yh-cp-tag"><span>$500 off</span> AquaZen coupon \u00b7 Series Two or Three \u00b7 never expires</p><h2>Your $500 coupon is waiting.</h2>' +
-        '<p>Tell us where to send it and it’s registered to you. Shaun will give you a call to answer your questions, no pressure.</p>' +
+      box.innerHTML = '<div class="yh-cp">' + cpArt('') + '<form class="yh-cp-r" novalidate><p class="yh-cp-tag"><span>$500 off</span> AquaZen coupon \u00b7 Series Two or Three \u00b7 never expires</p><h2>Save your hot tubs and get $500 off.</h2>' +
+        '<p>We’ll save ' + (picks.length > 1 ? 'your two' : 'your hot tub') + ' to your AquaZen profile, email you a link straight back to them, and register your $500 coupon. Shaun will give you a call to answer your questions, no pressure.</p>' +
         '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +
         '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
         '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone" aria-label="Phone"></div>' +
-        '<button class="pill" type="submit">Register my $500 coupon</button><p class="yh-cp-err" role="alert"></p>' +
+        '<button class="pill" type="submit">Save my hot tubs and get $500 off</button><p class="yh-cp-err" role="alert"></p>' +
         '<a class="link yh-cp-skip" href="#yhTwo" data-cp-go>Or see your hot tubs first</a></form></div>';
       var f = $('.yh-cp form');
       f.addEventListener('submit', function (e) { e.preventDefault(); cpSend(f); });
@@ -381,14 +523,17 @@
     if (!fn) return (er.textContent = 'Add your first name so the coupon is registered to you.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = 'Add your email so we can send you your code.');
     if (ph && ph.replace(/\D/g, '').length < 10) return (er.textContent = 'Add your phone number with the area code, or leave it blank.');
-    btn.disabled = true; btn.textContent = 'Registering…';
+    btn.disabled = true; btn.textContent = 'Saving…';
     var a = JSON.parse(JSON.stringify(M.answers || {}));
     if (!/^(presentation|finder|landing)/.test(a.source || '')) a.source = 'finder';
     if (chosen) a.build_model = T[chosen].name;
     if (colour) a.build_colour = colour;
     a.picks = picks.slice(0, 2);
+    if ((M.looked || []).length) a.also_looked = M.looked.slice(0, 6);
     var rd = JSON.parse(JSON.stringify(M.readable || {}));
-    rd['Registered by'] = 'The coupon box on Your hot tub' + (ph ? ', wants a call' : '');
+    if (chosen) rd['Customizing'] = T[chosen].name + (colour ? ' in ' + colour : '');
+    if ((M.looked || []).length) rd['Also looked at'] = M.looked.join(', ');
+    rd['Registered by'] = 'The coupon box on Your hot tub (Save my hot tubs)' + (ph ? ', wants a call' : '');
     fetch(LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       first_name: fn.split(/\s+/)[0].slice(0, 60), last_name: fn.split(/\s+/).slice(1).join(' ').slice(0, 60), email: em.slice(0, 160), phone: ph.slice(0, 40),
       email_ok: true, answers: a, readable: rd, picks: picks.slice(0, 2), recommendation: String(M.recommendation || '').slice(0, 500), meet: '', visit: '' }) })
@@ -399,7 +544,7 @@
         cpBox(); build(); tell();
         try { if (window.AZNoah && window.AZNoah.back) window.AZNoah.back('You got your $500 coupon, ' + first + ', perfect! It’s on its way to your inbox, and Shaun will give you a call.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
       })
-      .catch(function (e) { btn.disabled = false; btn.textContent = 'Register my $500 coupon'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + 'It didn’t go through. Try again, or call or text 236-304-4424.'; });
+      .catch(function (e) { btn.disabled = false; btn.textContent = 'Save my hot tubs and get $500 off'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + 'It didn’t go through. Try again, or call or text 236-304-4424.'; });
   }
 
   hero(); cpBox(); two(); build(); noah();

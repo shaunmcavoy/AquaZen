@@ -1422,3 +1422,49 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .hz-breath-say{text-align:center}
 .hz-breath-say span{display:block;color:#a1a1a6;font-weight:500}
 @media (prefers-reduced-motion:reduce){.hz-breath span{animation:none;transform:scale(.8)}}
+/* Your hot tub: certainty, one other option, and moving up or down a series (Shaun, Dec 7, 2026) */
+.yh-why{margin:0 20px 14px;padding:12px 14px;border-radius:14px;background:rgba(110,170,143,.1);border:1px solid rgba(110,170,143,.28)}
+.yh-why-h{margin:0 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#7fc0a2}
+.yh-why ul{margin:0;padding-left:18px;color:#e8e8ed;font-size:14.5px;line-height:1.45}
+.yh-why li{margin:3px 0}
+.yh-why-p{margin:8px 0 0;font-size:13.5px;color:#a1a1a6;line-height:1.45}
+.yh-why-p a{color:#f0bf33}
+.yh-ns{margin:28px 0 0;text-align:center}
+.yh-ns-b{font:inherit;font-size:16px;font-weight:600;color:#f5f5f7;background:none;border:1px solid #3a3a3c;border-radius:999px;padding:11px 20px;cursor:pointer}
+.yh-ns-b:hover,.yh-ns-b[aria-expanded="true"]{border-color:#f0bf33}
+.yh-ns-in{text-align:left;margin:16px auto 0;max-width:720px}
+.yh-ns-card{display:flex;gap:18px;align-items:center;background:#161617;border-radius:22px;padding:16px}
+.yh-ns-card img{width:150px;height:150px;object-fit:contain;background:#fff;border-radius:16px;flex:none;margin:0}
+.yh-ns-card h3{font-size:24px;margin:4px 0 4px;letter-spacing:-.02em}
+.yh-ns-card h3 span{font-size:14px;color:#86868b;font-weight:600;margin-left:6px}
+.yh-ns-t{color:#e8e8ed;font-size:15px;line-height:1.45;margin:0 0 12px}
+.yh-ns-go{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.yh-back-b{display:inline-block;margin-top:4px;color:#f0bf33}
+.yh-move{margin:-2px 0 18px;border-radius:24px;padding:20px 22px}
+.yh-move.up{background:linear-gradient(135deg,rgba(247,136,0,.14),rgba(110,170,143,.12));border:1px solid rgba(240,191,51,.35)}
+.yh-move.down{background:#0f0f10;border:1px dashed #3a3a3c}
+.yh-move h3{font-size:20px;line-height:1.25;margin:6px 0 10px;letter-spacing:-.01em}
+.yh-move ul{margin:0 0 14px;padding-left:18px;color:#e8e8ed;font-size:15px;line-height:1.5}
+.yh-move-go{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.yh-move-go b{font-size:22px;letter-spacing:-.02em}
+.yh-move.down .yh-move-go b{color:#7fc0a2}
+.yh-mv{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.yh-mv-box{position:relative;background:#111112;color:#f5f5f7;border:1px solid #2c2c2e;border-radius:26px;width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:24px}
+.yh-mv-box h2{font-size:28px;letter-spacing:-.02em;margin:6px 0 4px}
+.yh-mv-x{position:absolute;right:14px;top:10px;font-size:28px;line-height:1;background:none;border:0;color:#a1a1a6;cursor:pointer;padding:6px}
+.yh-mv-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 14px;padding-left:122px}
+.yh-mv-col img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:14px;margin:0 0 6px;display:block}
+.yh-mv-col b{display:block;font-size:16px}.yh-mv-col span{font-size:13px;color:#86868b}
+.yh-mv .yh-tr{grid-template-columns:110px 1fr 1fr}
+.yh-mv-go{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px;justify-content:flex-end}
+.yh-mv-keep{background:transparent;color:#f5f5f7;box-shadow:inset 0 0 0 1px #6e6e73}
+.yh-undo{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:250;display:flex;gap:12px;align-items:center;background:#f5f5f7;color:#1d1d1f;border-radius:999px;padding:10px 12px 10px 18px;box-shadow:0 10px 30px rgba(0,0,0,.4);font-size:14.5px;transition:opacity .35s;max-width:calc(100% - 24px)}
+.yh-undo .link-btn{color:#0071e3;font-weight:600}
+.yh-undo-x{background:none;border:0;font-size:20px;line-height:1;color:#6e6e73;cursor:pointer;padding:2px 6px}
+.yh-undo.gone{opacity:0}
+@media (max-width:640px){
+  .yh-ns-card{flex-direction:column;align-items:flex-start}.yh-ns-card img{width:100%;height:auto;aspect-ratio:3/2}
+  .yh-mv-cols{padding-left:0}.yh-mv .yh-tr{grid-template-columns:84px 1fr 1fr;font-size:13px;gap:8px;padding:10px 12px}
+  .yh-mv-go{flex-direction:column}.yh-mv-go .pill{width:100%;text-align:center}
+  .yh-undo{bottom:84px;font-size:13.5px;border-radius:18px;flex-wrap:wrap}
+}
