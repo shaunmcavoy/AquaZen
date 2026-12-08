@@ -1038,7 +1038,7 @@ def build_zen():
     page = head("Come back to each other | AquaZen", "Warm water, soft light and the person you love beside you. A place of peace and rejuvenation at home, every night. See the two AquaSolus hot tubs that fit you, with your price.")
     page += """<main class="zl">
 <!-- Shaun's video ad (from=fbadlp) lands on Shaun, in his own words (Dec 7, 2026 test: most visitors left in about 11 seconds) -->
-<section class="zl-hero zl-v" id="zlV" hidden><div class="wrap zl-v-in">
+<section class="zl-hero zl-v" id="zlV"><div class="wrap zl-v-in">
 <img class="zl-v-img" src="/assets/img/zen-shaun-video.webp" alt="Shaun, founder of AquaZen" width="900" height="917">
 <div class="zl-v-t">
 <p class="zl-eye">From Shaun&rsquo;s video</p>
@@ -1049,7 +1049,7 @@ def build_zen():
 <p class="zl-small">Five quick questions: your two hot tubs, with your price. Or the whole story in 5 minutes.</p>
 <p class="zl-v-q">&ldquo;The best place to chill with your spouse, your family, your kids, or yourself.&rdquo; <span>Shaun</span></p>
 </div></div></section>
-<script>(function(){try{var f=(new URLSearchParams(location.search).get('from')||'').toLowerCase();if(f.indexOf('fbadlp')===0){document.getElementById('zlV').hidden=false;document.getElementById('zlDefault').hidden=true;}}catch(e){}})();</script>
+<script>(function(){try{var f=(new URLSearchParams(location.search).get('from')||'').toLowerCase();if(f.indexOf('fbadlp')===0)document.documentElement.classList.add('zl-fromvid');}catch(e){}})();</script>
 <section class="zl-hero" id="zlDefault"><div class="wrap center">
 <p class="zl-eye">Your Zen is calling</p>
 <h1 class="display zl-h1">Come back to<br>each other.</h1>

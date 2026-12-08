@@ -1494,3 +1494,6 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
   .zl-v-ticks{gap:6px;margin-bottom:16px}.zl-v-ticks li{font-size:13.5px;padding:6px 11px}
   .zl-v-q{display:none}
 }
+#zlV{display:none}
+.zl-fromvid #zlV{display:block}
+.zl-fromvid #zlDefault{display:none}
