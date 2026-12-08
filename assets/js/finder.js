@@ -366,7 +366,9 @@
       fit = small ? (seat === 'seats' ? 'brook' : 'zephyr') : big ? (seat === 'seats' ? 'cove' : 'cypress') : (seat === 'lounger' ? 'zephyr' : 'cypress');
     } else if (series === 'two' && /^(small|medium|large)$/.test(a.size || '')) {
       // The size they picked comes first (the presentation asks it): small Sierra, medium Harmony/Eden/Calma, large Aspen/Calma.
-      if (a.size === 'small') fit = 'sierra';
+      // No lounger always means all upright seats: the Calma is Series Two's all-seat tub, whatever size they picked (Shaun, Dec 7, 2026).
+      if (seat === 'seats') fit = 'calma';
+      else if (a.size === 'small') fit = 'sierra';
       else if (a.size === 'large') fit = seat === 'seats' ? 'calma' : 'aspen';
       else fit = seat === 'lounger' ? 'harmony' : seat === 'seats' ? 'calma' : 'eden';
     } else if (series === 'two') {
