@@ -781,3 +781,13 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 .accepted{color:#2e7d5b;font-weight:600;margin:8px 0}
 .waiting{color:#b26b00;font-weight:600;margin:8px 0}
 .acceptbox .formmsg:empty,.visitbook .formmsg:empty{display:none}
+
+/* Get ready for delivery, customer portal (Dec 10, 2026) */
+.readylist{list-style:none;padding:0;margin:8px 0 18px}
+.readylist li{margin:0 0 10px}
+.readylist label{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.readylist input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:#2e7d5b}
+.readylist b{display:block}
+.readylist small{display:block;color:#6e6e73;font-size:13px;line-height:1.4}
+.rhint{margin:0 0 8px;min-height:2.6em}
+.dslot .opt{font-weight:400;color:#86868b;font-size:12px}

@@ -261,14 +261,14 @@ async function afterSigned(sale: any, c: any, pdfBytes: Uint8Array, method: "onl
 <p>Thank you for trusting me with your ${escapeHtml(what)}. ${method === "paper" ? `You have your signed paper copy, and a digital copy of agreement #${sale.number} is attached so it's always easy to find.` : `Your signed agreement (#${sale.number}) is attached for your records.`}</p>
 ${sale.delivery_window ? `${h("Your delivery window")}<p><b>${escapeHtml(windowLabel(sale.delivery_window))}</b>. ${sale.delivery_window === "asap" ? "We'll get your order moving right away and call you to set the day." : "We'll call you as that window gets close to set the exact day."} Need to change it? Just call or text me.</p>` : ""}
 ${h("Set up your account")}
-<p>Your AquaZen account is where everything lives: your agreement, your ${productNoun(sale)}'s details, where your order stands, your delivery photos and serial number, our water care guides, and the button to request service if you ever need it. It's the fastest way to reach us, and nothing gets lost in an inbox.</p>
+<p>Your AquaZen account is where everything lives: your agreement, your ${productNoun(sale)}'s details, where your order stands, your checklist for getting ready for delivery (with the photos we need of the way in), your delivery photos and serial number, our water care guides, and the button to request service if you ever need it. It's the fastest way to reach us, and nothing gets lost in an inbox.</p>
 <p><b>1.</b> Tap <b>Set up my account</b> below.<br>
 <b>2.</b> Choose a password.<br>
 <b>3.</b> That's it. From now on, sign in any time at <b>aquazen.ca/login</b> with this email address and your password.</p>
 ${button(setup, "Set up my account")}
 <p style="color:${MUTED};font-size:14px">For your security the button works once and expires in an hour. If it has expired, go to aquazen.ca/login, enter this email and tap "Email me a link to set my password".</p>
 ${h("Your two guides (attached)")}
-<p><b>Your pre-delivery guide.</b> Please read it before we book your delivery. A solid, level base, a clear path from the street and a plan for the power are what make delivery day smooth, and they protect your warranty. It also introduces Gerry, our electrical partner. We recommend having him wire your ${productNoun(sale)} after delivery, so he only has to come once. Twenty minutes with the guide now saves a rescheduled delivery later.</p>
+<p><b>Your pre-delivery guide.</b> Please read it before we book your delivery. A solid, level base, a clear path from the street and a plan for the power are what make delivery day smooth, and they protect your warranty. It also introduces our electrical partner. We recommend having them wire your ${productNoun(sale)} after delivery, so he only has to come once. Twenty minutes with the guide now saves a rescheduled delivery later.</p>
 <p><b>Your owner's manual.</b> This one's for after delivery: water care, filters and your control panel. Your ${productNoun(sale)} does most of the work, so looking after it takes a few minutes a week and your time goes into enjoying it.</p>
 ${h(pt.full ? "Your payment" : "Your deposit")}
 ${payWhy(sale, payLink)}
@@ -462,7 +462,7 @@ async function route_sale_progress(req: Request): Promise<Response> {
         html: emailShell({ preheader: "Your delivery day is booked. Here's how to get ready.", body:
           `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Your ${escapeHtml(productWhat(sale))} is booked for delivery on <b>${escapeHtml(day)}</b>. I'll confirm the time with you the day before.</p>
 ${h("Before we arrive")}
-<p>Please make sure the base is finished and level and the path from the street is clear. That's what lets us set your ${productNoun(sale)} in place without a hitch. If it's already wired, we'll fill it and get it heating the same day. If Gerry is wiring it after delivery, it gets filled once he's connected it. The checklist on page 7 of your <a href="${SITE_URL}/assets/docs/aquazen-pre-delivery-guide.pdf">pre-delivery guide</a> covers everything.</p>
+<p>Please make sure the base is finished and level and the path from the street is clear. That's what lets us set your ${productNoun(sale)} in place without a hitch. If it's already wired, we'll fill it and get it heating the same day. If our electrician is wiring it after delivery, it gets filled once it's connected. The checklist on page 7 of your <a href="${SITE_URL}/assets/docs/aquazen-pre-delivery-guide.pdf">pre-delivery guide</a> covers everything.</p>
 ${Number(sale.balance) > 0 && !sale.balance_paid_at ? `<p>Your balance of ${money(sale.balance)} is due two weeks before delivery, so delivery day is only about getting you soaking.</p>` : ""}
 <p style="color:${MUTED}">Need to change the day? Call or text me at 236-304-4424.</p><p>Shaun</p>` }),
       });
@@ -873,7 +873,7 @@ async function markDepositPaid(sale: any, detail: Record<string, unknown>) {
       html: emailShell({ preheader: "Thank you. Here's what happens next.", body:
         `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Thank you, we've received your ${money(sale.deposit)} ${pt.full ? "payment. You're paid in full, and your" : "deposit. Your"} ${escapeHtml(what)} is now on order with ${escapeHtml(productMaker(sale))}.</p>
 ${h("What to do while you wait")}
-<p>This is the perfect time to get your spot ready: a solid, level base, a clear path to the backyard, and a plan for the power. Gerry, our electrical partner, can wire it before or after delivery (we recommend after, so he only comes once). Call or text him at 778-229-2560. Having these done before your ${productNoun(sale)} arrives is what makes delivery day quick and easy, and it protects your warranty.</p>
+<p>This is the perfect time to get your spot ready: a solid, level base, a clear path to the backyard, and a plan for the power. Our electrical partner can wire it before or after delivery (we recommend after, so they only come once). Call or text 778-229-2560. Having these done before your ${productNoun(sale)} arrives is what makes delivery day quick and easy, and it protects your warranty.</p>
 ${sale.delivery_window ? `<p>Your delivery window: <b>${escapeHtml(windowLabel(sale.delivery_window))}</b>.</p>` : ""}
 ${button(portal, "Open my portal")}
 <p style="color:${MUTED}">I'll be in touch to set the exact delivery day.${pt.full ? "" : ` Your remaining balance of ${money(sale.balance)} is due two weeks before delivery.`} Questions any time? Call or text me at 236-304-4424.</p><p>Shaun</p>` }),
@@ -1185,7 +1185,7 @@ async function route_deliveries(req: Request): Promise<Response> {
   const me = await deliveryCaller(req);
   if (!me) return jsonAuth(req, { error: "Please sign in as staff." }, 401);
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
-  let q = admin().from("sales").select("id, number, status, salesperson_id, rep_name, est_delivery, other, crew_accepted_at, delivery_team_id, product_type, tub_make, tub_model, shell_colour, siding, spa_cover, steps, lifter, extras, delivery_window, delivery_date, delivered_at, serial_number, delivery_notes, delivery_photo_paths, balance, balance_paid_at, customers(name, address, city_pc, cell, access_notes, access_wiring, access_crane, access_photo_paths)")
+  let q = admin().from("sales").select("id, number, status, salesperson_id, rep_name, est_delivery, other, crew_accepted_at, delivery_team_id, product_type, tub_make, tub_model, shell_colour, siding, spa_cover, steps, lifter, extras, delivery_window, delivery_date, delivered_at, serial_number, delivery_notes, delivery_photo_paths, balance, balance_paid_at, customers(name, address, city_pc, cell, access_notes, access_wiring, access_crane, access_photo_paths, access_customer_notes, ready, access_sent_at)")
     .or(`status.in.(signed,deposit_paid,delivery_scheduled),and(status.eq.delivered,delivered_at.gte.${since})`)
     .order("delivery_date", { ascending: true, nullsFirst: false }).limit(200);
   if (me.profile.role === "staff") q = q.eq("salesperson_id", me.user.id);
@@ -2479,7 +2479,7 @@ const dayLong = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en
 async function crewEmail(saleId: string, kind: "new" | "moved" | "booked" | "changed" | "unbooked" | "access" | "tomorrow", teamId: string) {
   try {
     const db = admin();
-    const { data: s } = await db.from("sales").select("*, customers(name, cell, address, city_pc, access_notes, access_wiring, access_crane, access_photo_paths)").eq("id", saleId).maybeSingle();
+    const { data: s } = await db.from("sales").select("*, customers(name, cell, address, city_pc, access_notes, access_wiring, access_crane, access_photo_paths, access_customer_notes, ready, access_sent_at)").eq("id", saleId).maybeSingle();
     const { data: t } = await db.from("profiles").select("full_name, email").eq("id", teamId).maybeSingle();
     if (!s || !t?.email) return;
     const job = jobFor(s, await salespeopleNames([s.salesperson_id]), await addonNames());
@@ -2496,7 +2496,7 @@ ${row("Deliver to", addr || "Address to come")}
 ${row("Electrical", c.access_wiring ? WIRING[c.access_wiring] ?? "" : "")}${row("Crane", c.access_crane ? "Yes, a crane is needed" : "")}</table>`;
     // Access notes and photos from the in-home consultation (signed links last a week; the portal always has them).
     const shots = await accessItems(c.access_photo_paths ?? [], 7 * 86400);
-    const access = (c.access_notes || shots.length) ? `${h("Access")}${c.access_notes ? `<p style="white-space:pre-line">${escapeHtml(c.access_notes)}</p>` : ""}${shots.length ? `<p>${shots.map((p) => `<a href="${p.url}" style="display:inline-block;margin:0 6px 6px 0;text-decoration:none;color:#1d1d1f;font-size:12px;vertical-align:top"><img src="${p.url}" width="160" style="display:block;width:160px;height:120px;object-fit:cover;border-radius:8px" alt="${escapeHtml(ACCESS_SLOTS[p.slot] ?? "Access photo")}">${escapeHtml(ACCESS_SLOTS[p.slot] ?? "")}</a>`).join("")}</p>` : ""}` : "";
+    const access = (c.access_notes || c.access_customer_notes || shots.length) ? `${h("Access")}${c.access_notes ? `<p style="white-space:pre-line">${escapeHtml(c.access_notes)}</p>` : ""}${c.access_customer_notes ? `<p style="white-space:pre-line"><b>From the customer:</b> ${escapeHtml(c.access_customer_notes)}</p>` : ""}${shots.length ? `<p>${shots.map((p) => `<a href="${p.url}" style="display:inline-block;margin:0 6px 6px 0;text-decoration:none;color:#1d1d1f;font-size:12px;vertical-align:top"><img src="${p.url}" width="160" style="display:block;width:160px;height:120px;object-fit:cover;border-radius:8px" alt="${escapeHtml(ACCESS_SLOTS[p.slot] ?? "Access photo")}">${escapeHtml(ACCESS_SLOTS[p.slot] ?? "")}</a>`).join("")}</p>` : ""}` : "";
     const who = day && c.name ? `${h("The customer")}<p><b>${escapeHtml(c.name)}</b>${c.cell ? ` &nbsp; <a href="tel:${escapeHtml(String(c.cell).replace(/[^\d+]/g, ""))}">${escapeHtml(c.cell)}</a>` : ""}</p><p>The sales team confirms the delivery time with them by phone the day before.</p>` : "";
     const link = (kind === "new" || kind === "booked" || kind === "changed")
       ? `<p><b>Please tap Accept${day ? ` (confirming ${escapeHtml(day)})` : ""} in your portal</b>, so we know you've got it.</p>${button("Open it and accept", `${SITE_URL}/staff/#deliveries`)}`
@@ -2537,8 +2537,11 @@ ${row("Electrical", c.access_wiring ? WIRING[c.access_wiring] ?? "" : "")}${row(
 
 // ---- Access for the delivery crew (Dec 10, 2026, Shaun) ----
 // From the in-home consultation: notes, labelled photos, wiring and crane, so the crew knows what they're walking into.
-const ACCESS_SLOTS: Record<string, string> = { path: "Path from the street", gate: "Gate or tightest spot", spot: "Where it goes", panel: "Electrical panel", extra: "More" };
-const WIRING: Record<string, string> = { wired: "Already wired: fill it and start it", after: "Gerry wires it after delivery: set it in place", unknown: "Not sure yet" };
+// The photos we need before delivery (Dec 10, 2026, Shaun). The customer takes them in their account after buying,
+// or the sales team takes them at the in-home consultation. We don't carry hot tubs up or down staircases.
+const ACCESS_SLOTS: Record<string, string> = { parking: "Where the truck and trailer park, to the gate", gate: "Gate access", corners: "Tight corners", obstacles: "Anything in the way", spot: "Where it's going", steps: "Steps on the way", panel: "Electrical panel", gfci: "GFCI disconnect", extra: "More" };
+const ACCESS_NEEDED = ["parking", "gate", "spot", "panel"];
+const WIRING: Record<string, string> = { wired: "Already wired: fill it and start it", after: "Our electrician wires it after delivery: set it in place", unknown: "Not sure yet" };
 const accessSlotOf = (path: string) => { const m = /access-\d+-([a-z]+?)(?:-\d+)?\.(?:jpg|png)$/.exec(path); return m && ACCESS_SLOTS[m[1]] ? m[1] : "extra"; };
 const accessItems = async (paths: string[], secs = 3600) => {
   if (!paths?.length) return [];
@@ -2546,7 +2549,33 @@ const accessItems = async (paths: string[], secs = 3600) => {
   return paths.map((p, i) => ({ path: p, url: data?.[i]?.signedUrl ?? "", slot: accessSlotOf(p) })).filter((x) => x.url);
 };
 // deno-lint-ignore no-explicit-any
-const accessOf = async (s: any) => ({ notes: s.access_notes ?? "", wiring: s.access_wiring ?? "", crane: !!s.access_crane, photos: await accessItems(s.access_photo_paths ?? []) });
+const accessOf = async (s: any) => ({ notes: s.access_notes ?? "", wiring: s.access_wiring ?? "", crane: !!s.access_crane, photos: await accessItems(s.access_photo_paths ?? []), customer_notes: s.access_customer_notes ?? "", ready: s.ready ?? {}, sent_at: s.access_sent_at ?? null });
+// Upload / replace / remove access photos for a customer. Returns the new path list, or an error message.
+// deno-lint-ignore no-explicit-any
+async function saveAccessPhotos(c: any, b: any): Promise<{ paths?: string[]; changed: boolean; error?: string; code?: number }> {
+  const db = admin();
+  const photos = readPhotos(b.photos, 8);
+  if (typeof photos === "string") return { error: photos, code: 400, changed: false };
+  let paths: string[] = [...(c.access_photo_paths ?? [])];
+  const slot = ACCESS_SLOTS[String(b.slot ?? "")] ? String(b.slot) : "extra";
+  if (photos.length && slot !== "extra") {
+    const old = paths.filter((p) => accessSlotOf(p) === slot);
+    if (old.length) { await db.storage.from("agreements").remove(old); paths = paths.filter((p) => !old.includes(p)); }
+  }
+  if (Array.isArray(b.remove)) {
+    const want = (b.remove as unknown[]).map(String), rm = paths.filter((p) => want.includes(p));
+    if (rm.length) { await db.storage.from("agreements").remove(rm); paths = paths.filter((p) => !rm.includes(p)); }
+  }
+  if (paths.length + photos.length > 24) return { error: "That's plenty of access photos (24 at most).", code: 400, changed: false };
+  const stamp = Date.now();
+  for (let i = 0; i < photos.length; i++) {
+    const path = `cust-${c.id}/access-${stamp}-${slot}-${i + 1}.${photos[i].type === "image/png" ? "png" : "jpg"}`;
+    const up = await db.storage.from("agreements").upload(path, photos[i].bytes, { contentType: photos[i].type, upsert: true });
+    if (up.error) return { error: "A photo didn't upload. Please try again.", code: 500, changed: false };
+    paths.push(path);
+  }
+  return { paths, changed: photos.length > 0 || Array.isArray(b.remove) };
+}
 
 // POST {sale_id | customer_id, notes?, wiring?, crane?, photos?: [dataUrl], slot?, remove?: [path], notify?: boolean}
 // Access lives on the customer (Dec 10, 2026, Shaun): it can be filled in at the in-home consultation before
@@ -2567,7 +2596,7 @@ async function route_access_record(req: Request): Promise<Response> {
     if (me.profile.role === "delivery" && data.delivery_team_id && data.delivery_team_id !== me.user.id) return jsonAuth(req, { error: "This delivery is assigned to another crew." }, 403);
     sale = data; custId = data.customer_id;
   }
-  const { data: cust } = await db.from("customers").select("id, created_by, " + "access_notes, access_wiring, access_crane, access_photo_paths").eq("id", custId).maybeSingle();
+  const { data: cust } = await db.from("customers").select("id, created_by, " + "access_notes, access_wiring, access_crane, access_photo_paths, access_customer_notes, ready, access_sent_at").eq("id", custId).maybeSingle();
   if (!cust) return jsonAuth(req, { error: "Customer not found." }, 404);
   // deno-lint-ignore no-explicit-any
   const c: any = cust;
@@ -2584,27 +2613,9 @@ async function route_access_record(req: Request): Promise<Response> {
   if (b.notes !== undefined) patch.access_notes = String(b.notes ?? "").trim().slice(0, 3000) || null;
   if (b.wiring !== undefined) patch.access_wiring = WIRING[String(b.wiring)] ? String(b.wiring) : null;
   if (b.crane !== undefined) patch.access_crane = b.crane === true;
-  const photos = readPhotos(b.photos, 8);
-  if (typeof photos === "string") return jsonAuth(req, { error: photos }, 400);
-  let paths: string[] = [...(c.access_photo_paths ?? [])];
-  const slot = ACCESS_SLOTS[String(b.slot ?? "")] ? String(b.slot) : "extra";
-  if (photos.length && slot !== "extra") {
-    const old = paths.filter((p) => accessSlotOf(p) === slot);
-    if (old.length) { await db.storage.from("agreements").remove(old); paths = paths.filter((p) => !old.includes(p)); }
-  }
-  if (Array.isArray(b.remove)) {
-    const want = (b.remove as unknown[]).map(String), rm = paths.filter((p) => want.includes(p));
-    if (rm.length) { await db.storage.from("agreements").remove(rm); paths = paths.filter((p) => !rm.includes(p)); }
-  }
-  if (paths.length + photos.length > 16) return jsonAuth(req, { error: "That's plenty of access photos (16 at most)." }, 400);
-  const stamp = Date.now();
-  for (let i = 0; i < photos.length; i++) {
-    const path = `cust-${c.id}/access-${stamp}-${slot}-${i + 1}.${photos[i].type === "image/png" ? "png" : "jpg"}`;
-    const up = await db.storage.from("agreements").upload(path, photos[i].bytes, { contentType: photos[i].type, upsert: true });
-    if (up.error) return jsonAuth(req, { error: "A photo didn't upload. Please try again." }, 500);
-    paths.push(path);
-  }
-  if (photos.length || Array.isArray(b.remove)) patch.access_photo_paths = paths;
+  const saved = await saveAccessPhotos(c, b);
+  if (saved.error) return jsonAuth(req, { error: saved.error }, saved.code ?? 400);
+  if (saved.changed) patch.access_photo_paths = saved.paths;
   if (Object.keys(patch).length) {
     const { error } = await db.from("customers").update(patch).eq("id", c.id);
     if (error) return jsonAuth(req, { error: "Couldn't save the access notes." }, 500);
@@ -2825,6 +2836,56 @@ ${h("Before we arrive")}<ul style="padding-left:20px;margin:8px 0 16px"><li styl
     await db.from("settings").upsert({ k: "digest_last", v: today });
   }
   return new Response(JSON.stringify({ ok: true, today, ...done }), { headers: { "Content-Type": "application/json" } });
+}
+
+// ---- Getting ready for delivery, in the customer's account (Dec 10, 2026, Shaun) ----
+const READY_ITEMS = ["spot", "base", "power", "path", "photos"];
+// POST {sale_id, ticks?: {key: bool}, notes?, photos?: [dataUrl], slot?, remove?: [path], send?: true}
+// With only sale_id it reads. The customer's photos join the access photos the sales team and the crew see.
+async function route_portal_ready(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me) return jsonAuth(req, { error: "Please sign in." }, 401);
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  const { data: sale } = await db.from("sales").select("id, number, status, salesperson_id, delivery_team_id, customer_id, tub_make, tub_model, product_type, sauna_model, customers(id, name, email, city_pc, access_notes, access_wiring, access_crane, access_photo_paths, access_customer_notes, ready, access_sent_at)").eq("id", String(b.sale_id ?? "")).maybeSingle();
+  if (!sale || !(await customerSales(me)).ids.includes(sale.customer_id)) return jsonAuth(req, { error: "We couldn't find that hot tub on your account." }, 404);
+  // deno-lint-ignore no-explicit-any
+  const c: any = sale.customers;
+  const patch: Record<string, unknown> = {};
+  if (b.ticks && typeof b.ticks === "object") {
+    const ready = { ...(c.ready ?? {}) };
+    for (const k of READY_ITEMS) if (k in b.ticks) ready[k] = b.ticks[k] === true;
+    patch.ready = ready;
+  }
+  if (b.notes !== undefined) patch.access_customer_notes = String(b.notes ?? "").trim().slice(0, 3000) || null;
+  const saved = await saveAccessPhotos(c, b);
+  if (saved.error) return jsonAuth(req, { error: saved.error }, saved.code ?? 400);
+  if (saved.changed) patch.access_photo_paths = saved.paths;
+  if (b.send === true) patch.access_sent_at = new Date().toISOString();
+  if (Object.keys(patch).length) {
+    const { error } = await db.from("customers").update(patch).eq("id", c.id);
+    if (error) return jsonAuth(req, { error: "Couldn't save that. Please try again." }, 500);
+  }
+  const now = { ...c, ...patch };
+  if (b.send === true) {
+    // The salesperson and admins see it's in; the crew gets the access email if one is assigned.
+    try {
+      const to = await teamTo(sale.salesperson_id), have = new Set((now.access_photo_paths ?? []).map(accessSlotOf));
+      const missing = ACCESS_NEEDED.filter((k) => !have.has(k)).map((k) => ACCESS_SLOTS[k]);
+      if (to.length) await sendEmail({
+        from: FROM, to, reply_to: c.email || REPLY_TO, subject: `${c.name} sent their delivery photos (agreement #${sale.number})`,
+        html: emailShell({ preheader: "Access photos and notes from the customer.", body:
+          `<p><b>${escapeHtml(c.name)}</b>${c.city_pc ? ` in ${escapeHtml(c.city_pc)}` : ""} sent their getting-ready checklist for the ${escapeHtml(productWhat(sale))}.</p>
+<p>Photos: <b>${(now.access_photo_paths ?? []).length}</b>${missing.length ? `<br>Still missing: ${escapeHtml(missing.join(", "))}` : "<br>Every photo we need is in."}</p>
+${now.access_customer_notes ? `<p style="white-space:pre-line"><b>Their notes:</b> ${escapeHtml(now.access_customer_notes)}</p>` : ""}
+<p>Check them, add your own notes on the sale, and look for stairs or anything that needs a crane.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the sale")}` }),
+      });
+      if (sale.delivery_team_id && !["delivered", "cancelled"].includes(sale.status)) await crewEmail(sale.id, "access", sale.delivery_team_id);
+      await logEvent(sale.id, "access_sent", me.user.id, { photos: (now.access_photo_paths ?? []).length });
+    } catch (e) { console.error("ready send", e); }
+  }
+  return jsonAuth(req, { ok: true, sent: b.send === true, access: await accessOf(now), needed: ACCESS_NEEDED });
 }
 
 // POST {}  Delivery crews the sales team can assign (active delivery logins).
@@ -3414,7 +3475,7 @@ BUYING SIGNALS: MOVE FORWARD, NEVER BACKWARD
 A buying signal is anything that shows they're already picturing owning it: logistics (where it goes, power, the electrician, delivery, the deck, the yard), timing ("when could it come?"), price, payment or the deal, choosing a colour or model, "I will", "we'd", "my tub", or answering your questions with plans instead of doubts. Once you see one:
 - Stop discovery. Never go back to how they picture using it, what they want those nights to give them, or anything they've already told you. You have enough. Going backward after a buying signal cools the sale.
 - Answer what they raised in one or two lines, then take the next step forward with a small question they can say yes to.
-- Collect small yeses on the way to the big one: "So the [model] off the deck, with Gerry wiring it after delivery. Sound right?" "Sterling Silver for that spot?" Each yes is a commitment; build on it.
+- Collect small yeses on the way to the big one: "So the [model] off the deck, with our electrician wiring it after delivery. Sound right?" "Sterling Silver for that spot?" Each yes is a commitment; build on it.
 - Qualify the time frame early and plainly: "When do you want to be soaking in it?" Tie their answer to real timing below.
 - Use what-if questions (trial closes) to test how ready they are before the price: "If I could put together a great deal on the [model] for you, is it the one you'd want?" "If the numbers work for you, is there anything else stopping you from going ahead?" "If we could have it in before [their date], would that work?" A yes means go to the price and the ask. A hesitation tells you exactly what to solve.
 - Skip any step in Act Three they've already answered or made obvious. The process is the order of the steps, not a rule to do every step.
@@ -3424,7 +3485,7 @@ SCP Core was written for a showroom. In a chat, keep the order and the psycholog
 
 ACT THREE: THE PRODUCT (narrow many options to the one they'll choose)
 1. Reconnect first. Ask what stood out in the presentation, or reflect what they've already told you: "So this is really about somewhere to switch off at night." Use their words.
-2. Discover only what you're missing (and stop the moment you see a buying signal), one question at a time, situation then problem then consequence (the layer most people skip, and where the reason to buy lives) then priority then timeline: what they want most from it (sleep, sore muscles, time together, quiet), who soaks and how often, seats or loungers, where it goes and the space, power (a regular outlet means Series One; a 240V line opens Series Two and Three, and Gerry is our electrical partner), how much massage matters, and when they'd like to be in it.
+2. Discover only what you're missing (and stop the moment you see a buying signal), one question at a time, situation then problem then consequence (the layer most people skip, and where the reason to buy lives) then priority then timeline: what they want most from it (sleep, sore muscles, time together, quiet), who soaks and how often, seats or loungers, where it goes and the space, power (a regular outlet means Series One; a 240V line opens Series Two and Three, and our electrical partner can wire it), how much massage matters, and when they'd like to be in it.
 3. Confirm before you recommend: sum up their situation in a sentence and ask "Did I get that right?" Their yes is the first commitment.
 4. The bridge statement, then ONE recommendation: "Since you said [their words], I'd put you in the [model], because [one line that ties it to them]." Translate a feature into their life ("for someone whose back is sore after work, that means..."), never a list of specs. Only show what genuinely serves their WHY, even if that's the smaller, less expensive tub.
 5. Narrow, don't flood. If two fit, name both, say which you'd choose and why, and ask a guiding question: rule one out, "which one speaks to you more?", then "what is it about that one that feels right?" Let them say "this is the one". If they ask what you'd pick, tell them plainly.
@@ -4053,7 +4114,7 @@ THE ORDER (one step per message, each ending with one light question or small ye
 3. FIND THE RIGHT HOT TUB (QUALIFY in closing mode below): one logistics question (who, where or when), then one or two value questions, each answer followed by a short "which means" insight. Give before you ask; two or three questions in total; it must never feel like an interview.
 4. RECOMMEND ONE in-stock tub, Series Two or Series Three, whichever honestly fits what they told you, as a confident recommendation tied to what they told you, then ask for agreement: "My recommendation is the [model] because [two reasons from what they said]. Would you agree?" Never "Does the [model] sound like the one?".
 5. THE PRICE with the season of giving back (when they ask, or once they're clearly interested), then a what-if trial close ("If I could put together a great deal on the [model], is it the one you want?"), then ask for the sale or for Shaun to call them today.
-Also: short on time means efficient, not pushy. Never ask for the sale before steps 2 to 4. Never dump specs; every fact gets "which means". Never assume their amps: Series Two and Three need a dedicated 60 amp line, and Gerry, our electrician, can check theirs. Never ask the same question twice. If they push back ("why are you rushing me?"), one short line that takes the pressure off ("Fair, no rush at all."), then real value about what they asked. If they'd rather call, give 236-304-4424.` : "",
+Also: short on time means efficient, not pushy. Never ask for the sale before steps 2 to 4. Never dump specs; every fact gets "which means". Never assume their amps: Series Two and Three need a dedicated 60 amp line, and our electrician can check theirs. Never ask the same question twice. If they push back ("why are you rushing me?"), one short line that takes the pressure off ("Fair, no rush at all."), then real value about what they asked. If they'd rather call, give 236-304-4424.` : "",
     "This is a chat box on aquazen.ca, not Messenger: links to pages on aquazen.ca are fine (they open on the site), but never suggest Messenger. The team can only follow up by phone or email, so when it's natural (a question you can't answer, a call, or a yes) ask for their first name and phone number or email. Count an email as enough for handoff when they'd rather not give a phone number.",
     seen ? NOAH_CLOSE : "",
     seen ? NOAH_COUPON : "",
@@ -4441,7 +4502,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,

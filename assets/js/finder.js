@@ -68,7 +68,7 @@
         { v: 'years', l: "Years. It's time." }
       ] },
     { id: 'power', full: true, title: 'Do you have electrical set up where it will go?',
-      sub: 'No problem if not. Our electrician, Gerry, can set it up for you, and knowing now saves you a step later.',
+      sub: 'No problem if not. Our electrician can set it up for you, and knowing now saves you a step later.',
       type: 'single', options: [
         { v: 'existing', l: "Yes, there's a hot tub line" },
         { v: 'outlet', l: 'Just a regular outlet' },
@@ -398,7 +398,7 @@
     if (t.s === 'three') r.push('a programmable massage that runs the sequence you choose, and real-time water monitoring that keeps you posted on your water');
     // Every AquaSolus has the circulation pump, so the water looks after itself in every series (Shaun, Dec 5, 2026).
     r.push('a circulation pump that moves about 5,000 gallons a day through the filter and ozone, even with the jets off, which means the water looks after itself');
-    if (a.power === 'outlet' || a.power === 'none') r.push('it needs a 60 amp line, and our electrician Gerry can set that up for you');
+    if (a.power === 'outlet' || a.power === 'none') r.push('it needs a 60 amp line, and our electrician can set that up for you');
     if (a.first === 'yes') r.push('your first hot tub, so we set it up and walk you through everything on delivery day');
     if (a.first === 'no') r.push("you've owned one before, so you'll feel the difference in the massage and the water right away");
     return r;

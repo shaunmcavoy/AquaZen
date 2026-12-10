@@ -1783,8 +1783,9 @@
   // What we learn at the in-home consultation, so the crew knows what they're walking into: notes, labelled photos,
   // wiring and whether a crane is needed. It belongs to the customer, so it can be filled in before there's a sale
   // (on the customer page) and every sale of theirs shows the same notes. The crew sees it on their card and in Noah's emails.
-  var ACCESS_SLOTS = [['path', 'Path from the street'], ['gate', 'Gate or tightest spot'], ['spot', 'Where it goes'], ['panel', 'Electrical panel']];
-  var WIRING = { wired: 'Already wired: fill it and start it', after: 'Gerry wires it after delivery: set it in place', unknown: 'Not sure yet' };
+  // The same eight the customer is asked for in their account (Dec 10, 2026, Shaun). We don't carry hot tubs up or down staircases.
+  var ACCESS_SLOTS = [['parking', 'Truck and trailer to the gate'], ['gate', 'Gate access'], ['corners', 'Tight corners'], ['obstacles', 'Anything in the way'], ['spot', 'Where it\'s going'], ['steps', 'Steps on the way'], ['panel', 'Electrical panel'], ['gfci', 'GFCI disconnect']];
+  var WIRING = { wired: 'Already wired: fill it and start it', after: 'Our electrician wires it after delivery: set it in place', unknown: 'Not sure yet' };
   function aslotHtml(k, label, item) {
     return '<div class="dslot' + (item ? ' has' : '') + '" data-aslot="' + k + '">' +
       '<div class="dslot-img">' + (item ? '<a href="' + AZ.esc(item.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(item.url) + '" alt="' + label + '"></a>' : '<span>' + label + '</span>') + '</div>' +
@@ -1796,7 +1797,8 @@
     var a = w.data, by = {}; (a.photos || []).forEach(function (p) { if (p.slot !== 'extra') by[p.slot] = p; });
     var extra = (a.photos || []).filter(function (p) { return p.slot === 'extra'; });
     return '<h3>Access for the delivery crew</h3>' +
-      '<p class="muted small">From the in-home consultation. These belong to the customer, so you can fill them in before there\'s a sale, and every sale of theirs shows them. The crew sees them on their delivery card and in Noah\'s emails. Photos save as soon as you take them.</p>' +
+      '<p class="muted small">From the in-home consultation, or from the customer: after they buy, their account asks for these same photos. These belong to the customer, so you can fill them in before there\'s a sale, and every sale of theirs shows them. The crew sees them on their delivery card and in Noah\'s emails. Photos save as soon as you take them.</p>' +
+      (a.customer_notes || a.sent_at ? '<div class="accview"><p class="eyebrow">From the customer' + (a.sent_at ? ', sent ' + AZ.esc(AZ.dayLabel(String(a.sent_at).slice(0, 10))) : '') + '</p>' + (a.customer_notes ? '<p class="acc-notes">' + AZ.esc(a.customer_notes) + '</p>' : '<p class="muted small">No notes, just photos.</p>') + '</div>' : '') +
       '<div class="form"><label>Access notes<textarea data-anotes rows="4" placeholder="e.g. 34 inch side gate, 6 steps down to the patio, slope on the left, park in the lane, it goes on the pad by the fence">' + AZ.esc(a.notes || '') + '</textarea></label>' +
       '<div class="grid2"><label>Electrical<select data-awiring><option value="">Choose</option>' + Object.keys(WIRING).map(function (k) { return '<option value="' + k + '"' + (a.wiring === k ? ' selected' : '') + '>' + WIRING[k] + '</option>'; }).join('') + '</select></label>' +
       '<label class="inline acc-crane"><input type="checkbox" data-acrane' + (a.crane ? ' checked' : '') + '> A crane is needed (extra cost to the customer)</label></div></div>' +
@@ -1847,12 +1849,13 @@
   function renderAccess() { if (current && current.id) saleAccess.open({ sale_id: current.id }); }
   // On the crew's card: read only.
   function accessView(s) {
-    var a = s.access; if (!a || (!a.notes && !a.wiring && !a.crane && !(a.photos || []).length)) return '';
+    var a = s.access; if (!a || (!a.notes && !a.customer_notes && !a.wiring && !a.crane && !(a.photos || []).length)) return '';
     var names = {}; ACCESS_SLOTS.forEach(function (x) { names[x[0]] = x[1]; });
     return '<div class="accview"><p class="eyebrow">Access</p>' +
       (a.wiring ? '<p><b>Electrical:</b> ' + AZ.esc(WIRING[a.wiring] || '') + '</p>' : '') +
       (a.crane ? '<p class="acc-warn"><b>A crane is needed.</b></p>' : '') +
       (a.notes ? '<p class="acc-notes">' + AZ.esc(a.notes) + '</p>' : '') +
+      (a.customer_notes ? '<p class="acc-notes"><b>From the customer:</b> ' + AZ.esc(a.customer_notes) + '</p>' : '') +
       ((a.photos || []).length ? '<div class="accshots">' + a.photos.map(function (p) { return '<a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt=""><span>' + AZ.esc(names[p.slot] || 'More') + '</span></a>'; }).join('') + '</div>' : '') +
       '</div>';
   }

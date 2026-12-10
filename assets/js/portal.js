@@ -75,6 +75,80 @@
     FAQS.map(function (q) { return '<details><summary>' + q[0] + '</summary><p>' + q[1] + '</p></details>'; }).join('') +
     '<p class="muted small">Still wondering about something? Call or text Shaun at 236-304-4424.</p></article>';
 
+  // ---- Get ready for delivery (Dec 10, 2026, Shaun) ----
+  // A checklist and the photos our delivery team needs to plan the way in. They save as they're taken and go
+  // to the sales team and the crew; "Send to AquaZen" tells us they're done.
+  var READY = [
+    ['spot', 'I’ve picked the spot', 'Level, easy to reach from the house, with room to service it on every side.'],
+    ['base', 'The base is finished and level', 'Strong enough to carry a full hot tub with people in it. Page 4 of your pre-delivery guide shows good bases.'],
+    ['power', 'The electrical is booked', 'Our electrical partner can wire it before or after delivery. We recommend after, so they only come once. Call or text 778-229-2560.'],
+    ['path', 'The way in is clear', 'From where our truck and trailer park, all the way to the spot.']
+  ];
+  var SHOTS = [
+    ['parking', 'Truck and trailer to the gate', 'Where our truck and trailer can park, and the way from there to your gate.', true],
+    ['gate', 'Gate access', 'Your gate, open, so we can see how wide it is.', true],
+    ['corners', 'Tight corners', 'Any tight corners on the way in.', false],
+    ['obstacles', 'Anything in the way', 'Anything you think could be a problem: trees, a fence, a slope, a hose reel.', false],
+    ['spot', 'Where it’s going', 'The spot where your hot tub will sit.', true],
+    ['steps', 'Steps on the way', 'Every step between the truck and the spot. We don’t carry hot tubs up or down staircases, so this helps us plan the route.', false],
+    ['panel', 'Electrical panel', 'Your electrical panel, with the door open.', true],
+    ['gfci', 'GFCI disconnect', 'The GFCI disconnect near the spot, if it’s already in.', false]
+  ];
+  function readyHtml(s, a) {
+    var by = {}; (a.photos || []).forEach(function (p) { if (p.slot !== 'extra') by[p.slot] = p; });
+    var extra = (a.photos || []).filter(function (p) { return p.slot === 'extra'; }), ticks = a.ready || {};
+    var need = SHOTS.filter(function (x) { return x[3]; }), have = need.filter(function (x) { return by[x[0]]; }).length;
+    return '<h3>Get ready for delivery</h3>' +
+      '<p class="muted">A few things to do before we book your delivery. Each one keeps delivery day quick and easy, and your photos let our delivery team plan the way in, so there are no surprises.</p>' +
+      '<ul class="readylist">' + READY.map(function (r) {
+        return '<li><label><input type="checkbox" data-tick="' + r[0] + '"' + (ticks[r[0]] ? ' checked' : '') + '><span><b>' + r[1] + '</b><small>' + r[2] + '</small></span></label></li>';
+      }).join('') + '</ul>' +
+      '<h3>Photos for our delivery team</h3><p class="muted">Take them right here on your phone. They save as soon as you take them. <b>' + have + ' of ' + need.length + '</b> of the ones we need are in.</p>' +
+      '<div class="dslots">' + SHOTS.map(function (x) {
+        var item = by[x[0]];
+        return '<div class="dslot' + (item ? ' has' : '') + '" data-rslot="' + x[0] + '">' +
+          '<div class="dslot-img">' + (item ? '<a href="' + AZ.esc(item.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(item.url) + '" alt="' + x[1] + '"></a>' : '<span>' + x[1] + '</span>') + '</div>' +
+          '<p class="dslot-name">' + (item ? '<span class="tick" aria-hidden="true">&#10003;</span> ' : '') + x[1] + (x[3] ? '' : ' <span class="opt">(if any)</span>') + '</p>' +
+          '<p class="muted small rhint">' + x[2] + '</p>' +
+          '<div class="dslot-btns"><label class="act">' + (item ? 'Retake' : 'Take photo') + '<input type="file" accept="image/*" capture="environment" data-rshot hidden></label>' +
+          '<label class="act act-soft">Album<input type="file" accept="image/*" data-rshot hidden></label></div><p class="dslot-msg" data-rmsg></p></div>';
+      }).join('') + '</div>' +
+      '<div class="deliv-photos">' + extra.map(function (p) { return '<a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt="Another photo"></a>'; }).join('') +
+      '<label class="addphoto"><input type="file" accept="image/*" multiple data-rextra hidden><span>+ More photos</span></label></div>' +
+      '<form class="form" data-rform novalidate><label>Anything else we should know?<textarea name="notes" rows="3" placeholder="Parking, a narrow side yard, a dog, the best time to reach you">' + AZ.esc(a.customer_notes || '') + '</textarea></label>' +
+      '<div class="formactions"><button class="btn btn-gold" type="submit">Send to AquaZen</button><p class="formmsg" role="status" aria-live="polite">' + (a.sent_at ? 'Sent ' + AZ.esc(AZ.dayLabel(String(a.sent_at).slice(0, 10))) + '. Thank you! Add more any time and send again.' : '') + '</p></div></form>';
+  }
+  function loadReady(box) {
+    var id = box.dataset.ready;
+    AZ.api('portal-ready', { sale_id: id }).then(function (r) { box._a = r.access; box.innerHTML = readyHtml({ id: id }, r.access); }).catch(function () { box.innerHTML = ''; });
+  }
+  function readyCall(box, body) {
+    return AZ.api('portal-ready', Object.assign({ sale_id: box.dataset.ready }, body)).then(function (r) {
+      var notes = box.querySelector('[data-rform] textarea'), keep = notes ? notes.value : null;
+      box._a = r.access; box.innerHTML = readyHtml({}, r.access);
+      if (keep !== null && !body.send) box.querySelector('[data-rform] textarea').value = keep;
+      return r;
+    });
+  }
+  document.addEventListener('change', function (e) {
+    var box = e.target.closest && e.target.closest('[data-ready]'); if (!box) return;
+    if (e.target.matches('[data-tick]')) { var t = {}; t[e.target.dataset.tick] = e.target.checked; AZ.api('portal-ready', { sale_id: box.dataset.ready, ticks: t }).catch(function (err) { AZ.toast(err.message); }); return; }
+    var shot = e.target.matches('[data-rshot]'), more = e.target.matches('[data-rextra]'); if (!shot && !more) return;
+    var files = Array.prototype.slice.call(e.target.files || []).slice(0, 8); e.target.value = ''; if (!files.length) return;
+    var slot = shot ? e.target.closest('[data-rslot]') : null, msg = slot ? slot.querySelector('[data-rmsg]') : box.querySelector('[data-rform] .formmsg');
+    msg.textContent = 'Uploading...'; if (slot) slot.classList.add('busy');
+    Promise.all(files.map(shrink)).then(function (photos) { return readyCall(box, { photos: photos, slot: slot ? slot.dataset.rslot : 'extra' }); })
+      .then(function () { AZ.toast('Photo saved'); })
+      .catch(function (err) { msg.textContent = err.message; if (slot) slot.classList.remove('busy'); });
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target; if (!f.matches || !f.matches('[data-rform]')) return;
+    e.preventDefault();
+    var box = f.closest('[data-ready]'), btn = f.querySelector('button'), m = f.querySelector('.formmsg');
+    btn.disabled = true; m.textContent = 'Sending...';
+    readyCall(box, { notes: f.notes.value, send: true }).then(function () { AZ.toast('Sent. Thank you!'); })
+      .catch(function (err) { m.textContent = err.message; btn.disabled = false; });
+  });
   function render(me, sales) {
     var first = (me.profile.full_name || '').split(' ')[0];
     $('#portalHello').textContent = first ? 'Welcome, ' + first : 'Welcome';
@@ -104,6 +178,7 @@
         (s.delivery_window || s.delivery_date ? '<h3>Delivery</h3><dl class="kv">' + dl('You asked for', AZ.windowLabel(s.delivery_window)) + dl('Booked for', AZ.dayLabel(s.delivery_date)) + '</dl>' : '') +
         (Number(s.balance) > 0 && !s.balance_paid_at && s.pay_token && s.balance_method === 'before_delivery' && s.status !== 'signed' ? '<h3>Your balance</h3><p class="muted">Your remaining balance of ' + AZ.money(s.balance) + ' is due two weeks before delivery, so delivery day is only about getting you soaking.</p><div class="formactions"><a class="btn btn-gold" href="/pay/?t=' + AZ.esc(s.pay_token) + '">Pay my balance</a></div>' : '') +
         (s.status === 'signed' && s.pay_token && !s.deposit_paid_at ? '<h3>Your ' + (s.payment_type === 'full' ? 'payment' : 'deposit') + '</h3><p class="muted">Paying it confirms your order with AquaSolus so your ' + noun + ' can be built and shipped to us.</p><div class="formactions"><a class="btn btn-gold" href="/pay/?t=' + AZ.esc(s.pay_token) + '">Pay now</a></div>' : '') +
+        (s.status !== 'delivered' && !isSauna ? '<div class="ready" data-ready="' + s.id + '"></div>' : '') +
         '<div data-details="' + s.id + '"></div>' +
         '<h3>Need service?</h3><p class="muted">Something not quite right? Tell us here and it comes straight to Shaun. The sooner we hear about something, the smaller it usually is.</p>' +
         '<form class="form svcform" data-svcform="' + s.id + '" novalidate><div class="grid2">' +
@@ -111,11 +186,11 @@
           '<label>Photos <span class="opt">(optional, up to 4)</span><input type="file" name="photos" accept="image/*" multiple></label>' +
           '<label class="span2">Tell us what\u2019s going on<textarea name="message" rows="4" placeholder="What are you noticing, and when did it start? If there\u2019s a code on the control panel, include it."></textarea></label></div>' +
           '<div class="formactions"><button class="btn btn-gold" type="submit">Send to Shaun</button><p class="formmsg" role="status" aria-live="polite"></p></div></form>' +
-        (s.status !== 'delivered' ? '<h3>Getting your spot ready</h3><p class="muted">A solid, level base, a dedicated circuit run by a licensed electrician and a clear path from the street. Getting these right is what makes delivery day smooth and protects your warranty. Not sure about something? Send Shaun a photo of the spot.</p>' : '') +
         '<h3>Questions?</h3><p>Call or text Shaun directly at <b>236-304-4424</b>, or email <b>shaun@aquazen.ca</b>. He answers his own phone.</p>' +
       '</article>';
     }).join('') + GUIDE + FAQ;
     sales.forEach(loadDetails);
+    document.querySelectorAll('[data-ready]').forEach(loadReady);
     document.querySelectorAll('[data-svcform]').forEach(function (f) { f.addEventListener('submit', sendService); });
     document.querySelectorAll('[data-pdf]').forEach(function (b) {
       b.addEventListener('click', function () {
