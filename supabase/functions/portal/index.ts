@@ -899,16 +899,20 @@ async function route_commission_sheet(req: Request): Promise<Response> {
   if (!me || !["admin", "staff"].includes(me.profile.role)) return jsonAuth(req, { error: "The commission sheet is for the sales team." }, 403);
   const db = admin();
   const [{ data: rows }, { data: adds }, { data: pctRow }] = await Promise.all([
-    db.from("product_costs").select("model, cost, msrp, sale_price, product_type, product_lines(name, pad, sort)"),
+    db.from("product_costs").select("model, cost, pad, msrp, sale_price, product_type, product_lines(name, pad, sort)"),
     db.from("addons").select("name, cost, pad, sale_price, offered, sort").eq("offered", true).order("sort"),
     db.from("settings").select("v").eq("k", "commission_pct").maybeSingle(),
   ]);
   const pct = Number(pctRow?.v ?? 25) || 25;
   // deno-lint-ignore no-explicit-any
-  // Swim spas (and any other non-hot-tub line) join the sheet once their line has a pad (Shaun, Dec 10, 2026).
-  const tubs = (rows ?? []).filter((r: any) => r.cost != null && (r.product_type === "hot_tub" || Number(r.product_lines?.pad ?? 0) > 0)).map((r: any) => ({
+  // Effective pad: the model's own pad (swim spas, Dec 10, 2026), else the line's. Swim spas (and any other
+  // non-hot-tub model) join the sheet once they have a pad (Shaun, Dec 10, 2026).
+  // deno-lint-ignore no-explicit-any
+  const padOf = (r: any) => Number(r.pad ?? r.product_lines?.pad ?? 0);
+  // deno-lint-ignore no-explicit-any
+  const tubs = (rows ?? []).filter((r: any) => r.cost != null && (r.product_type === "hot_tub" || padOf(r) > 0)).map((r: any) => ({
     line: r.product_lines?.name ?? "Other", sort: r.product_lines?.sort ?? 999, model: r.model,
-    your_cost: Number(r.cost) + Number(r.product_lines?.pad ?? 0), msrp: r.msrp == null ? null : Number(r.msrp), zen: r.sale_price == null ? null : Number(r.sale_price),
+    your_cost: Number(r.cost) + padOf(r), msrp: r.msrp == null ? null : Number(r.msrp), zen: r.sale_price == null ? null : Number(r.sale_price),
   })).sort((a, b) => a.sort - b.sort || String(a.model).localeCompare(String(b.model)));
   const addons = (adds ?? []).map((a) => ({ name: a.name, your_cost: Number(a.cost) + Number(a.pad ?? 0), price: a.sale_price == null ? null : Number(a.sale_price) }));
   const asOf = new Date().toLocaleDateString("en-CA", { timeZone: TZ, month: "long", day: "numeric", year: "numeric" });

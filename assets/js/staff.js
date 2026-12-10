@@ -178,7 +178,7 @@
     Promise.all([getCostList(), sb.from('addons').select('id,cost'), sb.from('product_lines').select('id,pad')]).then(function (r) {
       var pc = (r[0] || []).filter(function (x) { return x.id === c.id; })[0]; if (!pc) return;
       var ac = {}; (r[1].data || []).forEach(function (a) { ac[a.id] = num(a.cost); });
-      var ln = (r[2].data || []).filter(function (l) { return l.id === pc.line_id; })[0], pad = ln ? num(ln.pad) : 0;
+      var ln = (r[2].data || []).filter(function (l) { return l.id === pc.line_id; })[0], pad = pc.pad != null ? num(pc.pad) : ln ? num(ln.pad) : 0;
       var trueCost = num(pc.cost) + ex.reduce(function (t, x) { return t + (ac[x.id] || 0); }, 0);
       var before = rev - trueCost, keep = before - comm, box = $('#dealPanel'), pc2 = function (x) { return rev ? ' <em>' + (Math.round(x / rev * 1000) / 10) + '%</em>' : ''; };
       $$('.admin', box).forEach(function (x) { x.remove(); });
@@ -1415,7 +1415,7 @@
   var costList = null;
   function getCostList() {
     if (costList) return Promise.resolve(costList);
-    return sb.from('product_costs').select('id,product_type,line_id,model,cost,msrp,sale_price,note').order('product_type').order('model').then(function (r) { costList = r.data || []; return costList; });
+    return sb.from('product_costs').select('id,product_type,line_id,model,cost,pad,msrp,sale_price,note').order('product_type').order('model').then(function (r) { costList = r.data || []; return costList; });
   }
   function revenueOf(s) { return num(s.hot_tub_value) + num(s.sauna_total) + num(s.extras_total) + num(s.delivery_fee); }
   // Add-on costs and the commission are filled in by the database when the deal is built.
@@ -1788,7 +1788,7 @@
         var head = '';
         if (c.line_id !== lastLine) {
           lastLine = c.line_id; var ln = lineById(c.line_id);
-          head = '<tr class="linehead"><td colspan="14">' + (ln ? AZ.esc(ln.name) + '<span>' + CAT[ln.product_type] + 's &middot; pad ' + AZ.money(ln.pad) + ' per unit</span>' : 'No line yet<span>Pick a line for these models</span>') + '</td></tr>';
+          head = '<tr class="linehead"><td colspan="14">' + (ln ? AZ.esc(ln.name) + '<span>' + CAT[ln.product_type] + 's &middot; line pad ' + AZ.money(ln.pad) + ' per unit, unless a model has its own</span>' : 'No line yet<span>Pick a line for these models</span>') + '</td></tr>';
         }
         return head + rowFor(c);
       }).join('') : '<tr><td colspan="14" class="empty">' + (list.length ? 'Nothing in this category yet.' : 'No models yet. Upload your price sheet, or add a model.') + '</td></tr>');
@@ -1796,11 +1796,11 @@
   }
   function rowFor(c) {
     {
-        var l = lineById(c.line_id), pad = l ? +l.pad : 0, o = calc(c.cost, pad, c.sale_price);
+        var l = lineById(c.line_id), pad = c.pad != null ? +c.pad : l ? +l.pad : 0, o = calc(c.cost, pad, c.sale_price);
         var save = c.msrp != null && c.sale_price != null ? AZ.money(c.msrp - c.sale_price) : dash;
         return '<tr data-cost="' + c.id + '"' + (o.low ? ' class="low"' : '') + '><td>' + lineSelect(c) + '</td><td class="model">' + AZ.esc(c.model) +
           (o.low ? '<span class="lowtag">Under the ' + pset.min_margin_pct + '% floor. Lowest price ' + AZ.money(o.min) + '</span>' : '') + '</td>' +
-          '<td class="num g-admin">' + moneyInput(c, 'cost', 'True cost') + '</td><td class="num g-admin">' + AZ.money(pad) + '</td><td class="num">' + AZ.money(o.sales) + '</td>' +
+          '<td class="num g-admin">' + moneyInput(c, 'cost', 'True cost') + '</td><td class="num g-admin"><input type="number" step="0.01" min="0" inputmode="decimal" data-f="pad" value="' + (c.pad == null ? '' : c.pad) + '" placeholder="' + (l ? +l.pad : 0) + '" title="Leave empty to use the line\u2019s pad" aria-label="Pad for ' + AZ.esc(c.model) + ' (empty uses the line pad)"></td><td class="num">' + AZ.money(o.sales) + '</td>' +
           '<td class="num">' + moneyInput(c, 'msrp', 'MSRP') + '</td><td class="num">' + moneyInput(c, 'sale_price', 'Zen price') + '</td><td class="num">' + save + '</td>' +
           gpCells(o) + '<td class="src">' + AZ.esc(c.note || '') + '</td><td><button class="linkbtn" type="button" data-del="' + c.id + '">Remove</button></td></tr>';
     }
@@ -1816,7 +1816,7 @@
     if (f === 'cost') d.note = 'Edited in the portal';
     sb.from('product_costs').update(d).eq('id', tr.dataset.cost).then(function (r) {
       if (r.error) return AZ.toast(r.error.message);
-      AZ.toast({ cost: 'True cost', msrp: 'MSRP', sale_price: 'Zen price', line_id: 'Line' }[f] + ' saved'); loadCosts();
+      AZ.toast({ cost: 'True cost', pad: 'Pad', msrp: 'MSRP', sale_price: 'Zen price', line_id: 'Line' }[f] + ' saved'); loadCosts();
     });
   });
   $('#costRows').addEventListener('click', function (e) {
@@ -1876,7 +1876,7 @@
     getCostList().then(function (list) {
       var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
       var csv = 'Category,Line,Model,True cost (CAD),Pad,Sales cost,MSRP,Zen price,They save,Salesperson GP,Margin %,Commission,Your profit,Source\n' + list.map(function (c) {
-        var l = lineById(c.line_id), pad = l ? +l.pad : 0, o = calc(c.cost, pad, c.sale_price), r2 = function (x) { return x == null ? '' : (Math.round(x * 100) / 100).toFixed(2); };
+        var l = lineById(c.line_id), pad = c.pad != null ? +c.pad : l ? +l.pad : 0, o = calc(c.cost, pad, c.sale_price), r2 = function (x) { return x == null ? '' : (Math.round(x * 100) / 100).toFixed(2); };
         return [CAT[c.product_type], l ? l.name : '', c.model, c.cost, pad, r2(o.sales), c.msrp, c.sale_price, c.msrp != null && c.sale_price != null ? r2(c.msrp - c.sale_price) : '', r2(o.gp), o.margin == null ? '' : o.margin.toFixed(1), r2(o.comm), r2(o.profit), c.note].map(q).join(',');
       }).join('\n');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'aquazen-price-list.csv'; a.click();
