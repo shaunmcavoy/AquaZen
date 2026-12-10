@@ -1168,14 +1168,15 @@
     };
   }
   function loadTeam() {
-    sb.from('profiles').select('id,full_name,email,phone,role,active,menus,notify,removed_at').in('role', ['admin', 'staff', 'delivery']).order('role').order('full_name').then(function (r) {
+    sb.from('profiles').select('id,full_name,email,phone,role,active,menus,notify,removed_at,password_set_at').in('role', ['admin', 'staff', 'delivery']).order('role').order('full_name').then(function (r) {
       teamRows = r.data || [];
       var on = teamRows.filter(function (p) { return p.active; }), off = teamRows.filter(function (p) { return !p.active; });
       $('#teamList').innerHTML = (on.map(function (p) {
         var rooms = labelsOf(menusFor(p), MENUS), mails = labelsOf(notifyFor(p), NOTIFY);
         return '<li data-pid="' + p.id + '"><div class="teamrow"><div><b>' + AZ.esc(p.full_name || p.email) + (p.id === me.user.id ? ' <small class="pill">You</small>' : '') + '</b><span>' + AZ.esc(p.email) + ' · ' + (ROLE_NAME[p.role] || p.role) + '</span>' +
           '<span class="teammenus"><b>Opens:</b> ' + AZ.esc(rooms.length === MENUS.length ? 'Everything' : rooms.join(', ') || 'nothing yet') + '</span>' +
-          (p.role === 'delivery' ? '' : '<span class="teammenus"><b>Emails:</b> ' + AZ.esc(mails.join(', ') || 'none') + '</span>') + '</div>' +
+          (p.role === 'delivery' ? '' : '<span class="teammenus"><b>Emails:</b> ' + AZ.esc(mails.join(', ') || 'none') + '</span>') +
+          (p.password_set_at ? '' : '<span class="teaminv">Invited. Hasn’t created a password yet. <button class="textbtn" type="button" data-tinv>Send the invite again</button></span>') + '</div>' +
           '<button class="btn btn-line btn-sm" type="button" data-tedit>Edit</button></div></li>';
       }).join('') || '<li>No team members yet.</li>') +
         (off.length ? '<li class="teamoff"><b>Removed</b></li>' + off.map(function (p) {
@@ -1206,6 +1207,13 @@
     var li = e.target.closest('li[data-pid]'); if (!li) return;
     var p = teamRows.filter(function (x) { return x.id === li.dataset.pid; })[0]; if (!p) return;
     if (e.target.closest('[data-tback]')) { teamSave(p, { active: true }); return; }
+    var inv = e.target.closest('[data-tinv]');
+    if (inv) {
+      inv.disabled = true; inv.textContent = 'Sending...';
+      AZ.api('team-update', { user_id: p.id, resend: true }).then(function () { AZ.toast('Invite sent to ' + p.email); loadTeam(); })
+        .catch(function (err) { AZ.toast(err.message); inv.disabled = false; inv.textContent = 'Send the invite again'; });
+      return;
+    }
     if (e.target.closest('[data-tedit]')) {
       var ed = li.querySelector('.menuedit'); if (ed) { ed.remove(); return; }
       var self = p.id === me.user.id;

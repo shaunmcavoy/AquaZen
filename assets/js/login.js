@@ -19,9 +19,29 @@
     $('#newPass').focus();
   }
 
-  // Arriving from an emailed link
+  // Arriving from the team welcome email: create a password once (the invite never expires)
+  var invite = q.get('invite');
+  var inviteEmail = '';
+  function inviteUsed() {
+    $('#setPassForm').hidden = true; $('#loginWorking').hidden = true; $('#loginForm').hidden = false;
+    $('#loginTitle').textContent = 'Sign in';
+    $('#loginLead').textContent = "You've already created your password. Sign in with your email and that password.";
+    history.replaceState(null, '', '/login/');
+  }
   var th = q.get('token_hash');
-  if (th) {
+  if (invite) {
+    $('#loginForm').hidden = true; $('#loginWorking').hidden = false;
+    $('#loginWorking').innerHTML = '<p>One moment...</p>';
+    AZ.api('invite-accept?t=' + encodeURIComponent(invite), null, 'GET').then(function (r) {
+      inviteEmail = r.email;
+      $('#loginWorking').hidden = true; $('#setPassForm').hidden = false;
+      $('#loginTitle').textContent = 'Welcome' + (r.name ? ', ' + r.name : '') + '. Create your password.';
+      $('#loginLead').textContent = 'You only do this once. From then on, sign in at aquazen.ca/login with ' + r.email + ' and this password.';
+      $('#setPassUser').value = r.email;
+      $('#loginEmail').value = r.email;
+      $('#newPass').focus();
+    }).catch(inviteUsed);
+  } else if (th) {
     $('#loginForm').hidden = true; $('#loginWorking').hidden = false;
     AZ.sb.auth.verifyOtp({ token_hash: th, type: q.get('type') || 'magiclink' }).then(function (r) {
       if (r.error) {
@@ -81,11 +101,24 @@
     if (p1.length < 8) { smsg.textContent = 'Please use at least 8 characters.'; return; }
     if (p1 !== p2) { smsg.textContent = "Those two don't match. Please type it again."; return; }
     var b = sf.querySelector('button'); b.disabled = true; smsg.textContent = 'Saving...';
+    if (invite && inviteEmail) {
+      AZ.api('invite-accept', { t: invite, password: p1 }).then(function () {
+        smsg.textContent = 'Saved. Taking you in...';
+        return AZ.sb.auth.signInWithPassword({ email: inviteEmail, password: p1 }).then(function (r) {
+          if (r.error) { smsg.textContent = 'Your password is saved. Please sign in with it.'; inviteUsed(); return; }
+          next = ''; return AZ.me().then(go);
+        });
+      }).catch(function (err) {
+        if (err.message === 'used') { inviteUsed(); return; }
+        smsg.textContent = err.message; b.disabled = false;
+      });
+      return;
+    }
     AZ.sb.auth.updateUser({ password: p1 }).then(function (r) {
       if (r.error) { smsg.textContent = /weak|short|pwned|leaked/i.test(r.error.message) ? 'Please choose a stronger password.' : r.error.message; b.disabled = false; return; }
       smsg.textContent = 'Saved. Taking you in...';
       next = '';
-      AZ.me().then(go);
+      AZ.api('password-set', {}).catch(function () {}).then(function () { return AZ.me(); }).then(go);
     });
   });
 })();

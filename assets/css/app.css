@@ -842,3 +842,4 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 .noahhead img{width:72px;height:72px;border-radius:50%;object-fit:cover;display:block}
 .noahhead .aibadge{position:absolute;right:-4px;bottom:0;font:700 11px/1 var(--body);padding:3px 6px;border-radius:8px;background:#f78800;color:#fff}
 #view-noah>.muted.small{min-height:72px}
+.teamrow .teaminv{display:block;margin-top:4px;font-size:.85rem;color:#b26a00}.teamrow .teaminv .textbtn{font-size:.85rem;margin-left:4px}

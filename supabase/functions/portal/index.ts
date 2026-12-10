@@ -1,5 +1,5 @@
 // One edge function for the customer and staff portals. Route = last path segment, e.g. /functions/v1/portal/signing
-import { admin, button, FUNCTIONS_URL, payTerms, caller, cors, corsAuth, dataUrlToBytes, emailShell, ensureUser, escapeHtml, firstNameOf, FROM, json, jsonAuth, logEvent, loginLink, noahSig, staffEmails, notifyOf, NOTIFY_ALLOWED, NOTIFY_DEFAULTS, money, REPLY_TO, sendEmail, SITE_URL, productNoun, productMaker, productWhat, balanceHow, h, MUTED, windowLabel, windowChoices, validWindow, noonVancouver } from "../_shared/common.ts";
+import { admin, button, FUNCTIONS_URL, LOGIN_URL, payTerms, caller, cors, corsAuth, dataUrlToBytes, emailShell, ensureUser, escapeHtml, firstNameOf, FROM, json, jsonAuth, logEvent, loginLink, noahSig, staffEmails, notifyOf, NOTIFY_ALLOWED, NOTIFY_DEFAULTS, money, REPLY_TO, sendEmail, SITE_URL, productNoun, productMaker, productWhat, balanceHow, h, MUTED, windowLabel, windowChoices, validWindow, noonVancouver } from "../_shared/common.ts";
 // Team emails come from Noah, Shaun and Tovi's assistant (Dec 10, 2026, Shaun). noah@aquazen.ca is an alias on Shaun's inbox,
 // so replies land with Shaun. Customer emails still come from Shaun or the salesperson.
 const NOAH_FROM = "Noah at AquaZen <noah@mail.aquazen.ca>";
@@ -54,6 +54,63 @@ ${button(link, setPw ? "Choose my password" : "Sign in")}<p style="color:${MUTED
   return json(req, { ok: true });
 }
 
+// ---- staff welcome with a password invite that never expires ----
+// The button opens /login/?invite=<token>; they create their password once and the token is used up.
+// Sending again replaces the token (the old button stops working).
+// deno-lint-ignore no-explicit-any
+async function sendWelcome(id: string, email: string, name: string, role: string, prof: any) {
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+  await admin().from("staff_invites").upsert({ user_id: id, token, sent_at: new Date().toISOString(), used_at: null });
+  const link = `${LOGIN_URL}?invite=${token}`;
+  await sendEmail({
+    from: FROM, to: email, reply_to: REPLY_TO, subject: "Welcome to the AquaZen team",
+    html: emailShell({
+      preheader: "Create your password and you're in.",
+      body: `<p>Hi ${firstNameOf(name)},</p><p>You've been added to the AquaZen team as ${role === "admin" ? "an admin" : role === "delivery" ? "part of our delivery team" : "a salesperson"}. ${role === "delivery" ? "Your portal shows every delivery coming up, with the address and what's going out. On delivery day you record the serial number and take a few photos of the tub in place, right from your phone, so the customer's warranty details are on file and they never have to hunt for them." : "The staff portal is where we follow every customer from their first question to their first soak."}</p>
+${accessHtml({ ...prof, id })}
+<p><b>To get started, tap the button and create your password.</b> It takes a few seconds, and the button keeps working until you've made your password, so there's no rush.</p>
+${button(link, "Create my password")}
+<p>After that, sign in any time at <a href="${LOGIN_URL}">aquazen.ca/login</a> with ${email} and your password.</p>
+<p style="color:${MUTED}">${role === "delivery" ? "Every customer should feel looked after from the first call to their first soak, and delivery day is the moment they remember." : "We run everything through the portal so every customer gets the same honest, simple experience, and so nothing slips through the cracks."} If you need something you can't open, ask Shaun.</p><p>Shaun</p>`,
+    }),
+  });
+}
+
+// ---- invite-accept (public) ----
+// GET ?t=token -> { name, email } while the invite is unused. POST { t, password } sets their password once.
+async function route_invite_accept(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  const db = admin();
+  const url = new URL(req.url);
+  // deno-lint-ignore no-explicit-any
+  const b: any = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+  const t = String(b.t ?? url.searchParams.get("t") ?? "").trim();
+  if (!/^[0-9a-f]{48}$/.test(t)) return json(req, { error: "used" }, 404);
+  const { data: inv } = await db.from("staff_invites").select("user_id, used_at").eq("token", t).maybeSingle();
+  if (!inv || inv.used_at) return json(req, { error: "used" }, 404);
+  const { data: p } = await db.from("profiles").select("id, email, full_name, role, active").eq("id", inv.user_id).maybeSingle();
+  if (!p || !p.active || !["admin", "staff", "delivery"].includes(p.role)) return json(req, { error: "used" }, 404);
+  if (req.method !== "POST") return json(req, { name: firstNameOf(p.full_name || ""), email: p.email });
+  const pw = String(b.password ?? "");
+  if (pw.length < 8) return json(req, { error: "Please use at least 8 characters." }, 400);
+  const { error } = await db.auth.admin.updateUserById(p.id, { password: pw, email_confirm: true });
+  if (error) return json(req, { error: /weak|short|pwned|leaked/i.test(error.message) ? "Please choose a stronger password." : "Couldn't save that. Please try again." }, 400);
+  const now = new Date().toISOString();
+  await db.from("staff_invites").update({ used_at: now }).eq("user_id", p.id);
+  await db.from("profiles").update({ password_set_at: now }).eq("id", p.id);
+  return json(req, { ok: true, email: p.email });
+}
+
+// ---- password-set: the signed-in person chose a password the other way (login page link) ----
+async function route_password_set(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me) return jsonAuth(req, { error: "Sign in first." }, 401);
+  await admin().from("profiles").update({ password_set_at: new Date().toISOString() }).eq("id", me.user.id);
+  await admin().from("staff_invites").update({ used_at: new Date().toISOString() }).eq("user_id", me.user.id).is("used_at", null);
+  return jsonAuth(req, { ok: true });
+}
+
 // ---- invite-staff ----
 // POST {email, full_name, phone?}  Admins only. Creates a salesperson login and emails them a welcome with a sign-in link.
 
@@ -75,18 +132,7 @@ async function route_invite_staff(req: Request): Promise<Response> {
   await db.from("profiles").update(prof).eq("id", id);
   const a = accessSummary({ ...prof, id });
   await teamLog(me.user.id, id, `${was && !was.active ? "added back and re-invited" : "invited"} as ${a.role}; can open: ${a.rooms.join(", ") || "nothing"}; emails: ${a.emails.join(", ") || "none"}`);
-  const link = await loginLink(email, role === "delivery" ? "/staff/#deliveries" : "/staff/");
-  await sendEmail({
-    from: FROM, to: email, reply_to: REPLY_TO, subject: "Welcome to the AquaZen team",
-    html: emailShell({
-      preheader: "Your staff account is ready.",
-      body: `<p>Hi ${firstNameOf(name)},</p><p>You've been added to the AquaZen team as ${role === "admin" ? "an admin" : role === "delivery" ? "part of our delivery team" : "a salesperson"}. ${role === "delivery" ? "Your portal shows every delivery coming up, with the address and what's going out. On delivery day you record the serial number and take a few photos of the tub in place, right from your phone, so the customer's warranty details are on file and they never have to hunt for them." : "The staff portal is where we follow every customer from their first question to their first soak."}</p>
-${accessHtml({ ...prof, id })}
-${button(link, "Open the staff portal")}
-<p style="color:${MUTED}">${role === "delivery" ? "Every customer should feel looked after from the first call to their first soak, and delivery day is the moment they remember." : "We run everything through the portal so every customer gets the same honest, simple experience, and so nothing slips through the cracks."}</p>
-<p>Next time, go to aquazen.ca/login. You can set a password there, or just use an email link. If you need something you can't open, ask Shaun.</p><p>Shaun</p>`,
-    }),
-  });
+  await sendWelcome(id, email, name, role, prof);
   return jsonAuth(req, { ok: true, id, back: !!(was && !was.active) });
 }
 
@@ -757,6 +803,12 @@ async function route_team_update(req: Request): Promise<Response> {
   const { data: p } = await db.from("profiles").select("*").eq("id", String(b.user_id ?? "")).maybeSingle();
   if (!p || !["admin", "staff", "delivery"].includes(p.role)) return jsonAuth(req, { error: "Team member not found." }, 404);
   const self = p.id === me.user.id;
+  if (b.resend) {
+    if (!p.active) return jsonAuth(req, { error: "Add them back first." }, 400);
+    await sendWelcome(p.id, p.email, p.full_name || p.email, p.role, p);
+    await teamLog(me.user.id, p.id, "sent the welcome and create-a-password email again");
+    return jsonAuth(req, { ok: true, resent: true });
+  }
   const role = ["admin", "staff", "delivery"].includes(b.role) ? b.role : p.role;
   // deno-lint-ignore no-explicit-any
   const patch: Record<string, any> = { role };
@@ -4721,7 +4773,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
-  "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
+  "login-link": route_login_link, "invite-staff": route_invite_staff, "invite-accept": route_invite_accept, "password-set": route_password_set, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
   "sale-progress": route_sale_progress, "customer-delete": route_customer_delete, "sale-delete": route_sale_delete, "sale-reopen": route_sale_reopen, "past-sale": route_past_sale, "lead-assign": route_lead_assign,
