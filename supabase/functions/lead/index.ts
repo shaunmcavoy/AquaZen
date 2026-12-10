@@ -242,7 +242,7 @@ ${couponHtml(coupon)}
 ${pk.length ? `<p style="margin:0 0 18px"><a href="${SITE}/your-hot-tub/?m=${pk.join(",")}${coupon ? `&c=${encodeURIComponent(coupon)}` : ""}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Back to building yours</a></p>` : ""}
 <p style="margin:0 0 14px">It's already applied to your build, which means your price includes every available upgrade, steps, a cover lifter, delivery and the $500 off. When you're ready, you can sign and pay right there, and Shaun will call to confirm your delivery day.</p>
 <p style="margin:0 0 24px">Any questions? Just reply to this email, or call or text Shaun at <a href="tel:+12363044424" style="color:#347c6e">${PHONE}</a>.</p>
-<p style="margin:0">Talk soon,<br><strong>Noah</strong><br>AquaZen's Internet Manager, Burnaby, BC</p>
+<p style="margin:0 0 4px">Talk soon,</p><table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 0"><tr><td style="padding-right:12px;vertical-align:middle"><img src="${SITE}/assets/img/email/noah.jpg" width="52" height="52" alt="Noah" style="display:block;border-radius:50%;border:0"></td><td style="vertical-align:middle;font-size:15px;line-height:1.4"><strong>Noah</strong><br><span style="color:#6e6e73;font-size:13px">AquaZen's Internet Manager &middot; AI assistant</span></td></tr></table>
 <p style="margin:14px 0 0;font-size:12px;color:#6e6e73">Noah is an AI. A person on our team reads every reply.</p>`);
   await Promise.all([
     sendEmail(key, { from: NOAH_FROM, to, reply_to: emailOk ? email : NOAH_REPLY_TO, subject: `New lead: ${name}${city ? `, ${city}` : ""} · ${wants}${pk.length ? ` · ${TUBS[pk[0]][0]}` : ""}`, html: staff }),

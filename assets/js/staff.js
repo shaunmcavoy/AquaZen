@@ -240,7 +240,7 @@
     { key: 'deliveries', label: 'Deliveries', img: 'cover-lift', say: 'What is going out' },
     { key: 'service', label: 'Service', img: 'hand-jets', say: 'Owner service requests' },
     { key: 'adsroom', label: 'Ads', img: 'lit-dusk', say: 'Results, the studio and Marketplace', doors: ['adresults', 'ads', 'marketplace'] },
-    { key: 'noah', label: 'Noah', img: 'woman-relaxing', say: 'Our online salesperson' },
+    { key: 'noah', label: 'Noah', img: 'noah-room', say: 'Our AI salesperson and assistant' },
     { key: 'money', label: 'Money', img: 'golden-field', say: 'Profit, commissions, what is owed' },
     { key: 'products', label: 'Products', img: 'above-patio', say: 'Costs, prices and add-ons' },
     { key: 'team', label: 'Team', img: 'patio-towels', say: 'Who works here and what they see' },

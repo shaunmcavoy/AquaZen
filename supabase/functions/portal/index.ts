@@ -1,5 +1,5 @@
 // One edge function for the customer and staff portals. Route = last path segment, e.g. /functions/v1/portal/signing
-import { admin, button, FUNCTIONS_URL, payTerms, caller, cors, corsAuth, dataUrlToBytes, emailShell, ensureUser, escapeHtml, firstNameOf, FROM, json, jsonAuth, logEvent, loginLink, staffEmails, notifyOf, NOTIFY_ALLOWED, NOTIFY_DEFAULTS, money, REPLY_TO, sendEmail, SITE_URL, productNoun, productMaker, productWhat, balanceHow, h, MUTED, windowLabel, windowChoices, validWindow, noonVancouver } from "../_shared/common.ts";
+import { admin, button, FUNCTIONS_URL, payTerms, caller, cors, corsAuth, dataUrlToBytes, emailShell, ensureUser, escapeHtml, firstNameOf, FROM, json, jsonAuth, logEvent, loginLink, noahSig, staffEmails, notifyOf, NOTIFY_ALLOWED, NOTIFY_DEFAULTS, money, REPLY_TO, sendEmail, SITE_URL, productNoun, productMaker, productWhat, balanceHow, h, MUTED, windowLabel, windowChoices, validWindow, noonVancouver } from "../_shared/common.ts";
 // Team emails come from Noah, Shaun and Tovi's assistant (Dec 10, 2026, Shaun). noah@aquazen.ca is an alias on Shaun's inbox,
 // so replies land with Shaun. Customer emails still come from Shaun or the salesperson.
 const NOAH_FROM = "Noah at AquaZen <noah@mail.aquazen.ca>";
@@ -4588,7 +4588,7 @@ async function route_stock_alerts(req: Request): Promise<Response> {
 <p>Your $500 coupon (${escapeHtml(String(l.coupon))}) is still registered to you, and your build is saved with it applied.</p>
 ${button(link, `Finish my ${hit.model}`)}
 <p>Want to talk it through first? Just reply, or call or text Shaun at 236-304-4424.</p>
-<p>Noah<br>AquaZen's Internet Manager</p>
+${noahSig()}
 <p style="color:${MUTED};font-size:12px">Noah is an AI. A person on our team reads every reply.</p>` }),
       });
       sent++;

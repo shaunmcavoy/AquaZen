@@ -79,10 +79,10 @@
     root = document.createElement('div');
     root.className = 'noahw';
     root.innerHTML =
-      '<button type="button" class="noahw-launch" aria-expanded="false" aria-controls="noahwPanel"><span class="noahw-dot" aria-hidden="true"></span><span class="noahw-label">Questions? Ask Noah</span></button>' +
+      '<button type="button" class="noahw-launch" aria-expanded="false" aria-controls="noahwPanel"><span class="noahw-av" aria-hidden="true"><img src="/assets/img/noah-sm.jpg" alt="" width="40" height="40"><i>AI</i></span><span class="noahw-label">Questions? Ask Noah</span></button>' +
       '<div class="noahw-teaser" hidden></div>' +
       '<section class="noahw-panel" id="noahwPanel" role="dialog" aria-label="Chat with Noah" hidden>' +
-        '<header><span class="noahw-dot" aria-hidden="true"></span><div><b>Noah</b><small>AquaZen&rsquo;s Internet Manager</small></div><button type="button" class="noahw-x" aria-label="Close the chat">&times;</button></header>' +
+        '<header><span class="noahw-av" aria-hidden="true"><img src="/assets/img/noah-sm.jpg" alt="" width="40" height="40"><i>AI</i></span><div><b>Noah</b><small>AquaZen&rsquo;s Internet Manager &middot; AI assistant</small></div><button type="button" class="noahw-x" aria-label="Close the chat">&times;</button></header>' +
         '<div class="noahw-list" aria-live="polite"></div>' +
         '<form class="noahw-form"><textarea rows="1" maxlength="1000" placeholder="Type a question" aria-label="Your message"></textarea><button type="submit" aria-label="Send">Send</button></form>' +
         '<p class="noahw-note">Noah is an AI. A person on our team reads these chats. <a href="/privacy/">Privacy</a></p>' +

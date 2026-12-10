@@ -61,11 +61,14 @@ export function emailShell(opts: { preheader: string; body: string; unsubscribeU
 </td></tr>
 <tr><td style="padding:30px 28px;font-size:16px;line-height:1.6">${opts.body}</td></tr>
 <tr><td style="padding:18px 28px;background:#f5f5f7;font-size:12px;line-height:1.5;color:#6e6e73">
-${opts.team ? `Noah, Shaun and Tovi's assistant at AquaZen. Sent by the AquaZen portal; change which emails you get on the Team page.` : `AquaZen, Burnaby, BC<br>
+${opts.team ? `<img src="${SITE_URL}/assets/img/email/noah.jpg" width="28" height="28" alt="" style="border-radius:50%;vertical-align:middle;margin-right:6px">Noah, Shaun and Tovi's AI assistant at AquaZen. Sent by the AquaZen portal; change which emails you get on the Team page.` : `AquaZen, Burnaby, BC<br>
 Shaun McAvoy. Call or text 236-304-4424 &middot; shaun@aquazen.ca`}
 ${unsub}
 </td></tr></table></td></tr></table></body></html>`;
 }
+
+// Noah's sign-off with his photo (an AI-made portrait; always labelled AI). Dec 10, 2026, Shaun.
+export const noahSig = () => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 0"><tr><td style="padding-right:12px;vertical-align:middle"><img src="${SITE_URL}/assets/img/email/noah.jpg" width="52" height="52" alt="Noah" style="display:block;border-radius:50%;border:0"></td><td style="vertical-align:middle;font-size:15px;line-height:1.4"><strong>Noah</strong><br><span style="color:#6e6e73;font-size:13px">AquaZen's Internet Manager &middot; AI assistant</span></td></tr></table>`;
 
 export const button = (href: string, label: string) =>
   `<p style="margin:24px 0"><a href="${href}" style="background:#0071e3;color:#ffffff;text-decoration:none;font-weight:600;padding:14px 26px;border-radius:999px;display:inline-block">${escapeHtml(label)}</a></p>`;
