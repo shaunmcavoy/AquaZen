@@ -697,8 +697,9 @@
   function printAgreement(msg) {
     msg.textContent = 'Getting the agreement ready...';
     var touch = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
-    var win = touch ? window.open('', '_blank') : null; // opened now so the browser doesn't block it
+    var win = touch && !/iPhone|Android|Mobile/i.test(navigator.userAgent) ? window.open('', '_blank') : null; // tablets: opened now so the browser doesn't block it; phones open it in the same tab
     AZ.api('agreement-print', { sale_id: current.id }).then(function (r) {
+      if (touch && r.url) { if (win && !win.closed) win.location.href = r.url; else location.href = r.url; msg.textContent = 'Opened. Tap the share button there, then Print.'; return; }
       var bin = atob(r.pdf), bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
@@ -719,12 +720,17 @@
   function quotePdf(download) {
     var m = $('#presentMsg'), d = collect();
     if (!current || !current.id) return;
-    var win = download ? null : window.open('', '_blank'); // opened now so the browser doesn't block it
+    var phone = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent), win = download || phone ? null : window.open('', '_blank'); // opened now so the browser doesn't block it
     m.textContent = 'Saving and making the PDF...';
     sb.from('customers').update(d.c).eq('id', current.customer_id)
       .then(function (r1) { if (r1.error) throw r1.error; return sb.from('sales').update(d.s).eq('id', current.id); })
       .then(function (r2) { if (r2.error) throw r2.error; return AZ.api('agreement-print', { sale_id: current.id, preview: true }); })
       .then(function (r) {
+        if (r.url) {
+          var to = download ? (r.download_url || r.url) : r.url;
+          if (win && !win.closed) { win.location.href = to; m.textContent = 'Opened in a new tab.'; } else { location.href = to; m.textContent = ''; }
+          return;
+        }
         var bin = atob(r.pdf), bytes = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         var url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));

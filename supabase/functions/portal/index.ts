@@ -384,6 +384,15 @@ async function staffSale(req: Request, saleId: string) {
   return { me, sale };
 }
 
+// A short-lived https link to a PDF (private bucket). Phones and in-app browsers (Google app, Facebook, Instagram)
+// can't open a PDF built on the page, but they can always open a link.
+async function pdfLinks(bucket: string, path: string, name: string, bytes?: Uint8Array) {
+  const db = admin();
+  if (bytes) { const up = await db.storage.from(bucket).upload(path, bytes, { contentType: "application/pdf", upsert: true }); if (up.error) return {}; }
+  const [o, d] = await Promise.all([db.storage.from(bucket).createSignedUrl(path, 600), db.storage.from(bucket).createSignedUrl(path, 600, { download: name })]);
+  return { url: o.data?.signedUrl, download_url: d.data?.signedUrl };
+}
+
 // ---- agreement-print ----
 // POST {sale_id}  Staff. Signed sale: returns the signed copy. Unsigned sale: returns a printable copy with blank
 // signature and date lines, for signing in person on paper. Response: {pdf: base64}.
@@ -397,7 +406,8 @@ async function route_agreement_print(req: Request): Promise<Response> {
   if (sale.agreement_pdf_path) {
     const f = await db.storage.from("agreements").download(sale.agreement_pdf_path);
     if (f.error || !f.data) return jsonAuth(req, { error: "Couldn't load the signed agreement." }, 500);
-    return jsonAuth(req, { pdf: toBase64(new Uint8Array(await f.data.arrayBuffer())), signed: true });
+    const nm = `AquaZen agreement ${sale.number}.pdf`;
+    return jsonAuth(req, { pdf: toBase64(new Uint8Array(await f.data.arrayBuffer())), signed: true, name: nm, ...(await pdfLinks("agreements", sale.agreement_pdf_path, nm)) });
   }
   const missing = missingForSigning(sale);
   if (missing.length) return jsonAuth(req, { error: `Before printing, please add ${missing.join(", ")}.` }, 400);
@@ -407,7 +417,8 @@ async function route_agreement_print(req: Request): Promise<Response> {
   const repName = sale.rep_name ?? (me!.profile.full_name || me!.profile.email);
   const pdfBytes = await buildAgreementPdf({ sale: { ...sale, rep_name: repName, terms_version: version }, customer: sale.customers, terms, mode: "paper-blank" });
   if (!b.preview) await logEvent(sale.id, "printed_for_paper", me!.user.id);
-  return jsonAuth(req, { pdf: toBase64(pdfBytes), signed: false });
+  const nm = `AquaZen ${b.preview ? "quote" : "agreement"} ${sale.number}${sale.customers?.name ? " - " + String(sale.customers.name).replace(/[\\/:*?"<>|]+/g, "") : ""}.pdf`;
+  return jsonAuth(req, { pdf: toBase64(pdfBytes), signed: false, name: nm, ...(await pdfLinks("agreements", `${sale.id}/print-${b.preview ? "quote" : "paper"}.pdf`, nm, pdfBytes)) });
 }
 
 // ---- paper-signed ----
