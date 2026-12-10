@@ -1,7 +1,7 @@
 // Find your Zen lead intake for AquaZen.
 // Saves the lead, emails Shaun the answers and his private recommendation,
 // and sends the customer a thank-you that explains why we work this way.
-// Secrets: RESEND_API_KEY (required for email), LEAD_TO (optional, defaults to shaun@aquazen.ca).
+// Secrets: RESEND_API_KEY (required for email). Team emails go to whoever has "New leads" ticked on the Team page; LEAD_TO is only the fallback.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const FROM = "Shaun at AquaZen <shaun@mail.aquazen.ca>";
@@ -161,7 +161,14 @@ Deno.serve(async (req) => {
     return json({ ok: true, emailed: false, coupon: coupon || undefined });
   }
 
-  const to = Deno.env.get("LEAD_TO") || "shaun@aquazen.ca";
+  // Everyone on the team with "New leads" ticked on the Team page (Dec 10, 2026); Shaun if nobody has it on.
+  // Keep the defaults in step with NOTIFY_DEFAULTS in _shared/common.ts.
+  let to: string[] = [];
+  try {
+    const { data: team } = await db.from("profiles").select("email, role, notify").in("role", ["admin", "staff"]).eq("active", true);
+    to = (team ?? []).filter((p) => Array.isArray(p.notify) ? p.notify.includes("leads") : p.role === "admin").map((p) => String(p.email).toLowerCase());
+  } catch (e) { console.error("lead recipients", e); }
+  if (!to.length) to = [Deno.env.get("LEAD_TO") || "shaun@aquazen.ca"];
   const pk = Array.isArray(b.picks) ? (b.picks as unknown[]).map((x) => String(x)).filter((x) => x in TUBS).slice(0, 2) : [];
   const who = first || "them";
   const timeNote = bestTime && bestTime !== "Any time" ? ` (best time: ${bestTime.toLowerCase()})` : "";
@@ -238,7 +245,7 @@ ${pk.length ? `<p style="margin:0 0 18px"><a href="${SITE}/your-hot-tub/?m=${pk.
 <p style="margin:0">Talk soon,<br><strong>Noah</strong><br>AquaZen's Internet Manager, Burnaby, BC</p>
 <p style="margin:14px 0 0;font-size:12px;color:#6e6e73">Noah is an AI. A person on our team reads every reply.</p>`);
   await Promise.all([
-    sendEmail(key, { from: FROM, to: [to], ...(emailOk ? { reply_to: email } : {}), subject: `New lead: ${name}${city ? `, ${city}` : ""} · ${wants}${pk.length ? ` · ${TUBS[pk[0]][0]}` : ""}`, html: staff }),
+    sendEmail(key, { from: FROM, to, ...(emailOk ? { reply_to: email } : {}), subject: `New lead: ${name}${city ? `, ${city}` : ""} · ${wants}${pk.length ? ` · ${TUBS[pk[0]][0]}` : ""}`, html: staff }),
     emailOk ? (byNoah
       ? sendEmail(key, { from: NOAH_FROM, to: [email], reply_to: NOAH_REPLY_TO, subject: "Your $500 coupon is registered. Here's your Zen code.", html: noahMail })
       : sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: coupon ? "Thanks for finding your Zen. Your $500 coupon is inside." : "Thanks for finding your Zen with AquaZen", html: customer })) : Promise.resolve(),

@@ -224,9 +224,9 @@
     { key: 'team', group: 'business', label: 'Team', hint: 'Invite people and choose what they see', admin: true }
   ];
   var MENU_DEFAULTS = { staff: ['customers', 'sales', 'new', 'deliveries', 'service', 'resources'], delivery: ['deliveries', 'resources'] };
-  var MENU_ALLOWED = { staff: ['customers', 'sales', 'new', 'deliveries', 'service', 'resources', 'ads', 'adresults', 'noah', 'marketplace'], delivery: ['deliveries', 'service', 'resources'] };
+  var MENU_ALLOWED = { admin: MENUS.map(function (m) { return m.key; }), staff: ['customers', 'sales', 'new', 'deliveries', 'service', 'resources', 'ads', 'adresults', 'noah', 'marketplace'], delivery: ['deliveries', 'service', 'resources'] };
   function menusFor(p) {
-    if (p.role === 'admin') return MENUS.map(function (m) { return m.key; });
+    if (p.role === 'admin' && !p.menus) return MENUS.map(function (m) { return m.key; });
     var allowed = MENU_ALLOWED[p.role] || [];
     return (p.menus || MENU_DEFAULTS[p.role] || []).filter(function (k) { return allowed.indexOf(k) >= 0; });
   }
@@ -272,6 +272,7 @@
       return '<a class="door" href="#' + k + '" style="--rc:' + STRIPE[(i + 3) % STRIPE.length] + '"><span class="room-img"><img src="' + imgUrl(d.img) + '" alt="" loading="lazy"></span><span class="room-body"><b>' + d.label + '</b><span>' + d.say + '</span></span></a>';
     }).join('');
     roomCounts();
+    myAccess();
   }
   function setCount(k, txt) { var el = $('[data-count="' + k + '"]'); if (el && txt) { el.textContent = txt; el.classList.add('live'); } }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
@@ -1124,54 +1125,125 @@
     }).catch(function (e) { body.innerHTML = '<p>' + AZ.esc(e.message) + '</p>'; });
   }
 
-  // ---------- Team ----------
+  // ---------- Team (Dec 10, 2026, Shaun: choose what each person opens and which emails they get, admins too) ----------
   var teamRows = [];
   var ROLE_NAME = { admin: 'Admin', staff: 'Salesperson', delivery: 'Delivery team' };
+  var ROLE_SAY = { admin: 'Sees every customer and deal. Turn off anything they shouldn’t open.', staff: 'Sees only their own customers and deals.', delivery: 'Sees deliveries only: the job, the address, serial numbers and photos.' };
+  // Keep in step with NOTIFY_DEFAULTS / NOTIFY_ALLOWED in supabase/functions/_shared/common.ts.
+  var NOTIFY = [
+    { key: 'leads', label: 'New leads', hint: 'Find your Zen, coupon sign-ups, Noah handoffs and online orders started' },
+    { key: 'sales', label: 'Signed and paid', hint: 'Agreements signed, deposits and balances paid, cards declined. Salespeople: their own deals' },
+    { key: 'delivery', label: 'Delivery updates', hint: 'Crew accepted, delivered, customer sent access photos. Salespeople: their own deals' },
+    { key: 'service', label: 'Service requests', hint: 'An owner asks for help' },
+    { key: 'digest', label: 'Morning email', hint: 'Today and tomorrow: consultations, deliveries, balances owing' },
+    { key: 'ads', label: 'Ad report', hint: '7:30 am and 7:30 pm. Shows sales and profit, so it needs Financials' },
+    { key: 'reviews', label: 'Delivery ratings', hint: 'Each customer’s rating of their delivery' }
+  ];
+  var NOTIFY_DEFAULTS = { admin: ['leads', 'sales', 'delivery', 'service', 'digest', 'ads', 'reviews'], staff: ['sales', 'delivery', 'digest'], delivery: [] };
+  var NOTIFY_ALLOWED = { admin: NOTIFY_DEFAULTS.admin, staff: ['leads', 'sales', 'delivery', 'service', 'digest'], delivery: [] };
+  function notifyFor(p) {
+    var ok = NOTIFY_ALLOWED[p.role] || [];
+    return (p.notify || NOTIFY_DEFAULTS[p.role] || []).filter(function (k) { return ok.indexOf(k) >= 0; });
+  }
+  function labelsOf(keys, list) { return list.filter(function (m) { return keys.indexOf(m.key) >= 0; }).map(function (m) { return m.label; }); }
+  // The checkboxes for one person (or a new invite): rooms they can open, then the emails they get.
+  function accessEditor(role, menus, notify) {
+    var allowed = MENU_ALLOWED[role] || [], nAllowed = NOTIFY_ALLOWED[role] || [];
+    return '<p class="muted small">' + ROLE_SAY[role] + '</p>' +
+      '<div class="accgroup"><b>What they can open</b>' + GROUPS.map(function (g) {
+        var items = MENUS.filter(function (m) { return m.group === g.key && allowed.indexOf(m.key) >= 0; });
+        if (!items.length) return '';
+        return '<fieldset><legend>' + g.label + '</legend>' + items.map(function (m) {
+          return '<label class="check" title="' + AZ.esc(m.hint) + '"><input type="checkbox" data-acc="menu" value="' + m.key + '"' + (menus.indexOf(m.key) >= 0 ? ' checked' : '') + '> ' + m.label + '</label>';
+        }).join('') + '</fieldset>';
+      }).join('') + '</div>' +
+      (nAllowed.length ? '<div class="accgroup"><b>Emails they get</b><fieldset>' + NOTIFY.filter(function (n) { return nAllowed.indexOf(n.key) >= 0; }).map(function (n) {
+        return '<label class="check wide"><input type="checkbox" data-acc="notify" value="' + n.key + '"' + (notify.indexOf(n.key) >= 0 ? ' checked' : '') + '> <span>' + n.label + '<small>' + AZ.esc(n.hint) + '</small></span></label>';
+      }).join('') + '</fieldset></div>' : '<p class="muted small">Delivery crews get their own job emails from Noah: new jobs, booked days and the day before.</p>');
+  }
+  function readAccess(box) {
+    return {
+      menus: $$('input[data-acc=menu]:checked', box).map(function (c) { return c.value; }),
+      notify: $$('input[data-acc=notify]:checked', box).map(function (c) { return c.value; })
+    };
+  }
   function loadTeam() {
-    sb.from('profiles').select('id,full_name,email,role,active,menus').in('role', ['admin', 'staff', 'delivery']).order('role').order('full_name').then(function (r) {
+    sb.from('profiles').select('id,full_name,email,phone,role,active,menus,notify,removed_at').in('role', ['admin', 'staff', 'delivery']).order('role').order('full_name').then(function (r) {
       teamRows = r.data || [];
-      $('#teamList').innerHTML = teamRows.map(function (p) {
-        var mine = menusFor(p), names = MENUS.filter(function (m) { return mine.indexOf(m.key) >= 0; }).map(function (m) { return m.label; });
-        return '<li data-pid="' + p.id + '"><div class="teamrow"><div><b>' + AZ.esc(p.full_name || p.email) + '</b><span>' + AZ.esc(p.email) + ' · ' + (ROLE_NAME[p.role] || p.role) + (p.active ? '' : ' · inactive') + '</span>' +
-          '<span class="teammenus">' + (p.role === 'admin' ? 'Sees everything' : 'Sees: ' + AZ.esc(names.join(', ') || 'nothing yet') + (p.menus ? '' : ' (the default)')) + '</span></div>' +
-          (p.role === 'admin' ? '' : '<button class="btn btn-line btn-sm" type="button" data-menus>Menus</button>') + '</div></li>';
-      }).join('') || '<li>No team members yet.</li>';
+      var on = teamRows.filter(function (p) { return p.active; }), off = teamRows.filter(function (p) { return !p.active; });
+      $('#teamList').innerHTML = (on.map(function (p) {
+        var rooms = labelsOf(menusFor(p), MENUS), mails = labelsOf(notifyFor(p), NOTIFY);
+        return '<li data-pid="' + p.id + '"><div class="teamrow"><div><b>' + AZ.esc(p.full_name || p.email) + (p.id === me.user.id ? ' <small class="pill">You</small>' : '') + '</b><span>' + AZ.esc(p.email) + ' · ' + (ROLE_NAME[p.role] || p.role) + '</span>' +
+          '<span class="teammenus"><b>Opens:</b> ' + AZ.esc(rooms.length === MENUS.length ? 'Everything' : rooms.join(', ') || 'nothing yet') + '</span>' +
+          (p.role === 'delivery' ? '' : '<span class="teammenus"><b>Emails:</b> ' + AZ.esc(mails.join(', ') || 'none') + '</span>') + '</div>' +
+          '<button class="btn btn-line btn-sm" type="button" data-tedit>Edit</button></div></li>';
+      }).join('') || '<li>No team members yet.</li>') +
+        (off.length ? '<li class="teamoff"><b>Removed</b></li>' + off.map(function (p) {
+          return '<li data-pid="' + p.id + '" class="teamoff"><div class="teamrow"><div><b>' + AZ.esc(p.full_name || p.email) + '</b><span>' + AZ.esc(p.email) + ' · was ' + (ROLE_NAME[p.role] || p.role) + (p.removed_at ? ' · removed ' + AZ.dayLabel(String(p.removed_at).slice(0, 10)) : '') + '. Can’t sign in.</span></div>' +
+            '<button class="btn btn-line btn-sm" type="button" data-tback>Add back</button></div></li>';
+        }).join('') : '');
     });
   }
+  function teamSave(p, body, msg) {
+    body.user_id = p.id; if (msg) msg.textContent = 'Saving...';
+    return AZ.api('team-update', body).then(function () { AZ.toast('Saved'); loadTeam(); }).catch(function (err) { if (msg) msg.textContent = err.message; else AZ.toast(err.message); });
+  }
+  $('#teamList').addEventListener('change', function (e) {
+    var sel = e.target.closest('[data-trole]'); if (!sel) return;
+    var box = sel.closest('.menuedit'), role = sel.value;
+    box.querySelector('.accbody').innerHTML = accessEditor(role, (MENU_DEFAULTS[role] || MENUS.map(function (m) { return m.key; })), NOTIFY_DEFAULTS[role] || []);
+  });
   $('#teamList').addEventListener('click', function (e) {
     var li = e.target.closest('li[data-pid]'); if (!li) return;
     var p = teamRows.filter(function (x) { return x.id === li.dataset.pid; })[0]; if (!p) return;
-    if (e.target.closest('[data-menus]')) {
+    if (e.target.closest('[data-tback]')) { teamSave(p, { active: true }); return; }
+    if (e.target.closest('[data-tedit]')) {
       var ed = li.querySelector('.menuedit'); if (ed) { ed.remove(); return; }
-      var mine = menusFor(p), allowed = MENU_ALLOWED[p.role] || [];
+      var self = p.id === me.user.id;
       ed = document.createElement('div'); ed.className = 'menuedit';
-      ed.innerHTML = '<p class="muted">What ' + AZ.esc((p.full_name || p.email).split(' ')[0]) + ' sees in the portal:</p>' +
-        GROUPS.map(function (g) {
-          var items = MENUS.filter(function (m) { return m.group === g.key; });
-          return '<fieldset><legend>' + g.label + '</legend>' + items.map(function (m) {
-            var ok = allowed.indexOf(m.key) >= 0;
-            return '<label class="check' + (ok ? '' : ' off') + '"><input type="checkbox" value="' + m.key + '"' + (mine.indexOf(m.key) >= 0 ? ' checked' : '') + (ok ? '' : ' disabled') + '> ' + m.label + (ok ? '' : ' <small>' + (m.admin ? 'admins only' : 'not for this role') + '</small>') + '</label>';
-          }).join('') + '</fieldset>';
-        }).join('') +
-        '<div class="formactions"><button class="btn btn-gold btn-sm" type="button" data-msave>Save</button><button class="btn btn-line btn-sm" type="button" data-mdefault>Back to the default</button><p class="formmsg" role="status" aria-live="polite"></p></div>';
+      ed.innerHTML = '<label>Role<select data-trole' + (self ? ' disabled' : '') + '>' + ['admin', 'staff', 'delivery'].map(function (r) { return '<option value="' + r + '"' + (p.role === r ? ' selected' : '') + '>' + ROLE_NAME[r] + '</option>'; }).join('') + '</select></label>' +
+        '<div class="accbody">' + accessEditor(p.role, menusFor(p), notifyFor(p)) + '</div>' +
+        '<div class="formactions"><button class="btn btn-gold btn-sm" type="button" data-tsave>Save</button>' +
+        (self ? '' : '<button class="textbtn danger" type="button" data-tremove>Remove from the team</button>') + '<p class="formmsg" role="status" aria-live="polite"></p></div>';
       li.appendChild(ed);
       return;
     }
-    var save = e.target.closest('[data-msave]'), def = e.target.closest('[data-mdefault]');
-    if (!save && !def) return;
-    var box = li.querySelector('.menuedit'), msg = box.querySelector('.formmsg');
-    var menus = def ? null : $$('input[type=checkbox]:checked:not(:disabled)', box).map(function (c) { return c.value; });
-    if (menus && !menus.length && !confirm('With nothing ticked, they will see an empty portal. Save anyway?')) return;
-    msg.textContent = 'Saving...';
-    AZ.api('team-menus', { user_id: p.id, menus: menus }).then(function () { AZ.toast('Saved'); loadTeam(); }).catch(function (err) { msg.textContent = err.message; });
+    var box = li.querySelector('.menuedit'); if (!box) return;
+    var msg = box.querySelector('.formmsg');
+    if (e.target.closest('[data-tsave]')) {
+      var acc = readAccess(box), role = box.querySelector('[data-trole]').value;
+      if (!acc.menus.length && !confirm('With nothing ticked, they will see an empty portal. Save anyway?')) return;
+      teamSave(p, { role: role, menus: acc.menus, notify: acc.notify }, msg);
+      return;
+    }
+    var rm = e.target.closest('[data-tremove]');
+    if (rm) {
+      if (rm.dataset.sure !== '1') { rm.dataset.sure = '1'; rm.textContent = 'Tap again: ' + (p.full_name || p.email).split(' ')[0] + ' can’t sign in after this'; return; }
+      teamSave(p, { active: false }, msg);
+    }
   });
+  function inviteAccess() {
+    var f = $('#inviteForm'), role = f.role.value;
+    $('#inviteAccess').innerHTML = accessEditor(role, MENU_DEFAULTS[role] || MENUS.map(function (m) { return m.key; }), NOTIFY_DEFAULTS[role] || []);
+  }
+  $('#inviteForm').role.addEventListener('change', inviteAccess);
+  inviteAccess();
   $('#inviteForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var f = e.target, m = f.querySelector('.formmsg');
+    var f = e.target, m = f.querySelector('.formmsg'), acc = readAccess($('#inviteAccess'));
+    if (!acc.menus.length) { m.textContent = 'Tick at least one thing they can open.'; return; }
     m.textContent = 'Sending invite...';
-    AZ.api('invite-staff', { full_name: f.full_name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), role: f.role.value })
-      .then(function () { m.textContent = 'Invite sent.'; f.reset(); loadTeam(); }).catch(function (err) { m.textContent = err.message; });
+    AZ.api('invite-staff', { full_name: f.full_name.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), role: f.role.value, menus: acc.menus, notify: acc.notify })
+      .then(function (r) { m.textContent = r.back ? 'Welcome back. They’re on the team again and the invite is sent.' : 'Invite sent. Their welcome email lists what they can open.'; f.reset(); inviteAccess(); loadTeam(); }).catch(function (err) { m.textContent = err.message; });
   });
+  // The front hall shows each person what they can open and which emails they get (Dec 10, 2026, Shaun: onboarding).
+  function myAccess() {
+    var p = me.profile, rooms = labelsOf(menusFor(p), MENUS), mails = labelsOf(notifyFor(p), NOTIFY);
+    $('#myAccess').innerHTML = '<details><summary>What you can open, and your emails</summary><p><b>Your role:</b> ' + (ROLE_NAME[p.role] || p.role) + '. ' + ROLE_SAY[p.role] + '</p>' +
+      '<p><b>You can open:</b> ' + AZ.esc(rooms.join(', ') || 'nothing yet') + '</p>' +
+      (p.role === 'delivery' ? '<p><b>Emails:</b> Noah emails you each new job, each booked day and the day before.</p>' : '<p><b>Emails you get:</b> ' + AZ.esc(mails.join(', ') || 'none') + '</p>') +
+      '<p class="muted small">Need something else? Ask Shaun.</p></details>';
+  }
 
 
   // ---------- Profit and margin (admins only) ----------

@@ -16,6 +16,7 @@
     <!-- The front hall: one tile per room -->
     <div id="view-home" class="view" hidden>
       <div class="rooms" id="roomGrid"></div>
+      <div class="myaccess" id="myAccess"></div>
     </div>
 
     <!-- The Ads room: three doors -->
@@ -715,17 +716,18 @@
       <div class="grid2 team">
         <div class="card">
           <h3>Add a team member</h3>
-          <p class="muted">They'll get an email with a link to the staff portal. Salespeople see only their own customers and deals. Admins see everything.</p>
+          <p class="muted">They get a welcome email with a link to the portal, and it lists exactly what they can open and which emails they'll get. Adding someone who was removed puts them back on the team.</p>
           <form id="inviteForm" class="form" novalidate>
             <label>Full name<input name="full_name" required></label>
             <label>Email<input name="email" type="email" required></label>
             <label>Phone<input name="phone" type="tel"></label>
-            <label>Access<select name="role"><option value="staff">Salesperson: sees only their own customers and deals</option><option value="admin">Admin: sees every customer and deal</option><option value="delivery">Delivery team: sees deliveries only, records serial numbers and photos</option></select></label>
+            <label>Role<select name="role"><option value="staff">Salesperson</option><option value="admin">Admin</option><option value="delivery">Delivery team</option></select></label>
+            <div class="menuedit" id="inviteAccess"></div>
             <button class="btn btn-gold" type="submit">Send invite</button>
             <p class="formmsg" role="status" aria-live="polite"></p>
           </form>
         </div>
-        <div class="card"><h3>Team</h3><p class="muted">Tap Menus to choose what each person sees in the portal. Admins always see everything. Financials, Products and Team are for admins only, because they show true costs and team settings.</p><ul class="teamlist" id="teamList"><li>Loading...</li></ul></div>
+        <div class="card"><h3>Team</h3><p class="muted">Tap Edit to change someone's role, what they can open and which emails they get. Admins start with everything; untick what they shouldn't have. Financials, Products and Team can only go to admins. Remove takes someone off the team: they can't sign in, and their customers and deals stay as they are.</p><ul class="teamlist" id="teamList"><li>Loading...</li></ul></div>
         <div class="card span2" id="qbCard">
           <h3>QuickBooks</h3>
           <p class="muted">When a customer signs, the website creates their invoice in QuickBooks, for the deposit or the full amount as agreed, and puts a Pay button right on the signing page and in their welcome email. For deposits, you send the balance invoice from the sale when delivery gets close. When they pay, the sale updates automatically and you get an email.</p>

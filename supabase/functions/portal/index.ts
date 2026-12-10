@@ -1,5 +1,5 @@
 // One edge function for the customer and staff portals. Route = last path segment, e.g. /functions/v1/portal/signing
-import { admin, button, FUNCTIONS_URL, payTerms, caller, cors, corsAuth, dataUrlToBytes, emailShell, ensureUser, escapeHtml, firstNameOf, FROM, json, jsonAuth, logEvent, loginLink, money, REPLY_TO, sendEmail, SITE_URL, productNoun, productMaker, productWhat, balanceHow, h, MUTED, windowLabel, windowChoices, validWindow, noonVancouver } from "../_shared/common.ts";
+import { admin, button, FUNCTIONS_URL, payTerms, caller, cors, corsAuth, dataUrlToBytes, emailShell, ensureUser, escapeHtml, firstNameOf, FROM, json, jsonAuth, logEvent, loginLink, staffEmails, notifyOf, NOTIFY_ALLOWED, NOTIFY_DEFAULTS, money, REPLY_TO, sendEmail, SITE_URL, productNoun, productMaker, productWhat, balanceHow, h, MUTED, windowLabel, windowChoices, validWindow, noonVancouver } from "../_shared/common.ts";
 import { TUB_SPECS } from "../_shared/tubspecs.ts";
 import { buildAgreementPdf, sha256Hex, toBase64 } from "../_shared/pdf.ts";
 import { startCheckout, getSession, verifyWebhook, setupWebhook, cents } from "../_shared/stripe.ts";
@@ -54,27 +54,33 @@ ${button(link, setPw ? "Choose my password" : "Sign in")}<p style="color:${MUTED
 
 async function route_invite_staff(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
-  const me = await caller(req);
-  if (!me || me.profile.role !== "admin") return jsonAuth(req, { error: "Only Shaun or an admin can add team members." }, 403);
+  const me = await adminWith(req, "team");
+  if (!me) return jsonAuth(req, { error: "Only an admin with Team access can add team members." }, 403);
   const b = await req.json().catch(() => ({}));
   const email = String(b.email ?? "").trim().toLowerCase();
   const name = String(b.full_name ?? "").trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !name) return jsonAuth(req, { error: "Enter a name and a valid email." }, 400);
   const role = b.role === "admin" ? "admin" : b.role === "delivery" ? "delivery" : "staff";
+  const db = admin();
+  const { data: was } = await db.from("profiles").select("id, role, active").eq("email", email).maybeSingle();
+  if (was && was.id === me.user.id) return jsonAuth(req, { error: "That's you." }, 400);
   const id = await ensureUser(email, name, role);
-  await admin().from("profiles").update({ role, full_name: name, phone: String(b.phone ?? "") || null, active: true }).eq("id", id);
+  const { menus, notify } = cleanAccess(role, b);
+  const prof = { role, full_name: name, phone: String(b.phone ?? "") || null, active: true, removed_at: null, menus, notify };
+  await db.from("profiles").update(prof).eq("id", id);
   const link = await loginLink(email, role === "delivery" ? "/staff/#deliveries" : "/staff/");
   await sendEmail({
     from: FROM, to: email, reply_to: REPLY_TO, subject: "Welcome to the AquaZen team",
     html: emailShell({
       preheader: "Your staff account is ready.",
-      body: `<p>Hi ${firstNameOf(name)},</p><p>You've been added to the AquaZen team. ${role === "delivery" ? "Your portal shows every delivery coming up, with the address, phone number and what's going out. On delivery day you record the serial number and take a few photos of the tub in place, right from your phone, so the customer's warranty details are on file and they never have to hunt for them." : "Your staff portal is where you write up sales, get agreements signed and follow each tub through to delivery."}</p>
+      body: `<p>Hi ${firstNameOf(name)},</p><p>You've been added to the AquaZen team as ${role === "admin" ? "an admin" : role === "delivery" ? "part of our delivery team" : "a salesperson"}. ${role === "delivery" ? "Your portal shows every delivery coming up, with the address and what's going out. On delivery day you record the serial number and take a few photos of the tub in place, right from your phone, so the customer's warranty details are on file and they never have to hunt for them." : "The staff portal is where we follow every customer from their first question to their first soak."}</p>
+${accessHtml({ ...prof, id })}
 ${button(link, "Open the staff portal")}
-<p style="color:${MUTED}">${role === "delivery" ? "Every customer should feel looked after from the first call to their first soak, and delivery day is the moment they remember." : role === "admin" ? "As an admin you'll see every customer and deal, so nothing slips through the cracks and every customer gets the same honest, simple experience." : "We run every sale through the portal so every customer gets the same honest, simple experience, and so you can always see where your deals and commission stand."}</p>
-<p>Next time, go to aquazen.ca/login. You can set a password there, or just use an email link.</p><p>Shaun</p>`,
+<p style="color:${MUTED}">${role === "delivery" ? "Every customer should feel looked after from the first call to their first soak, and delivery day is the moment they remember." : "We run everything through the portal so every customer gets the same honest, simple experience, and so nothing slips through the cracks."}</p>
+<p>Next time, go to aquazen.ca/login. You can set a password there, or just use an email link. If you need something you can't open, ask Shaun.</p><p>Shaun</p>`,
     }),
   });
-  return jsonAuth(req, { ok: true, id });
+  return jsonAuth(req, { ok: true, id, back: !!(was && !was.active) });
 }
 
 // ---- send-for-signature ----
@@ -289,9 +295,7 @@ ${payWhy(sale, payLink)}
 
   // Let the salesperson and admins know
   try {
-    const { data: rep } = await db.from("profiles").select("email").eq("id", sale.salesperson_id).single();
-    const { data: admins } = await db.from("profiles").select("email").eq("role", "admin").eq("active", true);
-    const to = [...new Set([rep?.email, ...(admins ?? []).map((a) => a.email)].filter(Boolean))] as string[];
+    const to = await staffEmails("sales", sale.salesperson_id);
     const webOrder = !sale.rep_signature_path && sale.rep_name === "AquaZen" && method === "online";
     if (to.length) await sendEmail({
       from: FROM, to, subject: webOrder ? `Online order signed: agreement #${sale.number}, ${c.name}. Secure it, then countersign` : `Signed: agreement #${sale.number}, ${c.name}`,
@@ -669,41 +673,119 @@ async function adminOnly(req: Request) {
   const me = await caller(req);
   return me && me.profile.role === "admin" ? me : null;
 }
+// Admins who still have this room (Dec 10, 2026: an admin can have rooms like Financials or Team taken away).
+async function adminWith(req: Request, key: string) {
+  const me = await adminOnly(req);
+  return me && hasMenu(me, key) ? me : null;
+}
 
 // ---- Menu access: what each person can open in the staff portal (profiles.menus, NULL = role default) ----
-// Keep in step with MENUS in assets/js/staff.js and has_menu() in 011_menu_access.sql.
+// Keep in step with MENUS in assets/js/staff.js and has_menu() in 028_team_access.sql.
+const ALL_MENUS = ["customers", "sales", "new", "deliveries", "service", "resources", "ads", "adresults", "noah", "marketplace", "money", "products", "team"];
 const MENU_DEFAULTS: Record<string, string[]> = {
+  admin: ALL_MENUS,
   staff: ["customers", "sales", "new", "deliveries", "service", "resources"],
   delivery: ["deliveries", "resources"],
 };
-// What an admin can give each role. Financials, Products and Team stay admin only (true costs, team settings).
+// What each role can be given. Financials, Products and Team stay admin only (true costs, team settings).
 const MENU_ALLOWED: Record<string, string[]> = {
+  admin: ALL_MENUS,
   staff: ["customers", "sales", "new", "deliveries", "service", "resources", "ads", "adresults", "noah", "marketplace"],
   delivery: ["deliveries", "service", "resources"],
 };
 // deno-lint-ignore no-explicit-any
+function menusOf(p: any): string[] {
+  const allowed = MENU_ALLOWED[p?.role] ?? [];
+  return (p?.menus ?? MENU_DEFAULTS[p?.role] ?? []).filter((k: string) => allowed.includes(k));
+}
+// deno-lint-ignore no-explicit-any
 function hasMenu(me: any, key: string) {
-  if (!me) return false;
-  if (me.profile.role === "admin") return true;
-  const list: string[] = me.profile.menus ?? MENU_DEFAULTS[me.profile.role] ?? [];
-  return list.includes(key) && (MENU_ALLOWED[me.profile.role] ?? []).includes(key);
+  return !!me && menusOf(me.profile).includes(key);
 }
 async function menuOnly(req: Request, key: string) {
   const me = await caller(req);
   return hasMenu(me, key) ? me : null;
 }
 
-// POST {user_id, menus: string[] | null}  Admin chooses which menus a team member sees (null = back to the default).
+const ROLE_LABEL: Record<string, string> = { admin: "Admin", staff: "Salesperson", delivery: "Delivery team" };
+const MENU_LABEL: Record<string, string> = {
+  customers: "Customers", sales: "Sales", new: "New sale", deliveries: "Deliveries", service: "Service", resources: "Documents",
+  ads: "Ad studio", adresults: "Ad results", noah: "Noah", marketplace: "Marketplace kit", money: "Financials", products: "Products", team: "Team",
+};
+const NOTIFY_LABEL: Record<string, string> = {
+  leads: "New leads, Noah handoffs and online orders", sales: "Agreements signed and payments", delivery: "Delivery updates (crew accepted, delivered, access photos)",
+  service: "Service requests", digest: "Morning email: today and tomorrow", ads: "Ad report, 7:30 am and 7:30 pm", reviews: "Delivery ratings",
+};
+// deno-lint-ignore no-explicit-any
+function cleanAccess(role: string, b: any) {
+  const menus = Array.isArray(b.menus) ? [...new Set((b.menus as unknown[]).map(String).filter((k) => (MENU_ALLOWED[role] ?? []).includes(k)))] : null;
+  const notify = Array.isArray(b.notify) ? [...new Set((b.notify as unknown[]).map(String).filter((k) => (NOTIFY_ALLOWED[role] ?? []).includes(k)))] : null;
+  return { menus, notify };
+}
+// What a person can open and which emails they get, in plain words (Team page, welcome email, their own front hall).
+// deno-lint-ignore no-explicit-any
+function accessSummary(p: any) {
+  return { role: ROLE_LABEL[p.role] ?? p.role, rooms: menusOf(p).map((k) => MENU_LABEL[k]).filter(Boolean), emails: notifyOf(p).map((k) => NOTIFY_LABEL[k]).filter(Boolean) };
+}
+// deno-lint-ignore no-explicit-any
+function accessHtml(p: any) {
+  const a = accessSummary(p);
+  const li = (xs: string[]) => xs.length ? `<ul style="padding-left:20px;margin:6px 0 14px">${xs.map((x) => `<li style="margin-bottom:4px">${escapeHtml(x)}</li>`).join("")}</ul>` : `<p style="color:${MUTED}">None for now.</p>`;
+  return `<p style="margin-bottom:2px"><b>What you can open in the portal</b></p>${li(a.rooms)}<p style="margin-bottom:2px"><b>Emails you'll get</b></p>${li(a.emails)}`;
+}
+// There must always be an active admin who can open Team, or nobody could fix access again.
+async function teamKeepers(exceptId: string) {
+  const { data } = await admin().from("profiles").select("id, role, active, menus").eq("role", "admin").eq("active", true).neq("id", exceptId);
+  return (data ?? []).filter((p) => menusOf(p).includes("team")).length;
+}
+
+// POST {user_id, role?, menus?: string[]|null, notify?: string[]|null, active?: boolean}
+// Change what someone can open, the emails they get, their role, or take them off the team (Dec 10, 2026, Shaun).
+async function route_team_update(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await adminWith(req, "team");
+  if (!me) return jsonAuth(req, { error: "Only an admin with Team access can change the team." }, 403);
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  const { data: p } = await db.from("profiles").select("*").eq("id", String(b.user_id ?? "")).maybeSingle();
+  if (!p || !["admin", "staff", "delivery"].includes(p.role)) return jsonAuth(req, { error: "Team member not found." }, 404);
+  const self = p.id === me.user.id;
+  const role = ["admin", "staff", "delivery"].includes(b.role) ? b.role : p.role;
+  // deno-lint-ignore no-explicit-any
+  const patch: Record<string, any> = { role };
+  if ("menus" in b) patch.menus = b.menus === null ? null : cleanAccess(role, b).menus;
+  else if (role !== p.role) patch.menus = null;
+  if ("notify" in b) patch.notify = b.notify === null ? null : cleanAccess(role, b).notify;
+  else if (role !== p.role) patch.notify = null;
+  if (typeof b.active === "boolean") { patch.active = b.active; patch.removed_at = b.active ? null : new Date().toISOString(); }
+  const after = { ...p, ...patch };
+  if (self && (after.role !== "admin" || !after.active || !menusOf(after).includes("team"))) return jsonAuth(req, { error: "You can't take your own admin or Team access away. Ask another admin." }, 400);
+  if (p.role === "admin" && (after.role !== "admin" || !after.active || !menusOf(after).includes("team")) && menusOf(p).includes("team") && !(await teamKeepers(p.id)))
+    return jsonAuth(req, { error: "Someone has to be able to open Team. Give another admin Team access first." }, 400);
+  const { error } = await db.from("profiles").update(patch).eq("id", p.id);
+  if (error) return jsonAuth(req, { error: "Couldn't save that. Please try again." }, 500);
+  return jsonAuth(req, { ok: true, access: accessSummary(after) });
+}
+
+// GET  The signed-in person's own access, for "What you can open" on their front hall.
+async function route_my_access(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me || !["admin", "staff", "delivery"].includes(me.profile.role)) return jsonAuth(req, { error: "Please sign in." }, 401);
+  return jsonAuth(req, accessSummary(me.profile));
+}
+
+// POST {user_id, menus: string[] | null}  Older Menus button; kept so an open page still works.
 async function route_team_menus(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
-  const me = await adminOnly(req);
+  const me = await adminWith(req, "team");
   if (!me) return jsonAuth(req, { error: "Only an admin can change what people see." }, 403);
   const b = await req.json().catch(() => ({}));
   const db = admin();
   const { data: p } = await db.from("profiles").select("id, role").eq("id", String(b.user_id ?? "")).maybeSingle();
-  if (!p || !MENU_ALLOWED[p.role]) return jsonAuth(req, { error: "Admins always see everything. Choose a salesperson or delivery team member." }, 400);
-  const menus = b.menus === null ? null : (Array.isArray(b.menus) ? b.menus : []).map(String).filter((k: string) => MENU_ALLOWED[p.role].includes(k));
-  const { error } = await db.from("profiles").update({ menus: menus && [...new Set(menus)] }).eq("id", p.id);
+  if (!p || !MENU_ALLOWED[p.role]) return jsonAuth(req, { error: "Team member not found." }, 400);
+  const menus = b.menus === null ? null : cleanAccess(p.role, b).menus;
+  const { error } = await db.from("profiles").update({ menus }).eq("id", p.id);
   if (error) return jsonAuth(req, { error: "Couldn't save that. Please try again." }, 500);
   return jsonAuth(req, { ok: true, menus });
 }
@@ -844,9 +926,7 @@ ${button(link, `Pay my ${noun}`)}
     });
   } catch (e) { console.error("nudge customer", sale.number, e); }
   try {
-    const { data: rep } = await db.from("profiles").select("email").eq("id", sale.salesperson_id ?? "").maybeSingle();
-    const { data: admins } = await db.from("profiles").select("email").eq("role", "admin").eq("active", true);
-    const to = [...new Set([rep?.email, ...(admins ?? []).map((a) => a.email)].filter(Boolean))] as string[];
+    const to = await staffEmails("sales", sale.salesperson_id);
     if (to.length) await sendEmail({ from: FROM, to, subject: `Payment not in yet: agreement #${sale.number}, ${c.name}`,
       html: emailShell({ preheader: `${c.name} opened the pay page over an hour ago but hasn't paid.`, body:
         `<p>${escapeHtml(c.name)} opened the pay page for their ${money(amount)} ${noun} on agreement #${sale.number} over an hour ago, but QuickBooks hasn't received it. Their card may have been declined, which is common on a purchase this size.</p>
@@ -880,9 +960,7 @@ ${button(portal, "Open my portal")}
     });
   } catch (e) { console.error("paid email customer", sale.number, e); }
   try {
-    const { data: rep } = await db.from("profiles").select("email").eq("id", sale.salesperson_id ?? "").maybeSingle();
-    const { data: admins } = await db.from("profiles").select("email").eq("role", "admin").eq("active", true);
-    const to = [...new Set([rep?.email, ...(admins ?? []).map((a) => a.email)].filter(Boolean))] as string[];
+    const to = await staffEmails("sales", sale.salesperson_id);
     const webOrder = !sale.rep_signature_path && sale.rep_name === "AquaZen";
     if (to.length) await sendEmail({ from: FROM, to, subject: `${pt.full ? "Paid in full" : "Deposit paid"}: agreement #${sale.number}, ${c.name}${webOrder ? ". Secure it, then countersign" : ""}`,
       html: emailShell({ preheader: `${pt.received}.`, body: `<p>${escapeHtml(c.name)} paid ${pt.full ? "in full" : "the deposit"} (${money(sale.deposit)}) on agreement #${sale.number}. Time to place the order with AquaSolus.</p>${webOrder ? `<p style="background:#fffaf0;border:2px solid #f0bf33;border-radius:10px;padding:12px 14px"><b>Online order: your turn.</b> Secure their ${escapeHtml(sale.tub_model || "hot tub")}${sale.shell_colour ? ` in ${escapeHtml(sale.shell_colour)}` : ""} with AquaSolus, then open the order and countersign. They'll get the agreement signed by both of you and an email that their hot tub is ordered and theirs.</p>` : ""}${button(`${SITE_URL}/staff/#sale-${sale.id}`, webOrder ? "Open and countersign" : "Open in staff portal")}` }) });
@@ -908,8 +986,7 @@ ${sale.delivery_window ? `<p>Your delivery window: <b>${escapeHtml(windowLabel(s
     });
   } catch (e) { console.error("balance email customer", sale.number, e); }
   try {
-    const { data: admins } = await db.from("profiles").select("email").eq("role", "admin").eq("active", true);
-    const to = (admins ?? []).map((a) => a.email).filter(Boolean) as string[];
+    const to = await staffEmails("sales", null);
     if (to.length) await sendEmail({ from: FROM, to, subject: `Balance paid: agreement #${sale.number}, ${c.name}`,
       html: emailShell({ preheader: "Balance received.", body: `<p>${escapeHtml(c.name)} paid the balance (${money(sale.balance)}) on agreement #${sale.number}. Paid in full.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open in staff portal")}` }) });
   } catch (e) { console.error("balance email staff", sale.number, e); }
@@ -1061,9 +1138,7 @@ async function cardDeclined(saleId: string, amount: number, reason: string) {
   if ((count ?? 0) > 0) return;
   try {
     const c = sale.customers;
-    const { data: rep } = await db.from("profiles").select("email").eq("id", sale.salesperson_id ?? "").maybeSingle();
-    const { data: admins } = await db.from("profiles").select("email").eq("role", "admin").eq("active", true);
-    const to = [...new Set([rep?.email, ...(admins ?? []).map((a) => a.email)].filter(Boolean))] as string[];
+    const to = await staffEmails("sales", sale.salesperson_id);
     if (to.length) await sendEmail({ from: FROM, to, subject: `Card declined: agreement #${sale.number}, ${c.name}`,
       html: emailShell({ preheader: `${c.name}'s card was declined for ${money(amount)}.`, body:
         `<p>${escapeHtml(c.name)} tried to pay ${money(amount)} on agreement #${sale.number} and the card was declined${reason ? ` (Stripe says: ${escapeHtml(reason)})` : ""}.</p>
@@ -1346,7 +1421,7 @@ async function route_service_request(req: Request): Promise<Response> {
   }
   if (paths.length) await db.from("service_requests").update({ photo_paths: paths }).eq("id", row.id);
   const c = sale.customers;
-  const to = Deno.env.get("LEAD_TO") ?? "shaun@aquazen.ca";
+  const to = await orShaun(staffEmails("service"));
   try {
     await sendEmail({
       from: FROM, to, reply_to: c.email || REPLY_TO, subject: `Service request #${row.number}: ${c.name} (${TOPICS[topic]})`,
@@ -2647,13 +2722,11 @@ function vanToUtc(d: string, t: string): string {
 const vanLabel = (iso: string) => `${new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" })} at ${vanTime(iso)}`;
 const vanTime = (iso: string) => new Date(iso).toLocaleTimeString("en-CA", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
 
-// The salesperson plus every active admin.
-async function teamTo(salespersonId?: string | null): Promise<string[]> {
-  const db = admin();
-  const { data: rep } = salespersonId ? await db.from("profiles").select("email, active").eq("id", salespersonId).maybeSingle() : { data: null };
-  const { data: admins } = await db.from("profiles").select("email").eq("role", "admin").eq("active", true);
-  return [...new Set([rep?.active ? rep.email : null, ...(admins ?? []).map((a) => a.email)].filter(Boolean))] as string[];
-}
+// Leads and service requests must always reach someone: Shaun when nobody has them turned on.
+async function orShaun(p: Promise<string[]>) { const to = await p; return to.length ? to : ["shaun@aquazen.ca"]; }
+const leadsTo = () => orShaun(staffEmails("leads"));
+// The salesperson and admins who chose this kind of email on the Team page (Dec 10, 2026).
+const teamTo = (salespersonId?: string | null, kind = "delivery") => staffEmails(kind, salespersonId);
 
 // ---- In-home consultation (Dec 10, 2026, Shaun) ----
 const CONSULT_WHAT = `<ul style="padding-left:20px;margin:8px 0 16px">
@@ -2762,7 +2835,7 @@ async function route_daily_reminders(req: Request): Promise<Response> {
   const { data: visits } = await db.from("customers").select("id, name, email, cell, address, city_pc, created_by, visit_at, visit_reminded_for").gte("visit_at", startT).lt("visit_at", endTm);
   for (const c of visits ?? []) {
     const d = new Date(c.visit_at).toLocaleDateString("en-CA", { timeZone: TZ });
-    add(await teamTo(c.created_by), `<b>${d === today ? "Today" : "Tomorrow"} ${escapeHtml(vanTime(c.visit_at))}</b>: in-home consultation with ${escapeHtml(c.name)}${c.cell ? `, ${escapeHtml(c.cell)}` : ""}${c.city_pc ? `, ${escapeHtml(c.city_pc)}` : ""}`);
+    add(await teamTo(c.created_by, "digest"), `<b>${d === today ? "Today" : "Tomorrow"} ${escapeHtml(vanTime(c.visit_at))}</b>: in-home consultation with ${escapeHtml(c.name)}${c.cell ? `, ${escapeHtml(c.cell)}` : ""}${c.city_pc ? `, ${escapeHtml(c.city_pc)}` : ""}`);
     if (d === tomorrow && c.email && c.visit_reminded_for !== tomorrow) {
       try {
         await sendEmail({
@@ -2780,7 +2853,7 @@ async function route_daily_reminders(req: Request): Promise<Response> {
   for (const s of dels ?? []) {
     const c = s.customers ?? {}, crew = s.delivery_team_id ? await teamName(s.delivery_team_id) : "";
     const flags = [!crew ? "no crew assigned yet" : !s.crew_accepted_at ? `${crew} hasn't accepted yet` : `${crew}, accepted`];
-    add(await teamTo(s.salesperson_id), `<b>${s.delivery_date === today ? "Today" : "Tomorrow"}</b>: deliver the ${escapeHtml(productWhat(s))} to ${escapeHtml(c.name ?? "")}${c.cell ? `, ${escapeHtml(c.cell)}` : ""}${c.city_pc ? `, ${escapeHtml(c.city_pc)}` : ""} (${escapeHtml(flags.join(", "))}). ${s.delivery_date === tomorrow ? "Call them today to confirm the time." : ""}`);
+    add(await teamTo(s.salesperson_id, "digest"), `<b>${s.delivery_date === today ? "Today" : "Tomorrow"}</b>: deliver the ${escapeHtml(productWhat(s))} to ${escapeHtml(c.name ?? "")}${c.cell ? `, ${escapeHtml(c.cell)}` : ""}${c.city_pc ? `, ${escapeHtml(c.city_pc)}` : ""} (${escapeHtml(flags.join(", "))}). ${s.delivery_date === tomorrow ? "Call them today to confirm the time." : ""}`);
     if (s.delivery_date !== tomorrow) continue;
     if (s.delivery_team_id && s.crew_reminded_for !== tomorrow) {
       await crewEmail(s.id, "tomorrow", s.delivery_team_id);
@@ -2807,7 +2880,7 @@ ${h("Before we arrive")}<ul style="padding-left:20px;margin:8px 0 16px"><li styl
     .eq("balance_method", "before_delivery").not("delivery_date", "is", null).gte("delivery_date", today).lte("delivery_date", in14).neq("status", "delivered").neq("status", "cancelled");
   for (const s of owe ?? []) {
     if (amountDue(s)?.kind !== "balance") continue;
-    add(await teamTo(s.salesperson_id), `${escapeHtml(s.customers?.name ?? "")}: balance of ${money(s.balance)} still owing, delivery ${escapeHtml(dayLong(s.delivery_date))} (agreement #${s.number})`, true);
+    add(await teamTo(s.salesperson_id, "digest"), `${escapeHtml(s.customers?.name ?? "")}: balance of ${money(s.balance)} still owing, delivery ${escapeHtml(dayLong(s.delivery_date))} (agreement #${s.number})`, true);
     if (!s.customers?.email) continue;
     const second = s.delivery_date <= in5 && s.balance_reminded_1_at && !s.balance_reminded_2_at;
     if (!s.balance_reminded_1_at || second) {
@@ -3055,8 +3128,7 @@ async function route_review(req: Request): Promise<Response> {
   const sale: any = r.sales, team = await teamName(r.team_id);
   await logEvent(r.sale_id, "review_received", null, vals);
   try {
-    const toRaw = (await db.from("settings").select("v").eq("k", "review_report_to").maybeSingle()).data?.v || "shaun@aquazen.ca, tovi@aquazen.ca";
-    const to = String(toRaw).split(/[,;\s]+/).filter((x) => /@/.test(x));
+    const to = await staffEmails("reviews");
     const avg = avgOf(vals);
     await sendEmail({
       from: FROM, to, subject: `Delivery rating ${avg.toFixed(1)} of 5: ${sale?.customers?.name ?? "a customer"}${team ? " · " + team : ""}`,
@@ -3205,8 +3277,8 @@ async function route_ads_daily(req: Request): Promise<Response> {
   try {
     const rep = await buildAdReport(morning);
     if (!rep) return manual ? jsonAuth(req, { error: "Meta isn't connected yet." }, 400) : new Response("not connected");
-    const toRaw = (await db.from("settings").select("v").eq("k", "ads_report_to").maybeSingle()).data?.v || "shaun@aquazen.ca";
-    const to = String(toRaw).split(/[,;\s]+/).filter((x) => /@/.test(x));
+    const to = await staffEmails("ads");
+    if (!to.length) return manual ? jsonAuth(req, { error: "Nobody has the ad report turned on. Tick it for someone on the Team page." }, 400) : new Response("no recipients");
     await sendEmail({ from: FROM, to, subject: rep.subject, html: emailShell({ preheader: rep.preheader, body: rep.html }) });
     return manual ? jsonAuth(req, { ok: true, to }) : new Response("sent");
   } catch (e) {
@@ -3896,7 +3968,7 @@ async function noahHandoff(threadId: string, channel: string, lead: Record<strin
   const deal = customerId ? await noahDraftSale(customerId, (lead as any).deal, lead, channel).catch((e) => { console.error("noah deal", e); return null; }) : null;
   try {
     await sendEmail({
-      from: FROM, to: Deno.env.get("LEAD_TO") || "shaun@aquazen.ca", reply_to: REPLY_TO,
+      from: FROM, to: await leadsTo(), reply_to: REPLY_TO,
       subject: deal ? `Noah sold a hot tub: ${fields.name}, deal #${deal.number} is ready to check` : `Noah handed you a lead: ${fields.name}${lead.phone ? ", " + lead.phone : ""}`,
       html: emailShell({ preheader: "A lead from Noah is ready for a person.", body:
         `<p>Noah passed a ${CH_NAME[channel] || "Messenger"} conversation to the team.</p>
@@ -4549,7 +4621,7 @@ async function route_web_order(req: Request): Promise<Response> {
   const signUrl = `${SITE_URL}/sign/?t=${token}`;
   try {
     await sendEmail({
-      from: FROM, to: Deno.env.get("LEAD_TO") || "shaun@aquazen.ca", reply_to: REPLY_TO,
+      from: FROM, to: await leadsTo(), reply_to: REPLY_TO,
       subject: `Online order started: ${name}, ${tub.model} in ${colour} (#${sale.number})`,
       html: emailShell({ preheader: "Someone built their hot tub on the website and went to sign.", body:
         `<p><b>${escapeHtml(name)}</b> built the <b>${escapeHtml(tub.model)}</b> (${escapeHtml(line)}) in ${escapeHtml(colour)} on the website and went on to sign and pay.</p>
@@ -4564,7 +4636,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
-  "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "send-for-signature": route_send_for_signature,
+  "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
   "sale-progress": route_sale_progress, "customer-delete": route_customer_delete, "sale-delete": route_sale_delete, "sale-reopen": route_sale_reopen, "past-sale": route_past_sale, "lead-assign": route_lead_assign,

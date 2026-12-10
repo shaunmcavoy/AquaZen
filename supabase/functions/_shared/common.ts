@@ -211,3 +211,34 @@ export function noonVancouver(day: string) {
   const hrs = Number(off.replace("GMT", "") || "-8");
   return new Date(Date.parse(`${day}T12:00:00Z`) - hrs * 3600_000).toISOString();
 }
+
+// ---- Team emails (Dec 10, 2026, Shaun): who gets which email is chosen per person on the Team page (profiles.notify). ----
+// NULL notify = the role's default. Admins get every kind by default; salespeople get their own deals' sales,
+// delivery and morning emails. "ads" also needs Financials, because the report shows profit.
+export const NOTIFY_DEFAULTS: Record<string, string[]> = {
+  admin: ["leads", "sales", "delivery", "service", "digest", "ads", "reviews"],
+  staff: ["sales", "delivery", "digest"],
+  delivery: [],
+};
+export const NOTIFY_ALLOWED: Record<string, string[]> = {
+  admin: ["leads", "sales", "delivery", "service", "digest", "ads", "reviews"],
+  staff: ["leads", "sales", "delivery", "service", "digest"],
+  delivery: [],
+};
+// deno-lint-ignore no-explicit-any
+export function notifyOf(p: any): string[] {
+  const allowed = NOTIFY_ALLOWED[p?.role] ?? [];
+  return (Array.isArray(p?.notify) ? p.notify : NOTIFY_DEFAULTS[p?.role] ?? []).filter((k: string) => allowed.includes(k));
+}
+// Everyone active who has chosen this kind. "leads", "service", "ads", "reviews": everyone who opted in.
+// "sales", "delivery", "digest": admins who opted in, plus the deal's salesperson if they opted in.
+export async function staffEmails(kind: string, repId?: string | null): Promise<string[]> {
+  const { data } = await admin().from("profiles").select("id, email, role, active, notify, menus").in("role", ["admin", "staff"]).eq("active", true);
+  const own = ["sales", "delivery", "digest"].includes(kind);
+  const to = (data ?? []).filter((p) => {
+    if (!notifyOf(p).includes(kind)) return false;
+    if (kind === "ads" && (p.role !== "admin" || (p.menus && !p.menus.includes("money")))) return false;
+    return p.role === "admin" || !own || p.id === repId;
+  }).map((p) => String(p.email).toLowerCase());
+  return [...new Set(to)];
+}
