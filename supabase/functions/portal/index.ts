@@ -2930,6 +2930,15 @@ async function route_docs_manage(req: Request): Promise<Response> {
     if (error) return jsonAuth(req, { error: "Couldn't save the document." }, 500);
     return jsonAuth(req, { ok: true, id: data.id });
   }
+  if (b.action === "update") {
+    const patch: Record<string, unknown> = {};
+    if (b.audience !== undefined) { if (!DOC_AUD[String(b.audience)]) return jsonAuth(req, { error: "Choose who sees it." }, 400); patch.audience = String(b.audience); }
+    if (b.title !== undefined) { const t = String(b.title).trim().slice(0, 120); if (!t) return jsonAuth(req, { error: "Give the document a name." }, 400); patch.title = t; }
+    if (b.note !== undefined) patch.note = String(b.note ?? "").trim().slice(0, 300) || null;
+    const { data, error } = await db.from("documents").update(patch).eq("id", String(b.id ?? "")).select("id").maybeSingle();
+    if (error || !data) return jsonAuth(req, { error: "Couldn't update the document." }, 404);
+    return jsonAuth(req, { ok: true, who: patch.audience ? DOC_AUD[patch.audience as string] : undefined });
+  }
   if (b.action === "delete") {
     const { data: d } = await db.from("documents").select("id, path").eq("id", String(b.id ?? "")).maybeSingle();
     if (!d) return jsonAuth(req, { error: "Document not found." }, 404);

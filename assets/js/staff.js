@@ -1790,10 +1790,19 @@
         return '<article class="card res docres"><div class="docicon" aria-hidden="true"><span>' + AZ.esc(d.title) + '</span></div><h2>' + AZ.esc(d.title) + '</h2>' +
           '<p class="muted">' + AZ.esc(d.note || '') + '</p><p class="muted small">' + AZ.esc([d.who, docSize(d.size), AZ.dayLabel(String(d.created_at).slice(0, 10))].filter(Boolean).join(' · ')) + '</p>' +
           '<div class="formactions"><a class="btn btn-gold" href="' + AZ.esc(d.url) + '" download="' + AZ.esc(fname) + '">Download</a><a class="btn btn-line" href="' + AZ.esc(d.url) + '" target="_blank" rel="noopener">Open</a>' +
-          (r.admin ? '<button class="textbtn" type="button" data-docdel="' + d.id + '">Remove</button>' : '') + '</div></article>';
+          (r.admin ? '<button class="textbtn" type="button" data-docdel="' + d.id + '">Remove</button>' : '') + '</div>' +
+          (r.admin ? '<label class="docwho">Who sees it<select data-docaud="' + d.id + '">' + [['all', 'Everyone'], ['sales', 'Sales team only'], ['crew', 'Delivery crews only']].map(function (o) { return '<option value="' + o[0] + '"' + (d.audience === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' : '') +
+          '</article>';
       }).join('');
     }).catch(function () { list.innerHTML = ''; });
   }
+  $('#docList').addEventListener('change', function (e) {
+    var sel = e.target.closest('[data-docaud]'); if (!sel) return;
+    sel.disabled = true;
+    AZ.api('docs-manage', { action: 'update', id: sel.dataset.docaud, audience: sel.value })
+      .then(function (r) { AZ.toast('Now visible to: ' + r.who); loadDocs(); })
+      .catch(function (err) { AZ.toast(err.message); sel.disabled = false; });
+  });
   $('#docList').addEventListener('click', function (e) {
     var b = e.target.closest('[data-docdel]'); if (!b) return;
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to remove'; return; }
