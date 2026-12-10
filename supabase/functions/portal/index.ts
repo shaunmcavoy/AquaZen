@@ -2631,7 +2631,7 @@ function vanToUtc(d: string, t: string): string {
   const utc = new Date(guess.toLocaleString("en-US", { timeZone: "UTC" }));
   return new Date(guess.getTime() + (utc.getTime() - wall.getTime())).toISOString();
 }
-const vanLabel = (iso: string) => new Date(iso).toLocaleString("en-CA", { timeZone: TZ, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(",", "").replace(/ (\d{1,2}:\d{2})/, " at $1");
+const vanLabel = (iso: string) => `${new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" })} at ${vanTime(iso)}`;
 const vanTime = (iso: string) => new Date(iso).toLocaleTimeString("en-CA", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
 
 // The salesperson plus every active admin.
