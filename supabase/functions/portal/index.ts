@@ -905,7 +905,8 @@ async function route_commission_sheet(req: Request): Promise<Response> {
   ]);
   const pct = Number(pctRow?.v ?? 25) || 25;
   // deno-lint-ignore no-explicit-any
-  const tubs = (rows ?? []).filter((r: any) => r.cost != null).map((r: any) => ({
+  // Swim spas (and any other non-hot-tub line) join the sheet once their line has a pad (Shaun, Dec 10, 2026).
+  const tubs = (rows ?? []).filter((r: any) => r.cost != null && (r.product_type === "hot_tub" || Number(r.product_lines?.pad ?? 0) > 0)).map((r: any) => ({
     line: r.product_lines?.name ?? "Other", sort: r.product_lines?.sort ?? 999, model: r.model,
     your_cost: Number(r.cost) + Number(r.product_lines?.pad ?? 0), msrp: r.msrp == null ? null : Number(r.msrp), zen: r.sale_price == null ? null : Number(r.sale_price),
   })).sort((a, b) => a.sort - b.sort || String(a.model).localeCompare(String(b.model)));
