@@ -100,7 +100,6 @@ def header():
     <nav class="nav-links" aria-label="Main">
       <button class="nav-drop" type="button" aria-expanded="false" aria-controls="mega-tubs">Hot tubs</button>
       {'<button class="nav-drop" type="button" aria-expanded="false" aria-controls="mega-swim">Swim spas</button>' if SWIM_READY else '<a href="/#water">Swim spas</a>'}
-      <a href="/mini-pools/">Mini pools</a>
       <a href="/how-we-deliver-zen/">How we deliver Zen</a>
       <a href="/about-us/">About us</a>
       <a class="nav-signin" href="/login/">Sign in</a>
@@ -120,7 +119,6 @@ def header():
 {swim_mega}  <div class="mmenu" id="mmenu" hidden>
     <details><summary>Hot tubs</summary><ul>{m_tubs}<li><a href="/hot-tubs/">All hot tubs</a></li></ul></details>
     {f'<details><summary>Swim spas</summary><ul>{m_swim}<li><a href="/swim-spas/">All swim spas</a></li></ul></details>' if SWIM_READY else '<a href="/#water">Swim spas</a>'}
-    <a href="/mini-pools/">Mini pools</a>
     <a href="/how-we-deliver-zen/">How we deliver Zen</a>
     <a href="/about-us/">About us</a>
     <a href="/login/">Sign in <span class="mmenu-sub">Customers and staff</span></a>
@@ -872,6 +870,8 @@ def seo():
         full = os.path.join(dirpath, "index.html")
         txt = open(full).read()
         txt = re.sub(r"\n?<!-- seo -->.*?<!-- /seo -->", "", txt, flags=re.S)
+        if 'http-equiv="refresh"' in txt:
+            continue  # redirect pages (e.g. /mini-pools/, /visit/) stay out of the sitemap
         if path.strip("/").split("/")[0] in APP_DIRS or path.endswith("/preview/"):
             tags = '<!-- seo --><meta name="robots" content="noindex, nofollow"><!-- /seo -->'
         else:
@@ -1044,31 +1044,8 @@ def build_story():
     write("about-us/index.html", page)
 
 def build_mini():
-    """Mini pools (Dec 10, 2026, Shaun: the Mini pools menu link went nowhere). A short page with the AquaSolus
-    brochure photos and Find my mini pool (the Find your Zen form preset to mini pools). No specs or prices
-    here until Shaun has them: Shaun walks people through the options on a call."""
-    page = head("Mini pools | AquaZen", "AquaSolus mini pools from AquaZen in Burnaby. Summer at home, without the full dig. Tell us what you're picturing and Shaun will walk you through the options.")
-    page += """<main>
-<section class="tub-intro story-hero"><div class="wrap center">
-<p class="eyebrow">Mini pools</p>
-<h1 class="display">Summer at home,<br><span class="zen-y">without the full dig.</span></h1>
-<p class="lede">A mini pool gives you a place to cool off, float and slow down right in your own backyard, which means the best part of summer is a few steps from your back door.</p>
-<div class="hero-ctas"><a class="pill" href="/find-your-zen/?want=mini_pool">Find my mini pool</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
-</div></section>
-<section class="gallery"><div class="wrap"><div class="mini-grid">
-<img src="/assets/img/models/bro-mini-3.webp" alt="A mini pool set into a deck beside a modern garden studio" loading="lazy">
-<img src="/assets/img/models/bro-mini-4.webp" alt="A mini pool in a garden of grasses and olive trees" loading="lazy">
-<img src="/assets/img/models/bro-mini-2.webp" alt="A mini pool on a timber deck" loading="lazy">
-</div></div></section>
-<section class="story-why"><div class="wrap narrow center">
-<h2 class="h2">Let's find the one that fits.</h2>
-<p class="lede">Every backyard is different. Answer a few quick questions about your space and how you'd use it, and Shaun will walk you through the sizes, the options and the price, and plan how we'd get it to your spot, so there are no surprises.</p>
-<div class="hero-ctas"><a class="pill" href="/find-your-zen/?want=mini_pool">Find my mini pool</a></div>
-<p class="muted small">Photos from AquaSolus. The backyards are illustrations, not our customers' homes.</p>
-</div></section>
-"""
-    page += FOOT.format(fz="/find-your-zen/?want=mini_pool")
-    write("mini-pools/index.html", page)
+    """Mini pools are off the website until Shaun has pricing (Dec 10, 2026). /mini-pools/ sends anyone with an old link home."""
+    write("mini-pools/index.html", '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>AquaZen</title><link rel="canonical" href="https://aquazen.ca/"><meta http-equiv="refresh" content="0; url=/"><a href="/">AquaZen</a>')
 
 def build_yours():
     """Your hot tub (Dec 6, 2026, Shaun): after Find your Zen, their two matches side by side, choose one,
@@ -1253,7 +1230,7 @@ if __name__ == "__main__":
     build_faq()
     build_visit()
     build_story()
-    build_mini()
+    build_mini()  # Mini pools are off the website for now (Dec 10, 2026): this writes a redirect home
     build_yours()
     build_zen()
     build_app()

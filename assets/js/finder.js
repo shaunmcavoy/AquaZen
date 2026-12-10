@@ -12,7 +12,6 @@
       type: 'single', showIf: function () { return !embedded && !fromModel && !wantKind; }, options: [
         { v: 'hot_tub', l: 'A hot tub', d: 'Soak, unwind and reconnect' },
         { v: 'swim_spa', l: 'A swim spa', d: 'Swim, train and soak in one' },
-        { v: 'mini_pool', l: 'A mini pool', d: 'Summer at home, without the full dig' },
         { v: 'unsure', l: "I'm not sure yet", d: "That's what we're here for" }
       ] },
     { id: 'place', full: true, title: 'Where do you picture your new hot tub going?',
@@ -118,7 +117,7 @@
   // Came from a model page? Remember which tub caught their eye.
   var fromModel = (function () { try { return (new URLSearchParams(location.search).get('model') || '').replace(/[^a-z-]/g, '').slice(0, 30); } catch (e) { return ''; } })();
   // ?want=mini_pool or ?want=swim_spa (the Mini pools page, Dec 10, 2026): skip "What are you dreaming of?".
-  var wantKind = (function () { try { var w = new URLSearchParams(location.search).get('want'); return w === 'mini_pool' || w === 'swim_spa' ? w : ''; } catch (e) { return ''; } })();
+  var wantKind = (function () { try { var w = new URLSearchParams(location.search).get('want'); return w === 'swim_spa' ? w : ''; } catch (e) { return ''; } })();
   if (wantKind) answers.kind = wantKind;
   var others = {};
   var contact = { first: '', last: '', email: '', phone: '', city: '', time: '', emailOk: false, news: false, website: '' };

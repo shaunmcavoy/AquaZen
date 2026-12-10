@@ -1,6 +1,6 @@
 ## Who we are
 
-AquaZen is the operating name of Aqua Zen Wellness Consulting, a hot tub, swim spa and mini pool store based in Burnaby, BC, run by Shaun McAvoy. This policy explains what personal information we collect through our website, our customer portal and our staff portal, why we collect it, and how we protect it. Questions about your information go to Shaun at shaun@aquazen.ca or 236-304-4424.
+AquaZen is the operating name of Aqua Zen Wellness Consulting, a hot tub and swim spa store based in Burnaby, BC, run by Shaun McAvoy. This policy explains what personal information we collect through our website, our customer portal and our staff portal, why we collect it, and how we protect it. Questions about your information go to Shaun at shaun@aquazen.ca or 236-304-4424.
 
 We follow Canada's Personal Information Protection and Electronic Documents Act (PIPEDA), British Columbia's Personal Information Protection Act, and Canada's Anti-Spam Legislation (CASL).
 
