@@ -759,3 +759,16 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 .crewrow > span:first-of-type{color:var(--muted)}
 .ratings h3{margin:14px 0 4px}
 .rate-more summary{cursor:pointer;font-weight:700;color:var(--water-deep);padding:8px 0;font-size:1.02rem}
+
+/* Access for the delivery crew (Dec 10, 2026) */
+.access textarea{width:100%;font:inherit}
+.acc-crane{align-self:end;padding-bottom:10px}
+.accx{position:relative;display:inline-block}
+.accrm{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.accview{margin:12px 0;padding:14px 16px;border-radius:14px;background:#fff8e6;border:1px solid #f1d58a}
+.accview p{margin:4px 0}
+.accview .acc-notes{white-space:pre-line}
+.acc-warn{color:#ca3432}
+.accshots{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.accshots a{display:block;width:130px;text-decoration:none;color:#1d1d1f;font-size:12px}
+.accshots img{display:block;width:130px;height:98px;object-fit:cover;border-radius:10px;margin-bottom:4px}

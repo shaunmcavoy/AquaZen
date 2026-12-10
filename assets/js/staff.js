@@ -465,7 +465,7 @@
   function openSale(id, custId) {
     current = null; newForCustomer = null; form.querySelector('.formmsg').textContent = '';
     exitPresent();
-    ['#signPanel', '#readyPanel', '#paperPanel', '#waitPanel', '#donePanel', '#eventsPanel', '#saleDanger', '#profitCard'].forEach(function (p) { $(p).hidden = true; });
+    ['#signPanel', '#readyPanel', '#paperPanel', '#waitPanel', '#donePanel', '#accessPanel', '#eventsPanel', '#saleDanger', '#profitCard'].forEach(function (p) { $(p).hidden = true; });
     if (!id) {
       fill(null, null); lock(false); $('#saleHeading').textContent = 'New sale'; $('#saleStatus').innerHTML = ''; show('sale');
       if (custId) sb.from('customers').select('*').eq('id', custId).maybeSingle().then(function (r) {
@@ -494,6 +494,7 @@
         var link = current.sign_token ? location.origin + '/sign/?t=' + current.sign_token : '';
         $('#signLink').value = link; $('#openSign').href = link || '#';
       }
+      if (current.status !== 'cancelled' && current.status !== 'delivered') renderAccess();
       if (current.agreement_pdf_path) {
         $('#donePanel').hidden = false;
         renderCountersign(); renderDeposit(); renderProgress();
@@ -1729,12 +1730,85 @@
       (done ? AZ.pill('delivered') : (Number(s.balance) > 0 && !s.balance_paid_at ? '<span class="pill pill-gold">Balance owing</span>' : '')) + '</div>' +
       '<p class="deliv-contact">' + (addr ? '<a href="https://maps.google.com/?q=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">' + AZ.esc(addr) + '</a>' : '') + (c.cell ? ' &nbsp; <a href="tel:' + AZ.esc(c.cell.replace(/[^\d+]/g, '')) + '">' + AZ.esc(c.cell) + '</a>' : '') + '</p>' +
       (s.held ? '<p class="muted small">The customer\'s name and phone come once the day is booked.</p>' : '') +
+      accessView(s) +
       crewPicker(s) +
       '<div class="form"><div class="grid2"><label>Serial number<input data-dserial value="' + AZ.esc(s.serial_number || '') + '" placeholder="On the label in the equipment bay" autocomplete="off"></label>' +
       '<label>Delivery notes<input data-dnotes value="' + AZ.esc(s.delivery_notes || '') + '" placeholder="Anything worth remembering" autocomplete="off"></label></div></div>' +
       photoBlock(s) +
       '<div class="formactions"><button class="btn btn-line" type="button" data-dsave>Save</button>' + (done ? '' : '<button class="btn btn-gold" type="button" data-ddeliver>Mark delivered</button>') + '<p class="formmsg" data-dmsg role="status" aria-live="polite"></p></div>' +
       '</article>';
+  }
+  // ---- Access for the delivery crew (Dec 10, 2026, Shaun) ----
+  // What we learn at the in-home consultation, so the crew knows what they're walking into: notes, labelled photos,
+  // wiring and whether a crane is needed. The sales team fills it in on the sale; the crew sees it on their card and in Noah's emails.
+  var ACCESS_SLOTS = [['path', 'Path from the street'], ['gate', 'Gate or tightest spot'], ['spot', 'Where it goes'], ['panel', 'Electrical panel']];
+  var WIRING = { wired: 'Already wired: fill it and start it', after: 'Gerry wires it after delivery: set it in place', unknown: 'Not sure yet' };
+  var accessNow = null;
+  function aslotHtml(k, label, item) {
+    return '<div class="dslot' + (item ? ' has' : '') + '" data-aslot="' + k + '">' +
+      '<div class="dslot-img">' + (item ? '<a href="' + AZ.esc(item.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(item.url) + '" alt="' + label + '"></a>' : '<span>' + label + '</span>') + '</div>' +
+      '<p class="dslot-name">' + (item ? '<span class="tick" aria-hidden="true">&#10003;</span> ' : '') + label + '</p>' +
+      '<div class="dslot-btns"><label class="act">' + (item ? 'Retake' : 'Take photo') + '<input type="file" accept="image/*" capture="environment" data-ashot hidden></label>' +
+      '<label class="act act-soft">Album<input type="file" accept="image/*" data-ashot hidden></label></div><p class="dslot-msg" data-amsg></p></div>';
+  }
+  function accessForm(a) {
+    var by = {}; (a.photos || []).forEach(function (p) { if (p.slot !== 'extra') by[p.slot] = p; });
+    var extra = (a.photos || []).filter(function (p) { return p.slot === 'extra'; });
+    return '<h3>Access for the delivery crew</h3>' +
+      '<p class="muted small">From the in-home consultation. The crew sees this on their delivery card and in Noah\'s emails, so they bring the right people and gear. Photos save as soon as you take them.</p>' +
+      '<div class="form"><label>Access notes<textarea id="accNotes" rows="4" placeholder="e.g. 34 inch side gate, 6 steps down to the patio, slope on the left, park in the lane, it goes on the pad by the fence">' + AZ.esc(a.notes || '') + '</textarea></label>' +
+      '<div class="grid2"><label>Electrical<select id="accWiring"><option value="">Choose</option>' + Object.keys(WIRING).map(function (k) { return '<option value="' + k + '"' + (a.wiring === k ? ' selected' : '') + '>' + WIRING[k] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="inline acc-crane"><input type="checkbox" id="accCrane"' + (a.crane ? ' checked' : '') + '> A crane is needed (extra cost to the customer)</label></div></div>' +
+      '<div class="dslots">' + ACCESS_SLOTS.map(function (x) { return aslotHtml(x[0], x[1], by[x[0]]); }).join('') + '</div>' +
+      '<div class="deliv-photos">' + extra.map(function (p) { return '<span class="accx"><a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt="Access photo"></a><button type="button" class="accrm" data-arm="' + AZ.esc(p.path) + '" aria-label="Remove photo">&times;</button></span>'; }).join('') +
+      '<label class="addphoto"><input type="file" accept="image/*" multiple data-aextra hidden><span>+ More photos</span></label></div>' +
+      '<div class="formactions"><button class="btn btn-line" type="button" id="accSave">Save</button>' +
+      (current && current.delivery_team_id ? '<button class="btn btn-gold" type="button" id="accTell">Save and email the crew</button>' : '') +
+      '<p class="formmsg" id="accMsg" role="status" aria-live="polite"></p></div>';
+  }
+  function renderAccess() {
+    var box = $('#accessPanel'), s = current; if (!s || !s.id) return;
+    box.hidden = false; box.innerHTML = '<h3>Access for the delivery crew</h3><p class="muted small">Loading...</p>';
+    AZ.api('access-record', { sale_id: s.id }).then(function (r) { if (current !== s) return; accessNow = r.access; drawAccess(); })
+      .catch(function (err) { box.innerHTML = '<h3>Access for the delivery crew</h3><p class="formmsg">' + AZ.esc(err.message) + '</p>'; });
+  }
+  function drawAccess() {
+    var box = $('#accessPanel'), notes = $('#accNotes'), keep = notes ? { n: notes.value, w: $('#accWiring').value, c: $('#accCrane').checked } : null;
+    box.innerHTML = accessForm(accessNow);
+    if (keep) { $('#accNotes').value = keep.n; $('#accWiring').value = keep.w; $('#accCrane').checked = keep.c; }
+  }
+  $('#accessPanel').addEventListener('change', function (e) {
+    var shot = e.target.matches('[data-ashot]'), extra = e.target.matches('[data-aextra]'); if (!shot && !extra) return;
+    var files = Array.prototype.slice.call(e.target.files || []).slice(0, 8); e.target.value = ''; if (!files.length || !current) return;
+    var slotBox = shot ? e.target.closest('[data-aslot]') : null, msg = slotBox ? slotBox.querySelector('[data-amsg]') : $('#accMsg');
+    msg.textContent = 'Uploading...'; if (slotBox) slotBox.classList.add('busy');
+    Promise.all(files.map(shrink)).then(function (photos) { return AZ.api('access-record', { sale_id: current.id, photos: photos, slot: slotBox ? slotBox.dataset.aslot : 'extra' }); })
+      .then(function (r) { accessNow.photos = r.access.photos; drawAccess(); AZ.toast('Photo saved'); })
+      .catch(function (err) { msg.textContent = err.message; if (slotBox) slotBox.classList.remove('busy'); });
+  });
+  $('#accessPanel').addEventListener('click', function (e) {
+    var rm = e.target.closest('[data-arm]');
+    if (rm) {
+      AZ.api('access-record', { sale_id: current.id, remove: [rm.dataset.arm] }).then(function (r) { accessNow.photos = r.access.photos; drawAccess(); }).catch(function (err) { AZ.toast(err.message); });
+      return;
+    }
+    var b = e.target.closest('#accSave,#accTell'); if (!b) return;
+    var tell = b.id === 'accTell', m = $('#accMsg');
+    $$('#accSave,#accTell').forEach(function (x) { x.disabled = true; }); m.textContent = 'Saving...';
+    AZ.api('access-record', { sale_id: current.id, notes: $('#accNotes').value, wiring: $('#accWiring').value, crane: $('#accCrane').checked, notify: tell })
+      .then(function (r) { accessNow = r.access; drawAccess(); $('#accMsg').textContent = ''; AZ.toast(r.emailed ? 'Saved. Noah emailed the crew.' : 'Access notes saved'); })
+      .catch(function (err) { m.textContent = err.message; $$('#accSave,#accTell').forEach(function (x) { x.disabled = false; }); });
+  });
+  // On the crew's card: read only.
+  function accessView(s) {
+    var a = s.access; if (!a || (!a.notes && !a.wiring && !a.crane && !(a.photos || []).length)) return '';
+    var names = {}; ACCESS_SLOTS.forEach(function (x) { names[x[0]] = x[1]; });
+    return '<div class="accview"><p class="eyebrow">Access</p>' +
+      (a.wiring ? '<p><b>Electrical:</b> ' + AZ.esc(WIRING[a.wiring] || '') + '</p>' : '') +
+      (a.crane ? '<p class="acc-warn"><b>A crane is needed.</b></p>' : '') +
+      (a.notes ? '<p class="acc-notes">' + AZ.esc(a.notes) + '</p>' : '') +
+      ((a.photos || []).length ? '<div class="accshots">' + a.photos.map(function (p) { return '<a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt=""><span>' + AZ.esc(names[p.slot] || 'More') + '</span></a>'; }).join('') + '</div>' : '') +
+      '</div>';
   }
   // The job at a glance (Dec 9, 2026): who sold it, size and weight, what comes with it, the time frame.
   function jobHtml(s) {
