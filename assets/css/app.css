@@ -791,3 +791,7 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 .readylist small{display:block;color:#6e6e73;font-size:13px;line-height:1.4}
 .rhint{margin:0 0 8px;min-height:2.6em}
 .dslot .opt{font-weight:400;color:#86868b;font-size:12px}
+
+/* Documents uploads (Dec 10, 2026) */
+.docadd{margin-bottom:18px}
+.docres .docicon{width:100%;aspect-ratio:3/2;border-radius:12px;margin-bottom:4px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:28px;letter-spacing:.04em;color:#fff;background:linear-gradient(135deg,#ca3432,#f78800 40%,#f0bf33 60%,#6eaa8f 85%,#347c6e)}

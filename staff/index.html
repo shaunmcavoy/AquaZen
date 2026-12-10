@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/assets/img/icon-512.png">
-<link rel="stylesheet" href="/assets/css/app.css?v=f030217d">
+<link rel="stylesheet" href="/assets/css/app.css?v=0b073212">
 <!-- seo --><meta name="robots" content="noindex, nofollow"><!-- /seo -->
 </head>
 <body class="app app-staff">
@@ -391,6 +391,17 @@
     <!-- Documents (route #resources) -->
     <div id="view-marketplace" class="view" hidden><div id="mpBox"></div></div>
     <div id="view-resources" class="view" hidden>
+      <div id="docAdd" class="card docadd" hidden>
+        <h3>Add a document</h3>
+        <p class="muted small">A PDF for the team. Choose who sees it; it shows here for them right away.</p>
+        <form class="form" id="docForm" novalidate><div class="grid2">
+          <label>Name<input name="title" placeholder="e.g. Winter delivery checklist"></label>
+          <label>Who sees it<select name="audience"><option value="all">Everyone (sales team and crews)</option><option value="sales">Sales team only</option><option value="crew">Delivery crews only</option></select></label>
+          <label class="span2">Short note <span class="opt">(optional)</span><input name="note" placeholder="What it's for"></label>
+          <label class="span2">PDF<input type="file" name="file" accept="application/pdf,.pdf"></label></div>
+          <div class="formactions"><button class="btn btn-gold" type="submit">Upload</button><p class="formmsg" role="status" aria-live="polite"></p></div></form>
+      </div>
+      <div class="resgrid" id="docList" style="margin-bottom:18px"></div>
       <p class="muted small">Our sales book and the guides every customer gets. The guides are attached to the congratulations email automatically when a deal is signed, and they're in every customer's portal. Download a copy to print, text or email whenever it helps.</p>
       <div class="resgrid">
         <article class="card res">
@@ -398,6 +409,12 @@
           <h2>Handbook: Delivery, who does what</h2>
           <p class="muted">For the team. Every step from the first call to one week after delivery, what the admin, salesperson and crew each do, and every email the system sends.</p>
           <div class="formactions"><a class="btn btn-gold" href="/assets/docs/aquazen-handbook-delivery.pdf" download="AquaZen Handbook - Delivery.pdf">Download</a><a class="btn btn-line" href="/assets/docs/aquazen-handbook-delivery.pdf" target="_blank" rel="noopener">Open</a></div>
+        </article>
+        <article class="card res">
+          <img src="/assets/img/lifestyle/steps.jpg" alt="" width="640" height="427" loading="lazy">
+          <h2>Delivery Crew Guide</h2>
+          <p class="muted">For our delivery team: the six steps on every delivery, what to do on site, and how their record and ratings work.</p>
+          <div class="formactions"><a class="btn btn-gold" href="/assets/docs/aquazen-delivery-crew-guide.pdf" download="AquaZen Delivery Crew Guide.pdf">Download</a><a class="btn btn-line" href="/assets/docs/aquazen-delivery-crew-guide.pdf" target="_blank" rel="noopener">Open</a></div>
         </article>
         <article class="card res">
           <img src="/assets/img/aquazen-zenith-quarter.webp" alt="" width="640" height="427" loading="lazy">
@@ -723,7 +740,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
 <script src="/assets/js/app.js?v=bcb6af0c"></script>
-<script src="/assets/js/staff.js?v=969f3460"></script>
+<script src="/assets/js/staff.js?v=eb38c9a4"></script>
 <script src="/assets/js/ads.js?v=0df60d4b"></script>
 <script src="/assets/js/adresults.js?v=750af0ef"></script>
 <script src="/assets/js/noah.js?v=ed543b3c"></script>

@@ -2888,6 +2888,56 @@ ${now.access_customer_notes ? `<p style="white-space:pre-line"><b>Their notes:</
   return jsonAuth(req, { ok: true, sent: b.send === true, access: await accessOf(now), needed: ACCESS_NEEDED });
 }
 
+// ---- Documents room uploads (Dec 10, 2026, Shaun) ----
+// Admins add PDFs (straight to storage through a signed upload link) and choose who sees them:
+// everyone, the sales team, or the delivery crews.
+const DOC_AUD: Record<string, string> = { all: "Everyone", sales: "Sales team", crew: "Delivery crews" };
+// deno-lint-ignore no-explicit-any
+const docSees = (me: any, aud: string) => me.profile.role === "admin" || aud === "all" || (aud === "sales" && me.profile.role === "staff") || (aud === "crew" && me.profile.role === "delivery");
+// POST {}  The documents this person can see, with links that last a day.
+async function route_docs_list(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me || !["admin", "staff", "delivery"].includes(me.profile.role)) return jsonAuth(req, { error: "Please sign in as staff." }, 401);
+  const db = admin();
+  const { data } = await db.from("documents").select("id, title, note, path, size, audience, created_at").order("created_at", { ascending: false });
+  const mine = (data ?? []).filter((d) => docSees(me, d.audience));
+  const { data: urls } = mine.length ? await db.storage.from("documents").createSignedUrls(mine.map((d) => d.path), 86400) : { data: [] };
+  return jsonAuth(req, { docs: mine.map((d, i) => ({ ...d, who: DOC_AUD[d.audience], url: urls?.[i]?.signedUrl ?? "" })), admin: me.profile.role === "admin" });
+}
+// POST {action: "start", name} -> {path, token}; {action: "add", path, title, note?, audience, size?}; {action: "delete", id}
+async function route_docs_manage(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me || me.profile.role !== "admin") return jsonAuth(req, { error: "Only an admin can add or remove documents." }, 403);
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  if (b.action === "start") {
+    const safe = String(b.name ?? "document").toLowerCase().replace(/\.pdf$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "document";
+    const path = `${Date.now()}-${safe}.pdf`;
+    const { data, error } = await db.storage.from("documents").createSignedUploadUrl(path);
+    if (error || !data) return jsonAuth(req, { error: "Couldn't start the upload." }, 500);
+    return jsonAuth(req, { path, token: data.token });
+  }
+  if (b.action === "add") {
+    const path = String(b.path ?? ""), title = String(b.title ?? "").trim().slice(0, 120);
+    if (!/^\d+-[a-z0-9-]+\.pdf$/.test(path)) return jsonAuth(req, { error: "That upload wasn't found." }, 400);
+    if (!title) return jsonAuth(req, { error: "Give the document a name." }, 400);
+    const audience = DOC_AUD[String(b.audience)] ? String(b.audience) : "all";
+    const { data, error } = await db.from("documents").insert({ title, note: String(b.note ?? "").trim().slice(0, 300) || null, path, size: Number(b.size) || null, audience, created_by: me.user.id }).select("id").single();
+    if (error) return jsonAuth(req, { error: "Couldn't save the document." }, 500);
+    return jsonAuth(req, { ok: true, id: data.id });
+  }
+  if (b.action === "delete") {
+    const { data: d } = await db.from("documents").select("id, path").eq("id", String(b.id ?? "")).maybeSingle();
+    if (!d) return jsonAuth(req, { error: "Document not found." }, 404);
+    await db.storage.from("documents").remove([d.path]);
+    await db.from("documents").delete().eq("id", d.id);
+    return jsonAuth(req, { ok: true });
+  }
+  return jsonAuth(req, { error: "Unknown action." }, 400);
+}
+
 // POST {}  Delivery crews the sales team can assign (active delivery logins).
 async function route_delivery_teams(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
@@ -4502,7 +4552,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,

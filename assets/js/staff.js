@@ -348,7 +348,7 @@
     if (h === 'home') { show('home'); roomCounts(); }
     else if (h === 'adsroom') { show('adsroom'); }
     else if (h === 'deliveries') { show('deliveries'); loadDeliveries(); }
-    else if (h === 'resources') { show('resources'); }
+    else if (h === 'resources') { show('resources'); loadDocs(); }
     else if (h === 'service') { show('service'); loadService(); }
     else if (h === 'team') { show('team'); loadTeam(); loadQb(); }
     else if (h === 'products') { show('products'); loadProducts(); }
@@ -1779,6 +1779,43 @@
       '<div class="formactions"><button class="btn btn-line" type="button" data-dsave>Save</button>' + (done ? '' : '<button class="btn btn-gold" type="button" data-ddeliver>Mark delivered</button>') + '<p class="formmsg" data-dmsg role="status" aria-live="polite"></p></div>' +
       '</article>';
   }
+  // ---- Documents room uploads (Dec 10, 2026, Shaun) ----
+  function docSize(n) { return n ? (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB') : ''; }
+  function loadDocs() {
+    var list = $('#docList');
+    AZ.api('docs-list', {}).then(function (r) {
+      $('#docAdd').hidden = !r.admin;
+      list.innerHTML = (r.docs || []).map(function (d) {
+        var fname = d.title.replace(/[\\/:*?"<>|]+/g, '') + '.pdf';
+        return '<article class="card res docres"><div class="docicon" aria-hidden="true">PDF</div><h2>' + AZ.esc(d.title) + '</h2>' +
+          '<p class="muted">' + AZ.esc(d.note || '') + '</p><p class="muted small">' + AZ.esc([d.who, docSize(d.size), AZ.dayLabel(String(d.created_at).slice(0, 10))].filter(Boolean).join(' · ')) + '</p>' +
+          '<div class="formactions"><a class="btn btn-gold" href="' + AZ.esc(d.url) + '" download="' + AZ.esc(fname) + '">Download</a><a class="btn btn-line" href="' + AZ.esc(d.url) + '" target="_blank" rel="noopener">Open</a>' +
+          (r.admin ? '<button class="textbtn" type="button" data-docdel="' + d.id + '">Remove</button>' : '') + '</div></article>';
+      }).join('');
+    }).catch(function () { list.innerHTML = ''; });
+  }
+  $('#docList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-docdel]'); if (!b) return;
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to remove'; return; }
+    AZ.api('docs-manage', { action: 'delete', id: b.dataset.docdel }).then(function () { AZ.toast('Removed'); loadDocs(); }).catch(function (err) { AZ.toast(err.message); });
+  });
+  $('#docForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, m = f.querySelector('.formmsg'), btn = f.querySelector('button'), file = f.file.files[0];
+    if (!file) { m.textContent = 'Choose a PDF.'; return; }
+    if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { m.textContent = 'It needs to be a PDF.'; return; }
+    if (file.size > 50 * 1048576) { m.textContent = 'That PDF is over 50 MB.'; return; }
+    var title = f.title.value.trim() || file.name.replace(/\.pdf$/i, '');
+    btn.disabled = true; m.textContent = 'Uploading...';
+    AZ.api('docs-manage', { action: 'start', name: file.name }).then(function (r) {
+      return AZ.sb.storage.from('documents').uploadToSignedUrl(r.path, r.token, file, { contentType: 'application/pdf' }).then(function (u) {
+        if (u.error) throw new Error('The upload didn’t finish. Please try again.');
+        return AZ.api('docs-manage', { action: 'add', path: r.path, title: title, note: f.note.value, audience: f.audience.value, size: file.size });
+      });
+    }).then(function () { f.reset(); m.textContent = ''; AZ.toast('Added to Documents'); loadDocs(); })
+      .catch(function (err) { m.textContent = err.message; })
+      .finally(function () { btn.disabled = false; });
+  });
   // ---- Access for the delivery crew (Dec 10, 2026, Shaun) ----
   // What we learn at the in-home consultation, so the crew knows what they're walking into: notes, labelled photos,
   // wiring and whether a crane is needed. It belongs to the customer, so it can be filled in before there's a sale

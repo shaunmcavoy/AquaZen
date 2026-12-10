@@ -26,7 +26,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "src", "docs")
 OUT = os.path.join(ROOT, "assets", "docs")
 DOCS = {"pre-delivery.html": "aquazen-pre-delivery-guide.pdf", "owners-manual.html": "aquazen-owners-manual.pdf",
-        "aquasolus-book.html": "aquazen-aquasolus-book.pdf", "handbook-delivery.html": "aquazen-handbook-delivery.pdf"}
+        "aquasolus-book.html": "aquazen-aquasolus-book.pdf", "handbook-delivery.html": "aquazen-handbook-delivery.pdf", "handbook-crew.html": "aquazen-delivery-crew-guide.pdf"}
 TUBS = json.load(open(os.path.join(ROOT, "src", "tubs.json")))
 
 # On its side on our dolly the tub is about 20 cm taller than its longest side, and we
