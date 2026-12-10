@@ -462,8 +462,8 @@ async function route_sale_progress(req: Request): Promise<Response> {
         html: emailShell({ preheader: "Your delivery day is booked. Here's how to get ready.", body:
           `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Your ${escapeHtml(productWhat(sale))} is booked for delivery on <b>${escapeHtml(day)}</b>. I'll confirm the time with you the day before.</p>
 ${h("Before we arrive")}
-<p>Please make sure the base is finished and level and the path from the street is clear. That's what lets us set your ${productNoun(sale)} in place without a hitch. If it's already wired, we'll fill it and get it heating the same day. If our electrician is wiring it after delivery, it gets filled once it's connected. The checklist on page 7 of your <a href="${SITE_URL}/assets/docs/aquazen-pre-delivery-guide.pdf">pre-delivery guide</a> covers everything.</p>
-${Number(sale.balance) > 0 && !sale.balance_paid_at ? `<p>Your balance of ${money(sale.balance)} is due two weeks before delivery, so delivery day is only about getting you soaking.</p>` : ""}
+<p>Please make sure the base is finished and level and the path from the street is clear. That's what lets us set your ${productNoun(sale)} in place without a hitch. Our delivery team sets it in place; they don't connect or fill it. After delivery, the electrician connects it, then you fill it and start it up. The water takes about 8 to 12 hours to heat, so your first soak is usually the next day. The checklist on page 7 of your <a href="${SITE_URL}/assets/docs/aquazen-pre-delivery-guide.pdf">pre-delivery guide</a> covers everything.</p>
+${Number(sale.balance) > 0 && !sale.balance_paid_at ? `<p>Your balance of ${money(sale.balance)} is due two weeks before delivery, so delivery day is simple, with nothing to sort out at the door.</p>` : ""}
 <p style="color:${MUTED}">Need to change the day? Call or text me at 236-304-4424.</p><p>Shaun</p>` }),
       });
       await logEvent(sale.id, "delivery_emailed", me!.user.id, { to: c.email });
@@ -806,7 +806,7 @@ async function route_qb_balance_invoice(req: Request): Promise<Response> {
       from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Your balance, then your Zen is on its way (agreement #${sale.number})`,
       html: emailShell({ preheader: "Pay your balance securely online before delivery.", body:
         `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p>
-<p>Your ${escapeHtml(productWhat(sale))} is getting close. Your remaining balance is <b>${money(sale.balance)}</b>. Paying it two weeks before delivery means delivery day is only about getting you soaking, with nothing to sort out at the door.</p>
+<p>Your ${escapeHtml(productWhat(sale))} is getting close. Your remaining balance is <b>${money(sale.balance)}</b>. Paying it two weeks before delivery means delivery day is simple, with nothing to sort out at the door.</p>
 ${sale.delivery_window ? `<p>Your delivery window: <b>${escapeHtml(windowLabel(sale.delivery_window))}</b>.</p>` : ""}
 <p>You can pay securely online ${p.how} through QuickBooks:</p>${button(r.link, "Pay my balance")}
 <p style="color:${MUTED}">Questions? Call or text me at 236-304-4424.</p><p>Shaun</p>` }),
@@ -1099,7 +1099,7 @@ async function route_pay_link(req: Request): Promise<Response> {
     const c = sale.customers;
     const body = due.kind === "deposit"
       ? payWhy(sale, link)
-      : `<p>Your ${escapeHtml(productWhat(sale))} is getting close. Your remaining balance is <b>${money(sale.balance)}</b>. Paying it two weeks before delivery means delivery day is only about getting you soaking, with nothing to sort out at the door.</p>
+      : `<p>Your ${escapeHtml(productWhat(sale))} is getting close. Your remaining balance is <b>${money(sale.balance)}</b>. Paying it two weeks before delivery means delivery day is simple, with nothing to sort out at the door.</p>
 ${sale.delivery_window ? `<p>Your delivery window: <b>${escapeHtml(windowLabel(sale.delivery_window))}</b>.</p>` : ""}
 <p>You can pay securely online by card, right from your phone or computer:</p>${button(link, "Pay my balance")}`;
     await sendEmail({
@@ -1281,8 +1281,10 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the sale")}` }),
       const link = await loginLink(c.email, "/portal/");
       await sendEmail({
         from: FROM, to: c.email, reply_to: REPLY_TO, subject: "Your Zen is home. Welcome to Zen Time.",
-        html: emailShell({ preheader: "Your hot tub is in. Your serial number and photos are on file.", body:
-          `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Your ${escapeHtml(productWhat(sale))} is in and your Zen Time starts tonight. Thank you for trusting us with it.</p>
+        html: emailShell({ preheader: "Your hot tub is in place. Here are your next steps.", body:
+          `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Your ${escapeHtml(productWhat(sale))} is in place. Thank you for trusting us with it.</p>
+${h("Your next steps")}
+<p>Once the electrician has connected it, fill it from your garden hose and start it up. Page 4 of your <a href="${SITE_URL}/assets/docs/aquazen-owners-manual.pdf">owner's manual</a> walks you through it. The water takes about 8 to 12 hours to heat, and then your Zen Time begins.</p>
 ${h("Your warranty details are on file")}
 <p>Our delivery team recorded your serial number${("serial_number" in patch ? patch.serial_number : sale.serial_number) ? ` (<b>${escapeHtml(String("serial_number" in patch ? patch.serial_number : sale.serial_number))}</b>)` : ""} and took photos of your ${productNoun(sale)} in place. They're saved in your portal, so if you ever need warranty work you won't have to go looking for anything.</p>
 ${h("Everything in one place")}
@@ -2541,7 +2543,7 @@ ${row("Electrical", c.access_wiring ? WIRING[c.access_wiring] ?? "" : "")}${row(
 // or the sales team takes them at the in-home consultation. We don't carry hot tubs up or down staircases.
 const ACCESS_SLOTS: Record<string, string> = { parking: "Where the truck and trailer park, to the gate", gate: "Gate access", corners: "Tight corners", obstacles: "Anything in the way", spot: "Where it's going", steps: "Steps on the way", panel: "Electrical panel", gfci: "GFCI disconnect", extra: "More" };
 const ACCESS_NEEDED = ["parking", "gate", "spot", "panel"];
-const WIRING: Record<string, string> = { wired: "Already wired: fill it and start it", after: "Our electrician wires it after delivery: set it in place", unknown: "Not sure yet" };
+const WIRING: Record<string, string> = { wired: "Circuit is ready: the electrician connects it after delivery", after: "Our electrician runs the circuit and connects it after delivery", unknown: "Not sure yet" };
 const accessSlotOf = (path: string) => { const m = /access-\d+-([a-z]+?)(?:-\d+)?\.(?:jpg|png)$/.exec(path); return m && ACCESS_SLOTS[m[1]] ? m[1] : "extra"; };
 const accessItems = async (paths: string[], secs = 3600) => {
   if (!paths?.length) return [];
@@ -2734,7 +2736,7 @@ async function sendBalanceEmail(sale: any, second = false) {
     from: FROM, to: c.email, reply_to: REPLY_TO,
     subject: second ? `A friendly reminder: your balance, then your Zen is on its way (agreement #${sale.number})` : `Your balance, then your Zen is on its way (agreement #${sale.number})`,
     html: emailShell({ preheader: "Pay your balance securely online before delivery.", body:
-      `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>${second ? "Just a friendly reminder: your" : "Your"} ${escapeHtml(productWhat(sale))} is getting close${day ? `, with delivery booked for <b>${escapeHtml(day)}</b>` : ""}. Your remaining balance is <b>${money(sale.balance)}</b>. Paying it before delivery means delivery day is only about getting you soaking, with nothing to sort out at the door.</p>
+      `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>${second ? "Just a friendly reminder: your" : "Your"} ${escapeHtml(productWhat(sale))} is getting close${day ? `, with delivery booked for <b>${escapeHtml(day)}</b>` : ""}. Your remaining balance is <b>${money(sale.balance)}</b>. Paying it before delivery means delivery day is simple, with nothing to sort out at the door.</p>
 <p>You can pay securely online by card, right from your phone or computer:</p>${button(link, "Pay my balance")}
 <p style="color:${MUTED}">Questions? Call or text me at 236-304-4424.</p><p>Shaun</p>` }),
   });
@@ -2996,7 +2998,7 @@ async function route_review_requests(req: Request): Promise<Response> {
         html: emailShell({ preheader: "Thank you for trusting us with your Zen. How did our delivery team do?", body:
           `<p>Hi ${escapeHtml(first)},</p>
 <p>Thank you. Truly. Choosing your hot tub is the first step of your Zen, and you trusted us with it. That means a lot to Tovi and me, and to the whole team that brought your ${escapeHtml(productNoun(sale))} home today.</p>
-<p>Tonight is your first evening. Warm water, a deep breath, and nowhere else to be. We hope it's the first of many.</p>
+<p>Your first evening is close: once it's connected, filled and hot, it's warm water, a deep breath, and nowhere else to be. We hope it's the first of many.</p>
 ${h("How did our delivery team do?")}
 <p>Our delivery team works hard to make delivery day easy, and the best way we can thank them is to tell them how they did. Tap a star to rate them. It takes about 30 seconds, and it goes straight to Tovi and me.</p>
 <p style="text-align:center;margin:18px 0 8px">${starRow}</p>

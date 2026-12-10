@@ -1822,7 +1822,7 @@
   // (on the customer page) and every sale of theirs shows the same notes. The crew sees it on their card and in Noah's emails.
   // The same eight the customer is asked for in their account (Dec 10, 2026, Shaun). We don't carry hot tubs up or down staircases.
   var ACCESS_SLOTS = [['parking', 'Truck and trailer to the gate'], ['gate', 'Gate access'], ['corners', 'Tight corners'], ['obstacles', 'Anything in the way'], ['spot', 'Where it\'s going'], ['steps', 'Steps on the way'], ['panel', 'Electrical panel'], ['gfci', 'GFCI disconnect']];
-  var WIRING = { wired: 'Already wired: fill it and start it', after: 'Our electrician wires it after delivery: set it in place', unknown: 'Not sure yet' };
+  var WIRING = { wired: 'Circuit is ready: the electrician connects it after delivery', after: 'Our electrician runs the circuit and connects it after delivery', unknown: 'Not sure yet' };
   function aslotHtml(k, label, item) {
     return '<div class="dslot' + (item ? ' has' : '') + '" data-aslot="' + k + '">' +
       '<div class="dslot-img">' + (item ? '<a href="' + AZ.esc(item.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(item.url) + '" alt="' + label + '"></a>' : '<span>' + label + '</span>') + '</div>' +

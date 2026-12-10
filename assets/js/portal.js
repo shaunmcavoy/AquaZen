@@ -176,7 +176,7 @@
         '</div>' +
         '<h3>Where things stand</h3><ol class="steps-v">' + steps + '</ol>' +
         (s.delivery_window || s.delivery_date ? '<h3>Delivery</h3><dl class="kv">' + dl('You asked for', AZ.windowLabel(s.delivery_window)) + dl('Booked for', AZ.dayLabel(s.delivery_date)) + '</dl>' : '') +
-        (Number(s.balance) > 0 && !s.balance_paid_at && s.pay_token && s.balance_method === 'before_delivery' && s.status !== 'signed' ? '<h3>Your balance</h3><p class="muted">Your remaining balance of ' + AZ.money(s.balance) + ' is due two weeks before delivery, so delivery day is only about getting you soaking.</p><div class="formactions"><a class="btn btn-gold" href="/pay/?t=' + AZ.esc(s.pay_token) + '">Pay my balance</a></div>' : '') +
+        (Number(s.balance) > 0 && !s.balance_paid_at && s.pay_token && s.balance_method === 'before_delivery' && s.status !== 'signed' ? '<h3>Your balance</h3><p class="muted">Your remaining balance of ' + AZ.money(s.balance) + ' is due two weeks before delivery, so delivery day is simple, with nothing to sort out at the door.</p><div class="formactions"><a class="btn btn-gold" href="/pay/?t=' + AZ.esc(s.pay_token) + '">Pay my balance</a></div>' : '') +
         (s.status === 'signed' && s.pay_token && !s.deposit_paid_at ? '<h3>Your ' + (s.payment_type === 'full' ? 'payment' : 'deposit') + '</h3><p class="muted">Paying it confirms your order with AquaSolus so your ' + noun + ' can be built and shipped to us.</p><div class="formactions"><a class="btn btn-gold" href="/pay/?t=' + AZ.esc(s.pay_token) + '">Pay now</a></div>' : '') +
         (s.status !== 'delivered' && !isSauna ? '<div class="ready" data-ready="' + s.id + '"></div>' : '') +
         '<div data-details="' + s.id + '"></div>' +
