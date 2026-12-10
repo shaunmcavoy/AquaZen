@@ -794,4 +794,5 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 
 /* Documents uploads (Dec 10, 2026) */
 .docadd{margin-bottom:18px}
-.docres .docicon{width:100%;aspect-ratio:3/2;border-radius:12px;margin-bottom:4px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:28px;letter-spacing:.04em;color:#f5f5f7;background:linear-gradient(to bottom,#000 0 70%,#c93533 70% 75%,#f78800 75% 80%,#f0bf33 80% 85%,#c5cf99 85% 90%,#6eaa8f 90% 95%,#347c6e 95% 100%)}
+.res .docicon{width:100%;aspect-ratio:3/2;border-radius:12px;margin-bottom:4px;display:flex;align-items:center;justify-content:center;padding:0 20px 14%;box-sizing:border-box;text-align:center;font-weight:700;font-size:21px;line-height:1.15;letter-spacing:-.01em;color:#f5f5f7;background:linear-gradient(to bottom,#000 0 76%,#c93533 76% 80%,#f78800 80% 84%,#f0bf33 84% 88%,#c5cf99 88% 92%,#6eaa8f 92% 96%,#347c6e 96% 100%)}
+.res .docicon span{display:block}

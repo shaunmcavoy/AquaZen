@@ -1787,7 +1787,7 @@
       $('#docAdd').hidden = !r.admin;
       list.innerHTML = (r.docs || []).map(function (d) {
         var fname = d.title.replace(/[\\/:*?"<>|]+/g, '') + '.pdf';
-        return '<article class="card res docres"><div class="docicon" aria-hidden="true">PDF</div><h2>' + AZ.esc(d.title) + '</h2>' +
+        return '<article class="card res docres"><div class="docicon" aria-hidden="true"><span>' + AZ.esc(d.title) + '</span></div><h2>' + AZ.esc(d.title) + '</h2>' +
           '<p class="muted">' + AZ.esc(d.note || '') + '</p><p class="muted small">' + AZ.esc([d.who, docSize(d.size), AZ.dayLabel(String(d.created_at).slice(0, 10))].filter(Boolean).join(' · ')) + '</p>' +
           '<div class="formactions"><a class="btn btn-gold" href="' + AZ.esc(d.url) + '" download="' + AZ.esc(fname) + '">Download</a><a class="btn btn-line" href="' + AZ.esc(d.url) + '" target="_blank" rel="noopener">Open</a>' +
           (r.admin ? '<button class="textbtn" type="button" data-docdel="' + d.id + '">Remove</button>' : '') + '</div></article>';
