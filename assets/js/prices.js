@@ -17,6 +17,23 @@
           (save ? '<span class="zp-save">You save ' + fmt(save) + '</span>' : '');
         el.hidden = false;
       });
+      addOffer(by);
     })
     .catch(function () {});
+
+  /* Model pages: add the Zen price to the Product structured data, so Google can show the
+     price in search (Search Console flags a Product with no "offers"). Same price as on the page. */
+  function addOffer(by) {
+    var m = location.pathname.match(/^\/hot-tubs\/(series-[a-z]+)\/([a-z0-9-]+)\/?$/); if (!m) return;
+    var p = by['hot_tub:' + m[2]]; if (!p || !p.zen_price) return;
+    Array.prototype.forEach.call(document.querySelectorAll('script[type="application/ld+json"]'), function (s) {
+      var d; try { d = JSON.parse(s.textContent); } catch (e) { return; }
+      if (!d || d['@type'] !== 'Product' || d.offers) return;
+      d.offers = { '@type': 'Offer', url: location.origin + location.pathname, priceCurrency: 'CAD',
+        price: String(Math.round(p.zen_price)), itemCondition: 'https://schema.org/NewCondition',
+        availability: m[1] === 'series-one' ? 'https://schema.org/BackOrder' : 'https://schema.org/InStock',
+        seller: { '@type': 'Organization', name: 'AquaZen' } };
+      s.textContent = JSON.stringify(d);
+    });
+  }
 })();
