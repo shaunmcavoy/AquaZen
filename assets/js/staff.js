@@ -1774,11 +1774,7 @@
     var card = b.closest('[data-deliv]'), id = card.dataset.deliv, s = delivById(id), m = card.querySelector('[data-dmsg]'), deliver = b.hasAttribute('data-ddeliver');
     var serial = card.querySelector('[data-dserial]').value.trim();
     if (deliver && !serial) { m.textContent = 'Add the serial number first. It’s on the label in the equipment bay.'; return; }
-    if (deliver) {
-      var have = (s.photos || []).map(function (p) { return p.slot; });
-      var missing = MODES[modeOf(s)].need.filter(function (k) { return have.indexOf(k) < 0; });
-      if (missing.length) { m.textContent = 'Take ' + missing.map(function (k) { return SLOT_LABEL[k]; }).join(', ') + ' first.'; return; }
-    }
+    // Photos are asked for, not required (Shaun, Dec 9, 2026): the crew can mark it delivered without every one.
     $$('button', card).forEach(function (x) { x.disabled = true; });
     m.textContent = 'Saving...';
     AZ.api('delivery-record', { sale_id: id, serial_number: serial, notes: card.querySelector('[data-dnotes]').value, photos: [], delivered: deliver })
