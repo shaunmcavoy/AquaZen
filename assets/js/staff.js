@@ -1885,7 +1885,7 @@
     AZ.api('docs-list', {}).then(function (r) {
       $('#docAdd').dataset.admin = r.admin ? '1' : ''; $('#docAdd').hidden = !r.admin || !$('#imgLib').hidden;
       $('#imgFolder').hidden = me.profile.role === 'delivery' || !IMGS.length;
-      $('#commCard').hidden = me.profile.role === 'delivery';
+      $('#commSheet').hidden = me.profile.role === 'delivery';
       list.innerHTML = (r.docs || []).map(function (d) {
         var fname = d.title.replace(/[\\/:*?"<>|]+/g, '') + '.pdf';
         return '<article class="card res docres"><div class="docicon" aria-hidden="true"><span>' + AZ.esc(d.title) + '</span></div><h2>' + AZ.esc(d.title) + '</h2>' +
@@ -1943,9 +1943,9 @@
     }
   });
   // Commission sheet (Dec 10, 2026, Shaun): built on the server from today's Products, so it's never stale or public.
-  $('#commCard').addEventListener('click', function (e) {
+  $('#commSheet').addEventListener('click', function (e) {
     var b = e.target.closest('[data-comm]'); if (!b) return;
-    var msg = $('#commCard .formmsg'), open = b.dataset.comm === 'open', win = open ? window.open('', '_blank') : null;
+    var msg = $('#commSheet .formmsg'), open = b.dataset.comm === 'open', win = open ? window.open('', '_blank') : null;
     b.disabled = true; msg.textContent = 'Building it from today’s prices...';
     AZ.api('commission-sheet', {}).then(function (r) {
       var bin = atob(r.pdf), arr = new Uint8Array(bin.length);
