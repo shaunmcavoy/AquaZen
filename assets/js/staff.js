@@ -348,7 +348,7 @@
     if (h === 'home') { show('home'); roomCounts(); }
     else if (h === 'adsroom') { show('adsroom'); }
     else if (h === 'deliveries') { show('deliveries'); loadDeliveries(); }
-    else if (h === 'resources') { show('resources'); loadDocs(); }
+    else if (h === 'resources') { show('resources'); imgOpen(false); loadDocs(); }
     else if (h === 'service') { show('service'); loadService(); }
     else if (h === 'team') { show('team'); loadTeam(); loadQb(); }
     else if (h === 'products') { show('products'); loadProducts(); }
@@ -1784,7 +1784,8 @@
   function loadDocs() {
     var list = $('#docList');
     AZ.api('docs-list', {}).then(function (r) {
-      $('#docAdd').hidden = !r.admin;
+      $('#docAdd').dataset.admin = r.admin ? '1' : ''; $('#docAdd').hidden = !r.admin || !$('#imgLib').hidden;
+      $('#imgFolder').hidden = me.profile.role === 'delivery' || !IMGS.length;
       list.innerHTML = (r.docs || []).map(function (d) {
         var fname = d.title.replace(/[\\/:*?"<>|]+/g, '') + '.pdf';
         return '<article class="card res docres"><div class="docicon" aria-hidden="true"><span>' + AZ.esc(d.title) + '</span></div><h2>' + AZ.esc(d.title) + '</h2>' +
@@ -1796,6 +1797,51 @@
       }).join('');
     }).catch(function () { list.innerHTML = ''; });
   }
+  // ---- Images folder (Dec 10, 2026, Shaun): AquaSolus photos salespeople can download or share with customers ----
+  var IMGS = window.AZ_IMGS || [], imgGroup = IMGS.length ? IMGS[0].k : '', imgCol = {};
+  function imgName(f) { return f.split('/').pop(); }
+  function imgOpen(on) {
+    $('#imgLib').hidden = !on; $('#docMain').hidden = on; $('#docAdd').hidden = on || !$('#docAdd').dataset.admin;
+    if (on) { renderImgs(); window.scrollTo(0, 0); }
+  }
+  function renderImgs() {
+    $('#imgChips').innerHTML = IMGS.map(function (g) { return '<button class="chip" type="button" data-imgg="' + g.k + '" aria-pressed="' + (g.k === imgGroup) + '">' + AZ.esc(g.n) + '</button>'; }).join('');
+    var g = IMGS.filter(function (x) { return x.k === imgGroup; })[0]; if (!g) return;
+    $('#imgBody').innerHTML = (g.note ? '<p class="imgnote">' + AZ.esc(g.note) + '</p>' : '') + g.items.map(function (it) {
+      var ci = Math.min(imgCol[it.k] || 0, it.cols.length - 1), col = it.cols[ci];
+      return '<section class="imgset"><div class="imgsethead"><h3>' + (it.k === 'lifestyle' ? '' : AZ.esc(it.n)) + '</h3>' +
+        (it.cols.length > 1 ? '<div class="seg" role="group" aria-label="Shell colour">' + it.cols.map(function (c, i) { return '<button type="button" class="' + (i === ci ? 'on' : '') + '" data-imgc="' + it.k + ':' + i + '">' + AZ.esc(c.c) + '</button>'; }).join('') + '</div>' : '') +
+        '<button class="btn btn-line btn-sm" type="button" data-imgall="' + it.k + '">Share all ' + col.p.length + '</button></div>' +
+        '<div class="imggrid">' + col.p.map(function (p) {
+          return '<figure class="imgcard"><a href="' + p.f + '" target="_blank" rel="noopener"><img src="' + p.t + '" alt="' + AZ.esc(it.n + (col.c ? ', ' + col.c : '') + (p.top ? ', from above' : '')) + '" loading="lazy"></a>' +
+            '<figcaption><button class="textbtn" type="button" data-imgshare="' + p.f + '">Share</button><a class="textbtn" href="' + p.f + '" download="' + imgName(p.f) + '">Download</a></figcaption></figure>';
+        }).join('') + '</div></section>';
+    }).join('');
+  }
+  function imgFiles(urls) {
+    return Promise.all(urls.map(function (u) { return fetch(u).then(function (r) { return r.blob(); }).then(function (b) { return new File([b], imgName(u), { type: 'image/jpeg' }); }); }));
+  }
+  function imgShare(urls, btn) {
+    var label = btn.textContent; btn.disabled = true; btn.textContent = 'Getting ready...';
+    imgFiles(urls).then(function (files) {
+      if (navigator.canShare && navigator.canShare({ files: files })) return navigator.share({ files: files }).catch(function () {});
+      files.forEach(function (f) { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); });
+      AZ.toast(files.length > 1 ? 'Downloading ' + files.length + ' photos' : 'Downloading');
+    }).catch(function () { AZ.toast('That didn’t work. Try Download instead.'); })
+      .finally(function () { btn.disabled = false; btn.textContent = label; });
+  }
+  $('#imgOpen').addEventListener('click', function () { imgOpen(true); });
+  $('#imgBack').addEventListener('click', function () { imgOpen(false); });
+  $('#imgLib').addEventListener('click', function (e) {
+    var b;
+    if ((b = e.target.closest('[data-imgg]'))) { imgGroup = b.dataset.imgg; renderImgs(); return; }
+    if ((b = e.target.closest('[data-imgc]'))) { var p = b.dataset.imgc.split(':'); imgCol[p[0]] = +p[1]; renderImgs(); return; }
+    if ((b = e.target.closest('[data-imgshare]'))) { imgShare([b.dataset.imgshare], b); return; }
+    if ((b = e.target.closest('[data-imgall]'))) {
+      var sec = b.closest('.imgset');
+      imgShare([].map.call(sec.querySelectorAll('[data-imgshare]'), function (x) { return x.dataset.imgshare; }), b);
+    }
+  });
   $('#docList').addEventListener('change', function (e) {
     var sel = e.target.closest('[data-docaud]'); if (!sel) return;
     sel.disabled = true;

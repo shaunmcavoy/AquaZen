@@ -385,6 +385,21 @@
           <label class="span2">PDF<input type="file" name="file" accept="application/pdf,.pdf"></label></div>
           <div class="formactions"><button class="btn btn-gold" type="submit">Upload</button><p class="formmsg" role="status" aria-live="polite"></p></div></form>
       </div>
+      <div id="imgLib" hidden>
+        <div class="imghead"><button class="btn btn-line btn-sm" type="button" id="imgBack">&larr; Documents</button><h2>Images</h2></div>
+        <p class="muted small">AquaSolus photos to send customers. Tap a photo to see it full size. On a phone, Share sends it straight to a text, email or Messenger; Download saves it.</p>
+        <div class="chips" id="imgChips" role="group" aria-label="Show"></div>
+        <div id="imgBody"></div>
+      </div>
+      <div id="docMain">
+      <div class="resgrid" id="imgFolder" hidden style="margin-bottom:18px">
+        <button type="button" class="card res imgfolder" id="imgOpen">
+          <div class="docicon" aria-hidden="true"><span>Images</span></div>
+          <h2>Images</h2>
+          <p class="muted">Every hot tub in both shell colours, the swim spas and lifestyle shots. Download or share them with customers.</p>
+          <span class="btn btn-gold">Open the folder</span>
+        </button>
+      </div>
       <div class="resgrid" id="docList" style="margin-bottom:18px"></div>
       <p class="muted small">Our sales book and the guides every customer gets. The guides are attached to the congratulations email automatically when a deal is signed, and they're in every customer's portal. Download a copy to print, text or email whenever it helps.</p>
       <div class="resgrid">
@@ -418,6 +433,7 @@
           <p class="muted">Water care, filters, control panels and safe soaking. For new owners after delivery, or anyone asking how easy care really is.</p>
           <div class="formactions"><a class="btn btn-gold" href="/assets/docs/aquazen-owners-manual.pdf" download="AquaZen Owner's Manual.pdf">Download</a><a class="btn btn-line" href="/assets/docs/aquazen-owners-manual.pdf" target="_blank" rel="noopener">Open</a></div>
         </article>
+      </div>
       </div>
     </div>
 

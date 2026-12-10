@@ -799,3 +799,18 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 
 .docwho{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;margin-top:10px}
 .docwho select{font:inherit;font-weight:400;padding:8px 10px;border-radius:10px;border:1px solid #d2d2d7;background:#fff}
+/* Images folder in Documents (Dec 10, 2026) */
+.imgfolder{text-align:left;font:inherit;color:inherit;cursor:pointer;border:0}
+.imgfolder .btn{align-self:flex-start}
+.imghead{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.imghead h2{margin:0}
+#imgChips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+.imgnote{background:#fff7d6;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:.92rem}
+.imgset{margin-bottom:28px}
+.imgsethead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+.imgsethead h3{margin:0;margin-right:auto;font-size:1.2rem}
+.imggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.imgcard{margin:0;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.imgcard img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#fff}
+.imgcard figcaption{display:flex;justify-content:space-between;padding:6px 10px 8px;font-size:.86rem}
+@media (max-width:600px){.imggrid{grid-template-columns:repeat(2,1fr)}}

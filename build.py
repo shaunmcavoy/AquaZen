@@ -637,6 +637,61 @@ def build_mpkit():
     return kit
 
 
+def build_imglib():
+    """Image library for the sales team (Documents > Images, Dec 10, 2026, Shaun): every hot tub's AquaSolus studio photos
+    in each shell colour, swim spas and lifestyle shots, as JPGs a phone can save or share (assets/img/lib/, thumbs in t/).
+    Served by GitHub Pages like the rest of the site, so it uses no Supabase storage."""
+    from PIL import Image
+    out = os.path.join(ROOT, "assets/img/lib")
+    os.makedirs(os.path.join(out, "t"), exist_ok=True)
+    def jpg(src, name):
+        dst, th = os.path.join(out, name + ".jpg"), os.path.join(out, "t", name + ".jpg")
+        if not os.path.exists(src):
+            return None
+        if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+            im = Image.open(src).convert("RGB")
+            im.thumbnail((2000, 2000))
+            im.save(dst, "JPEG", quality=85, optimize=True)
+            im.thumbnail((420, 420))
+            im.save(th, "JPEG", quality=78, optimize=True)
+        return {"f": "/assets/img/lib/" + name + ".jpg", "t": "/assets/img/lib/t/" + name + ".jpg"}
+    def shots(slug, names, colour):
+        res = []
+        for i, ph in enumerate([p for p in names if "-site-" not in p], 1):
+            r = jpg(os.path.join(ROOT, "assets/img/models", ph + ".webp"), f"{slug}-{colour}-{i}")
+            if r:
+                r["top"] = ph.endswith("-overhead")
+                res.append(r)
+        return res
+    groups = []
+    for se in SERIES:
+        items = []
+        for k in se["models"]:
+            m = MODELS[k]
+            cols = [{"c": "Sterling Silver", "p": shots(k, m["photos"], "sterling-silver")}]
+            if m.get("photos_od"):
+                cols.append({"c": "Odyssey", "p": shots(k, m["photos_od"], "odyssey")})
+            items.append({"k": k, "n": m["name"], "cols": [c for c in cols if c["p"]]})
+        groups.append({"k": se["slug"], "n": se["name"], "items": items})
+    swim = []
+    for k in DATA["swimspas"]["models"]:
+        p = shots(k, SWIM[k]["photos"], "photo")
+        if p:
+            swim.append({"k": k, "n": SWIM[k]["name"], "cols": [{"c": "", "p": p}]})
+    if swim:
+        groups.append({"k": "swim", "n": "Swim spas", "items": swim})
+    life = []
+    lsdir = os.path.join(ROOT, "assets/img/lifestyle")
+    for f in sorted(os.listdir(lsdir)):
+        if f.endswith(".jpg"):
+            r = jpg(os.path.join(lsdir, f), "lifestyle-" + f[:-4])
+            if r:
+                life.append(r)
+    groups.append({"k": "lifestyle", "n": "Lifestyle", "note": "AquaSolus brand photos. The people and backyards aren't our customers or local installs, so never say they are.",
+                   "items": [{"k": "lifestyle", "n": "Lifestyle", "cols": [{"c": "", "p": life}]}]})
+    return groups
+
+
 def build_app():
     """Back office pages: sign-in, staff portal, online signing and customer portal. Not indexed by search engines."""
     def img_for(photos, fallback):
@@ -659,7 +714,7 @@ def build_app():
         "mini_pool": {"label": "Mini pool", "make": "AquaSolus", "groups": []},
     }
     data = f"<script>window.AZ_TUBS={json.dumps(tubs)};window.AZ_PRODUCTS={json.dumps(products)};</script>\n"
-    mpdata = f"<script>window.AZ_MP={json.dumps(build_mpkit())};</script>\n"
+    mpdata = f"<script>window.AZ_MP={json.dumps(build_mpkit())};window.AZ_IMGS={json.dumps(build_imglib())};</script>\n"
     for slug, title, js in [("login", "Sign in", "login"), ("staff", "Staff portal", "staff"), ("sign", "Sign your agreement", "sign"), ("portal", "Your portal", "portal"), ("pay", "Secure payment", "pay"), ("review", "Rate your delivery", "review")]:
         body = open(os.path.join(ROOT, "src", "app", slug + ".html")).read()
         write(f"{slug}/index.html", f"""<!doctype html>
