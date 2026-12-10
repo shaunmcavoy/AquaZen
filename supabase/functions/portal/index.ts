@@ -3560,6 +3560,29 @@ const okPath = (p: unknown) => typeof p === "string" && /^[0-9a-f-]{36}\/[\w.-]+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // POST {image, video?, caption, facebook, instagram}  Publish an approved ad as a post on the Page and/or Instagram.
+// Admins: put pictures (public https URLs, e.g. aquazen.ca posters) onto the Page as unpublished photos and return
+// their Facebook image URLs, so they can be attached to posts already scheduled in Meta Business Suite.
+async function route_social_images(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await adminOnly(req);
+  if (!me) return jsonAuth(req, { error: "Admins only." }, 403);
+  const b = await req.json().catch(() => ({}));
+  const urls: string[] = (Array.isArray(b.urls) ? b.urls : []).filter((u: unknown) => typeof u === "string" && /^https:\/\/aquazen\.ca\/assets\/img\//.test(u as string)).slice(0, 30);
+  if (!urls.length) return jsonAuth(req, { error: "No pictures." }, 400);
+  const s = await metaSettings();
+  const ptoken = await pageToken();
+  const out: { url: string; src?: string; error?: string }[] = [];
+  for (const url of urls) {
+    try {
+      const r = await graph(`${s.page}/photos`, ptoken, { url, published: false, temporary: true }, "POST");
+      const im = await graph(r.id, ptoken, { fields: "images" });
+      const best = (im.images || []).sort((a: any, c: any) => c.width - a.width)[0];
+      out.push({ url, src: best?.source });
+    } catch (e) { out.push({ url, error: (e as Error).message }); }
+  }
+  return jsonAuth(req, { images: out });
+}
+
 async function route_meta_post(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
   const me = await menuOnly(req, "ads");
@@ -4899,7 +4922,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "drip": route_drip, "drip-unsub": route_drip_unsub, "drip-emails": route_drip_emails, "drip-test": route_drip_test, "invite-accept": route_invite_accept, "password-set": route_password_set, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
