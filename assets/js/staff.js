@@ -1953,9 +1953,14 @@
   // Commission sheet (Dec 10, 2026, Shaun): built on the server from today's Products, so it's never stale or public.
   $('#commSheet').addEventListener('click', function (e) {
     var b = e.target.closest('[data-comm]'); if (!b) return;
-    var msg = $('#commSheet .formmsg'), open = b.dataset.comm === 'open', win = open ? window.open('', '_blank') : null;
+    var msg = $('#commSheet .formmsg'), open = b.dataset.comm === 'open', phone = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent), win = open && !phone ? window.open('', '_blank') : null;
     b.disabled = true; msg.textContent = 'Building it from today’s prices...';
     AZ.api('commission-sheet', {}).then(function (r) {
+      if (r.url) {
+        var to = open ? r.url : (r.download_url || r.url);
+        if (win && !win.closed) win.location = to; else location.href = to;
+        msg.textContent = ''; return;
+      }
       var bin = atob(r.pdf), arr = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([arr], { type: 'application/pdf' }));

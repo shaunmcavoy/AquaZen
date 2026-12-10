@@ -901,7 +901,17 @@ async function route_commission_sheet(req: Request): Promise<Response> {
   const addons = (adds ?? []).map((a) => ({ name: a.name, your_cost: Number(a.cost) + Number(a.pad ?? 0), price: a.sale_price == null ? null : Number(a.sale_price) }));
   const asOf = new Date().toLocaleDateString("en-CA", { timeZone: TZ, month: "long", day: "numeric", year: "numeric" });
   const bytes = await buildCommissionPdf({ tubs, addons, pct, who: me.profile.full_name || me.profile.email, asOf, included: addons.map((a) => a.name) });
-  return jsonAuth(req, { pdf: toBase64(bytes), name: `AquaZen Commission Sheet ${new Date().toISOString().slice(0, 10)}.pdf` });
+  const name = `AquaZen Commission Sheet ${new Date().toISOString().slice(0, 10)}.pdf`;
+  // A real https link (private bucket, signed for 10 minutes) works in every phone browser, including in-app ones
+  // like the Google app, where a PDF built on the page (blob) won't open.
+  const path = `commission/${me.user.id}.pdf`;
+  const up = await db.storage.from("documents").upload(path, bytes, { contentType: "application/pdf", upsert: true });
+  if (up.error) return jsonAuth(req, { pdf: toBase64(bytes), name });
+  const [o, d] = await Promise.all([
+    db.storage.from("documents").createSignedUrl(path, 600),
+    db.storage.from("documents").createSignedUrl(path, 600, { download: name }),
+  ]);
+  return jsonAuth(req, { name, url: o.data?.signedUrl, download_url: d.data?.signedUrl, pdf: o.data?.signedUrl ? undefined : toBase64(bytes) });
 }
 
 // GET  The signed-in person's own access, for "What you can open" on their front hall.
