@@ -1507,3 +1507,6 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .mini-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .mini-grid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:18px;display:block}
 @media (max-width:720px){.mini-grid{grid-template-columns:1fr}.mini-grid img{aspect-ratio:4/3}}
+/* Find my swim spa: the price on the recommendation cards (Dec 10, 2026) */
+.fz-sw-price{margin:4px 0 10px;font-size:15px}
+.fz-sw-price s{color:#86868b;margin-left:6px}

@@ -14,7 +14,46 @@
         { v: 'swim_spa', l: 'A swim spa', d: 'Swim, train and soak in one' },
         { v: 'unsure', l: "I'm not sure yet", d: "That's what we're here for" }
       ] },
-    { id: 'place', full: true, title: 'Where do you picture your new hot tub going?',
+    // Swim spas have their own questions (Shaun, Dec 10, 2026): how they'll use it, how strong a swimmer they are
+    // (river jets or the turbine), a separate hot tub zone or not, the space, and access. Then a recommendation with why.
+    { id: 'sw_use', title: 'How do you plan on using your swim spa?',
+      sub: "This is the big one. It tells us whether you need a long lane, a turbine, or room for the whole family.",
+      type: 'single', showIf: function (a) { return a.kind === 'swim_spa'; }, options: [
+        { v: 'swim', l: 'Exclusively for swimming and exercise' },
+        { v: 'pool', l: 'A year-round swimming pool', d: 'Warm water for the family, every season' },
+        { v: 'pool_ex', l: 'Mostly as a pool, with some exercise' },
+        { v: 'ex_rec', l: 'Mostly for exercise, with some recreation' }
+      ] },
+    { id: 'sw_level', title: 'On a scale of 1 to 10, how strong a swimmer are you compared to the average person?',
+      sub: "Be honest, there's no wrong answer. It tells us whether river jets will be plenty for you, or whether you'd outswim them and want the 9-speed turbine.",
+      type: 'single', showIf: function (a) { return a.kind === 'swim_spa'; }, options: [
+        { v: '1', l: '1', d: 'Just getting started' }, { v: '2', l: '2' }, { v: '3', l: '3' }, { v: '4', l: '4' },
+        { v: '5', l: '5', d: 'About average' }, { v: '6', l: '6' }, { v: '7', l: '7' }, { v: '8', l: '8' }, { v: '9', l: '9' },
+        { v: '10', l: '10', d: 'I swim competitively' }
+      ] },
+    { id: 'sw_zone', title: 'Would you like a separate hot tub zone, at its own temperature?',
+      sub: 'A Dual Zone swim spa keeps the swim lane cooler for exercise and a hot tub zone warm for soaking, side by side.',
+      type: 'single', showIf: function (a) { return a.kind === 'swim_spa'; }, options: [
+        { v: 'yes', l: 'Yes, swim and soak at different temperatures' },
+        { v: 'no', l: 'No, one big space is perfect' },
+        { v: 'unsure', l: 'Not sure yet', d: "We'll explain the difference" }
+      ] },
+    { id: 'sw_space', title: 'How much space do you have for a swim spa?',
+      sub: "Our swim spas are 14 ft or 19 ft long and about 7.5 ft wide. Knowing your space tells us which ones fit, with room to walk around them.",
+      type: 'single', showIf: function (a) { return a.kind === 'swim_spa'; }, options: [
+        { v: '15', l: 'Up to about 15 ft by 9 ft', d: 'The 14 ft models fit' },
+        { v: '20', l: 'About 20 ft by 9 ft or more', d: 'Any of our swim spas fit' },
+        { v: 'unsure', l: 'Not sure yet', d: "We'll measure it together" }
+      ] },
+    { id: 'sw_access', title: 'How would we get it into your yard?',
+      sub: "A swim spa arrives in one piece, so access matters. Knowing now means no surprises on delivery day.",
+      type: 'single', showIf: function (a) { return a.kind === 'swim_spa'; }, options: [
+        { v: 'open', l: 'Wide open', d: 'A driveway, lane or wide gate right to the spot' },
+        { v: 'tight', l: 'Through a side yard or a tight gate' },
+        { v: 'crane', l: 'It might need a crane', d: 'Over the house, a fence or a slope' },
+        { v: 'unsure', l: 'Not sure', d: "We'll look at it together" }
+      ] },
+    { id: 'place', full: true, showIf: function (a) { return a.kind !== 'swim_spa'; }, title: 'Where do you picture your new hot tub going?',
       sub: 'Picture yourself stepping in after a long day. Knowing the spot lets us plan the easiest way to get it there and set it up for you.',
       type: 'single', options: [
         { v: 'deck', l: 'On a deck' },
@@ -25,7 +64,7 @@
       ] },
     { id: 'people', title: 'On average, how many people will be in it at once?',
       sub: 'Think of a normal night, not the biggest party of the year. It helps us find you a tub where everyone has a seat they love.',
-      type: 'single', options: [
+      type: 'single', showIf: function (a) { return a.kind !== 'swim_spa'; }, options: [
         { v: '1-2', l: 'Just me, or the two of us' },
         { v: '3-4', l: 'Three or four' },
         { v: '5+', l: 'Five or more' }
@@ -54,7 +93,7 @@
       ] },
     { id: 'first', full: true, title: 'Will this be your first hot tub?',
       sub: 'Either way is great. It tells us how much to walk you through, so owning it feels easy from day one.',
-      type: 'single', options: [
+      type: 'single', showIf: function (a) { return a.kind !== 'swim_spa'; }, options: [
         { v: 'yes', l: 'Yes, my first one' },
         { v: 'no', l: "No, I've owned one before", d: "We'll make sure this one is better" }
       ] },
@@ -81,7 +120,7 @@
       type: 'single', showIf: function (a) { return !toTubs(a); }, options: [
         { v: 'home', l: 'An in-home consultation', d: "I come to you. We find the best hot tub for you, plan how we'll get it there, and make sure you're ready for delivery day, so there are no surprises." },
         { v: 'phone', l: 'A phone call first', d: "We'll talk it through, and you can book an in-home consultation whenever you're ready." },
-        { v: 'email', l: 'Email me first', d: "I'll email you your two matches and answer your questions, which means you can take your time." }
+        { v: 'email', l: 'Email me first', d: "I'll email you and answer your questions, which means you can take your time." }
       ] },
     { id: 'visit', title: 'Which day suits you for your in-home consultation?',
       sub: "It takes about 30 minutes. Together we'll find the hot tub that fits you best, plan how we'll get it there, and go over what you need ready for delivery day. Pick a day and I'll call to confirm a time.",
@@ -118,6 +157,8 @@
   var fromModel = (function () { try { return (new URLSearchParams(location.search).get('model') || '').replace(/[^a-z-]/g, '').slice(0, 30); } catch (e) { return ''; } })();
   // ?want=mini_pool or ?want=swim_spa (the Mini pools page, Dec 10, 2026): skip "What are you dreaming of?".
   var wantKind = (function () { try { var w = new URLSearchParams(location.search).get('want'); return w === 'swim_spa' ? w : ''; } catch (e) { return ''; } })();
+  // A swim spa model page (?model=flow) is a swim spa shopper too.
+  if (!wantKind && /^(solara|drift|fusion|fusion-professional|flow|flow-professional)$/.test(fromModel)) wantKind = 'swim_spa';
   if (wantKind) answers.kind = wantKind;
   var others = {};
   var contact = { first: '', last: '', email: '', phone: '', city: '', time: '', emailOk: false, news: false, website: '' };
@@ -191,8 +232,9 @@
     next.textContent = s.type === 'contact' ? (embedded ? 'Activate my $500 coupon' : 'Send my answers') : (toTubs(answers) && idx === steps.length - 1) ? 'Show me my hot tubs' : 'Continue';
 
     var short = embedded && s.type === 'contact';
-    var title = short ? 'Your two matches are ready, and your $500 coupon is ready to activate.' : s.title.replace(/hot tub/g, answers.kind === 'mini_pool' ? 'mini pool' : answers.kind === 'swim_spa' ? 'swim spa' : 'hot tub');
-    var sub = short ? (answers.meet === 'phone' ? "Where should I send them? I'll show your matches right here, then call you to talk it through." : answers.meet === 'email' ? "Where should I send them? I'll show your matches right here and send them to your email." : "Tell me where to send them, and your coupon is activated and registered to you. I'll show your matches right here.") + " No pressure, and no one else sees your details." : s.sub;
+    var noun = function (t) { return answers.kind === 'swim_spa' && t && s.id.indexOf('sw_') !== 0 ? t.replace(/hot tub line/g, '240V line').replace(/hot tub/g, 'swim spa') : t; };
+    var title = short ? 'Your two matches are ready, and your $500 coupon is ready to activate.' : noun(s.title);
+    var sub = short ? (answers.meet === 'phone' ? "Where should I send them? I'll show your matches right here, then call you to talk it through." : answers.meet === 'email' ? "Where should I send them? I'll show your matches right here and send them to your email." : "Tell me where to send them, and your coupon is activated and registered to you. I'll show your matches right here.") + " No pressure, and no one else sees your details." : noun(s.sub);
     var h = '<p class="fz-count">' + (idx + 1) + ' of ' + steps.length + '</p>';
     h += (embedded ? '<h2' : '<h1') + ' class="fz-title" tabindex="-1">' + esc(title) + (embedded ? '</h2>' : '</h1>');
     if (sub) h += '<p class="fz-sub">' + esc(sub) + '</p>';
@@ -206,7 +248,7 @@
         var id = 'o_' + s.id + '_' + i;
         h += '<label class="fz-opt' + (on ? ' on' : '') + '" for="' + id + '">' +
           '<input id="' + id + '" type="' + (multi ? 'checkbox' : 'radio') + '" name="' + s.id + '" value="' + esc(o.v) + '"' + (on ? ' checked' : '') + '>' +
-          '<span class="fz-l">' + esc(o.l) + '</span>' + (o.d ? '<span class="fz-d">' + esc(o.d) + '</span>' : '') + '</label>';
+          '<span class="fz-l">' + esc(noun(o.l)) + '</span>' + (o.d ? '<span class="fz-d">' + esc(noun(o.d)) + '</span>' : '') + '</label>';
       });
       h += '</div>';
       if (s.other) {
@@ -385,6 +427,76 @@
     return { fit: fit, up: UP[fit] };
   }
 
+  // ---- Swim spas (Shaun, Dec 10, 2026): one recommendation and one alternative, each with why. ----
+  var SWIM = {
+    solara: { name: 'Solara', len: '14 ft', sys: 'river jets', note: 'Twelve places and 53 jets: the social swim spa' },
+    drift: { name: 'Drift', len: '14 ft', sys: 'river jets', note: 'A full swim lane in a 14 ft footprint' },
+    fusion: { name: 'Fusion', len: '19 ft', sys: 'river jets', note: 'Two zones: swim on one side, soak on the other', dual: true },
+    'fusion-professional': { name: 'Fusion Professional', len: '19 ft', sys: 'the 9-speed turbine', note: 'Two zones, with a turbine swim current', dual: true, pro: true },
+    flow: { name: 'Flow', len: '19 ft', sys: 'river jets', note: 'A 19 ft swim lane with a river current' },
+    'flow-professional': { name: 'Flow Professional', len: '19 ft', sys: 'the 9-speed turbine', note: 'The 19 ft lane with a turbine current', pro: true }
+  };
+  function swimPro(a) {
+    var lv = Number(a.sw_level) || 5, fit = a.sw_use === 'swim' || a.sw_use === 'ex_rec';
+    return lv >= 8 || (lv >= 7 && fit);
+  }
+  function swimPicks(a) {
+    if (a.kind !== 'swim_spa') return null;
+    var pro = swimPro(a), small = a.sw_space === '15', social = a.sw_use === 'pool' || a.sw_use === 'pool_ex', dual = a.sw_zone === 'yes';
+    var fit, alt;
+    if (small) { fit = social ? 'solara' : 'drift'; alt = social ? 'drift' : pro ? 'flow-professional' : 'solara'; }
+    else if (dual) { fit = pro ? 'fusion-professional' : 'fusion'; alt = pro ? 'flow-professional' : (social ? 'solara' : 'fusion-professional'); }
+    else if (social) { fit = 'solara'; alt = 'fusion'; }
+    else { fit = pro ? 'flow-professional' : 'flow'; alt = pro ? 'flow' : (a.sw_zone === 'unsure' ? 'fusion' : 'flow-professional'); }
+    return { fit: fit, alt: alt };
+  }
+  function swimWhy(a, k, isFit) {
+    var t = SWIM[k], r = [], lv = Number(a.sw_level) || 5, pro = swimPro(a);
+    if (isFit) {
+      if (a.sw_use === 'swim') r.push('you\'ll use it for swimming and exercise, which means the lane and the current matter most');
+      else if (a.sw_use === 'pool') r.push('you want a year-round pool, which means warm water and room for the family matter most');
+      else if (a.sw_use === 'pool_ex') r.push('it\'s mostly a pool with some exercise, which means room to play comes first, with a current when you want it');
+      else if (a.sw_use === 'ex_rec') r.push('it\'s mostly for exercise with some fun, which means a real current with room to relax after');
+    } else if (k !== 'solara') r.push(t.note.toLowerCase());
+    if (!!t.pro === pro) {
+      if (t.pro) r.push('you rated yourself ' + lv + ' out of 10, which means you\'d likely outswim river jets. The 9-speed turbine gives a wider, deeper, smoother current, from an easy recovery swim up to a 0:56 per 100 m pace');
+      else r.push('you rated yourself ' + lv + ' out of 10, which means river jets give you a broad, adjustable current that\'s plenty for a steady swim, so you\'re not paying for turbine power you won\'t use');
+    } else if (isFit) r.push('you rated yourself ' + lv + ' out of 10, which means you\'ll want a strong current. Its river jets give a broad, adjustable current, the strongest that fits your space')
+    else if (t.pro) r.push('if you\'re training up, the 9-speed turbine gives a wider, deeper current, which means a swim spa that keeps up as you get stronger');
+    else r.push('if you\'d rather keep it simpler, river jets still give a broad, adjustable current for a steady swim, which means the same lane for less');
+    if (isFit && a.sw_zone === 'yes' && !t.dual) r.push('our two-zone swim spas are 19 ft long, so in your space a single zone fits best. Its seats and jets still give you a proper soak after your swim');
+    if (t.dual) r.push('two zones, which means the swim lane stays cooler for exercise while the hot tub zone stays warm for soaking');
+    if (k === 'solara') r.push('ten seats and two loungers with 53 jets, which means it\'s as much a hot tub for everyone as it is a pool');
+    if (t.len === '14 ft') r.push('it\'s 14 ft long, which means it fits a smaller yard' + (a.sw_space === '15' ? ', like the space you have' : '') + (isFit && pro && a.sw_space === '15' ? '. The turbine models are 19 ft, so in your space this is the strongest current that fits' : ''));
+    else r.push('it\'s 19 ft long, which means the longest lane and room to train' + (a.sw_space === 'unsure' ? '. We\'ll measure your space together to be sure it fits' : a.sw_space === '15' ? '. It needs about 20 ft by 9 ft, so it\'s worth a look only if you can find the room' : ''));
+    if (isFit && a.sw_access === 'crane') r.push('you mentioned it might need a crane. That\'s an extra cost, and we plan it with you so delivery day goes smoothly');
+    return r;
+  }
+  function swimCard(k, label, reasons) {
+    var t = SWIM[k], url = '/swim-spas/' + k + '/';
+    return '<article class="fz-pick">' +
+      '<a class="fz-pick-img" href="' + url + '"><img src="/assets/img/models/' + k + '-quarter.webp" alt="The AquaSolus ' + esc(t.name) + '" loading="lazy"></a>' +
+      '<div class="fz-pick-body"><p class="fz-pick-label">' + esc(label) + '</p>' +
+      '<h2>The ' + esc(t.name) + ' <span>' + esc(t.len) + ' swim spa</span></h2>' +
+      '<p class="fz-sw-price" data-swprice="swim_spa:' + k + '" hidden></p>' +
+      '<ul>' + reasons.map(function (x) { return '<li>' + esc(x.charAt(0).toUpperCase() + x.slice(1)) + '.</li>'; }).join('') + '</ul>' +
+      '<a class="link-btn" href="' + url + '">See the ' + esc(t.name) + '</a></div></article>';
+  }
+  function swimPrices(root) {
+    try {
+      fetch('https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/public_prices', { method: 'POST', headers: { apikey: 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz', 'Content-Type': 'application/json' }, body: '{}' })
+        .then(function (r) { return r.ok ? r.json() : []; }).then(function (rows) {
+          var by = {}; (rows || []).forEach(function (x) { by[x.key] = x; });
+          Array.prototype.forEach.call(root.querySelectorAll('[data-swprice]'), function (el) {
+            var p = by[el.getAttribute('data-swprice')]; if (!p || !p.zen_price) return;
+            var f = function (n) { return '$' + Math.round(n).toLocaleString('en-CA'); };
+            el.innerHTML = 'Zen price <b>' + f(p.zen_price) + '</b>' + (p.msrp > p.zen_price ? ' <s>' + f(p.msrp) + '</s> You save ' + f(p.msrp - p.zen_price) : '');
+            el.hidden = false;
+          });
+        }).catch(function () {});
+    } catch (e) {}
+  }
+
   function whoFor(a) {
     return { '1-2': 'the two of you', '3-4': 'your family', '5+': 'everyone' }[a.people] || 'everyone';
   }
@@ -426,7 +538,15 @@
 
   // Shaun's own note, with what the customer was shown
   function recommend(a) {
-    if (a.kind === 'swim_spa') return 'Swim spa. Talk through swimming vs. exercise use and space.';
+    if (a.kind === 'swim_spa') {
+      var sp = swimPicks(a), bits = ['Shown on screen: ' + SWIM[sp.fit].name + ' (best fit) and ' + SWIM[sp.alt].name + ' (also worth a look)'];
+      bits.push('swimmer ' + (a.sw_level || '?') + '/10' + (swimPro(a) ? ', so a turbine (Professional) model' : ', so river jets'));
+      if (a.sw_access === 'crane') bits.push('may need a crane (extra cost)');
+      if (a.sw_access === 'tight') bits.push('tight access: check the path');
+      if (a.sw_space === 'unsure') bits.push('space not measured yet');
+      if (a.power) bits.push('power: ' + labelFor('power', a.power).toLowerCase());
+      return bits.join('; ') + '.';
+    }
     if (a.kind === 'mini_pool') return 'Mini pool. Check space for a 6 m footprint and base.';
     var parts = [];
     if (a.seat === 'lounger') parts.push('wants a lounger');
@@ -458,6 +578,7 @@
     Object.keys(others).forEach(function (k) { if (a[k] === 'other') a[k + '_other'] = others[k].trim(); });
     // Drop answers to questions that ended up hidden
     STEPS.forEach(function (s) { if (s.showIf && !s.showIf(answers)) { delete a[s.id]; delete a[s.id + '_other']; } });
+    if (wantKind) a.kind = wantKind; // preset by the page (?want= or a swim spa model page), so keep it
     var readable = {};
     if (fromModel) readable['Came from the model page'] = fromModel.charAt(0).toUpperCase() + fromModel.slice(1);
     if (!embedded && cameFrom) { a.source = 'finder_' + cameFrom; readable['Came from'] = cameFrom === 'fbad' ? 'A Facebook ad' : cameFrom === 'noah' ? 'Noah' : cameFrom; }
@@ -530,7 +651,14 @@
     if (coupon) {
       h += '<p class="fz-sub">Your $500 coupon is activated and registered to you. ' + (contact.email.trim() ? 'It\'s on its way to your email too. ' : 'Take a screenshot so you have it. ') + 'Quote the code when you buy.</p>' + couponCard(coupon, false);
     }
-    if (pk) {
+    var sw = swimPicks(a || {});
+    if (sw) {
+      h += '<p class="fz-sub">Here\'s where your answers point: the swim spa that fits how you\'ll use it, and one more worth a look, each with why.</p>' +
+        '<div class="fz-picks">' + swimCard(sw.fit, 'Your best fit', swimWhy(a, sw.fit, true)) + swimCard(sw.alt, 'Also worth a look', swimWhy(a, sw.alt, false)) + '</div>' +
+        '<div class="fz-curious"><h2>What a screen can\'t tell you</h2>' +
+        '<p>A swim spa is a bigger project than a hot tub: the base, the power and the way in all matter. At an in-home consultation we\'ll measure your space, plan how we\'ll get it there, and make sure the ' + esc(SWIM[sw.fit].name) + ' is the right one for how you\'ll use it, so there are no surprises.</p>' +
+        '<p>' + visitLine(a, when) + ' Can\'t wait? Call or text <a href="tel:+12363044424">236-304-4424</a>.</p></div>';
+    } else if (pk) {
       var three = TUBS[pk.fit].s === 'three';
       h += '<p class="fz-sub">Here\'s where your answers point. Two hot tubs we\'d recommend, because the right hot tub starts with how you want to live.</p>' +
         '<div class="fz-picks">' + card(pk.fit, 'Your best fit', whyFit(a, pk.fit)) + card(pk.up, three ? 'Also worth a look' : 'One series up', whyUp(pk.fit, pk.up)) + '</div>' +
@@ -542,9 +670,10 @@
         '<p class="fz-sub">There\'s a lot a screen can\'t tell you: where it fits, how much room you really need, and which hot tub fits exactly how you\'ll use it. That\'s what the in-home consultation is for.</p>' +
         '<p class="fz-sub">Can\'t wait? Call or text <a href="tel:+12363044424">236-304-4424</a>.</p>';
     }
-    h += '<div class="fz-done-ctas"><a class="pill" href="sms:+12363044424">Text me about your visit</a><button type="button" class="link-btn fz-ask-noah">Ask Noah a question</button><a class="link-btn" href="../hot-tubs/">Browse every hot tub</a></div>' +
+    h += '<div class="fz-done-ctas"><a class="pill" href="sms:+12363044424">Text me about your visit</a><button type="button" class="link-btn fz-ask-noah">Ask Noah a question</button>' + (sw ? '<a class="link-btn" href="/swim-spas/">Browse every swim spa</a>' : '<a class="link-btn" href="../hot-tubs/">Browse every hot tub</a>') + '</div>' +
       '<p class="fz-follow">While you wait for Shaun\'s call: <a href="https://www.facebook.com/1507596002430176" target="_blank" rel="noopener">like us on Facebook</a> and <a href="https://www.instagram.com/aquazenhottubs/" target="_blank" rel="noopener">follow us on Instagram</a>.</p></div>';
     form.innerHTML = h;
+    if (sw) swimPrices(form);
     // Noah, the website chat, picks up from here with their results.
     try {
       var told = Object.keys(lastReadable).map(function (k) { return k + ': ' + lastReadable[k]; }).join('; ');

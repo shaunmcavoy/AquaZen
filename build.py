@@ -393,7 +393,7 @@ def build_series(s, models=MODELS, base=None, crumbs=None, kind="tub"):
 <section class="picks-sec" id="models">
   <div class="wrap center"><h2 class="h2">Choose your {e(s['name'])}.</h2><p class="picks-lede">Tap any {noun} for the full details, photos and specs.</p></div>
   <div class="wrap picks picks-{len(ms)}">{picks}</div>
-  <div class="wrap center picks-help"><p>Not sure which one fits? Answer a few quick questions and we&rsquo;ll help you find the perfect model.</p><a class="pill pill-dark" href="/find-your-zen/">Find my {noun}</a>{f'<a class="link" href="/your-hot-tub/?m={",".join(s["models"][:2])}">Or compare two side by side</a>' if s['models'][0] in MODELS else ''}</div>
+  <div class="wrap center picks-help"><p>Not sure which one fits? Answer a few quick questions and we&rsquo;ll help you find the perfect model.</p><a class="pill pill-dark" href="/find-your-zen/{'' if s['models'][0] in MODELS else '?want=swim_spa'}">Find my {noun}</a>{f'<a class="link" href="/your-hot-tub/?m={",".join(s["models"][:2])}">Or compare two side by side</a>' if s['models'][0] in MODELS else ''}</div>
 </section>
 
 <section class="highlights">
@@ -489,7 +489,7 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
     <p class="m-tag">{e(m['tag'])}</p>
     {f'<p class="stock-note">{e(STOCK_NOTE[m.get("series")])}</p>' if m.get("series") in STOCK_NOTE else ""}
     <p class="zen-price zp-hero" data-price="{pkey(kind, m['name'])}" hidden></p>
-    <div class="hero-ctas">{f'<a class="pill" href="/your-hot-tub/?m={k}&amp;build=1">Customize the {e(m["name"])}</a><a class="link" href="/your-hot-tub/?m={k}&amp;compare=1">Compare it</a>' if kind == "tub" else f'<a class="pill" href="/find-your-zen/?model={k}">Find my swim spa</a>'}<a class="link" href="#specs">Tech specs</a></div>
+    <div class="hero-ctas">{f'<a class="pill" href="/your-hot-tub/?m={k}&amp;build=1">Customize the {e(m["name"])}</a><a class="link" href="/your-hot-tub/?m={k}&amp;compare=1">Compare it</a>' if kind == "tub" else f'<a class="pill" href="/find-your-zen/?want=swim_spa&amp;model={k}">Find my swim spa</a>'}<a class="link" href="#specs">Tech specs</a></div>
   </div>
   <div class="tilt" data-tilt><img src="{IMG}{photos[0]}.webp" alt="The {e(m['name'])} {noun}" fetchpriority="high"></div>
 </section>
@@ -564,7 +564,7 @@ def build_model(k, m, s=None, models=MODELS, base=None, crumbs=None, kind="tub")
   <img alt="">
 </div>
 """
-    page += FOOT.format(fz=f"/find-your-zen/?model={k}")
+    page += FOOT.format(fz=f"/find-your-zen/?model={k}" if kind == "tub" else f"/find-your-zen/?want=swim_spa&amp;model={k}")
     write(base.strip("/") + f"/{k}/index.html", page)
 
 
