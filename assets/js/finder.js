@@ -438,7 +438,9 @@
   };
   function swimPro(a) {
     var lv = Number(a.sw_level) || 5, fit = a.sw_use === 'swim' || a.sw_use === 'ex_rec';
-    return lv >= 8 || (lv >= 7 && fit);
+    // Shaun, Dec 10, 2026: 7+ gets the turbine, or 6+ when it's mostly for swimming or exercise. Swimmers get stronger
+    // fast, and they'll want the turbine within a short time.
+    return lv >= 7 || (lv >= 6 && fit);
   }
   function swimPicks(a) {
     if (a.kind !== 'swim_spa') return null;
@@ -459,7 +461,7 @@
       else if (a.sw_use === 'ex_rec') r.push('it\'s mostly for exercise with some fun, which means a real current with room to relax after');
     } else if (k !== 'solara') r.push(t.note.toLowerCase());
     if (!!t.pro === pro) {
-      if (t.pro) r.push('you rated yourself ' + lv + ' out of 10, which means you\'d likely outswim river jets. The 9-speed turbine gives a wider, deeper, smoother current, from an easy recovery swim up to a 0:56 per 100 m pace');
+      if (t.pro) r.push('you rated yourself ' + lv + ' out of 10, which means you\'ll soon outswim river jets. Swimmers get stronger fast once the pool is in the backyard, and the 9-speed turbine keeps up, with a wider, deeper, smoother current from an easy recovery swim to a 0:56 per 100 m pace');
       else r.push('you rated yourself ' + lv + ' out of 10, which means river jets give you a broad, adjustable current that\'s plenty for a steady swim, so you\'re not paying for turbine power you won\'t use');
     } else if (isFit) r.push('you rated yourself ' + lv + ' out of 10, which means you\'ll want a strong current. Its river jets give a broad, adjustable current, the strongest that fits your space')
     else if (t.pro) r.push('if you\'re training up, the 9-speed turbine gives a wider, deeper current, which means a swim spa that keeps up as you get stronger');
