@@ -30,6 +30,7 @@
         <div class="filters" role="group" aria-label="Filter customers" id="custFilters">
           <button class="chip" type="button" data-stage="all" aria-pressed="true">All <span></span></button>
           <button class="chip admin-only" type="button" data-stage="unassigned" aria-pressed="false" hidden>Needs assigning <span></span></button>
+          <button class="chip" type="button" data-stage="ready" aria-pressed="false">Ready to go cold <span></span></button>
           <button class="chip" type="button" data-stage="lead" aria-pressed="false">Leads <span></span></button>
           <button class="chip" type="button" data-stage="qualified" aria-pressed="false">Qualified <span></span></button>
           <button class="chip" type="button" data-stage="visit_booked" aria-pressed="false">Visit booked <span></span></button>
@@ -38,11 +39,19 @@
           <button class="chip" type="button" data-stage="balance" aria-pressed="false">Paid, balance owing <span></span></button>
           <button class="chip" type="button" data-stage="waiting" aria-pressed="false">Waiting for delivery <span></span></button>
           <button class="chip" type="button" data-stage="delivered" aria-pressed="false">Delivered <span></span></button>
+          <button class="chip" type="button" data-stage="cold" aria-pressed="false">Cold <span></span></button>
+          <button class="chip" type="button" data-stage="unqualified" aria-pressed="false">Not a buyer <span></span></button>
         </div>
         <a class="btn btn-gold" href="#lead">Add a lead</a>
       </div>
       <input type="search" id="custSearch" class="searchbox" placeholder="Search by name, email, phone or town" aria-label="Search customers">
       <div class="cards" id="custRows"><p class="empty">Loading customers...</p></div>
+      <details class="card dripbox" id="dripBox" hidden>
+        <summary><b>Cold drip emails</b> <span class="muted small">(admins) What Cold leads get: weekly for a month, then monthly, until they reply, buy or unsubscribe.</span></summary>
+        <p class="muted small">Only approved emails go out. Write {first} where their first name goes. Every email gets a "Stop these emails" link at the bottom.</p>
+        <div id="dripList"></div>
+        <div class="formactions"><button class="btn btn-gold" type="button" id="dripSave">Save the drip emails</button><p class="formmsg" id="dripMsg" role="status" aria-live="polite"></p></div>
+      </details>
     </div>
 
     <!-- One customer (or a new lead) -->
@@ -72,6 +81,7 @@
         <div id="custStepList" class="steps"></div><p class="formmsg" id="stepMsg" role="status" aria-live="polite"></p>
         <div id="custVisit" class="visitbook"></div>
       </div>
+      <div id="custTries" class="card tries" hidden></div>
       <div id="custAccess" class="card access" hidden></div>
       <div id="custAssign" class="card assigncard" hidden>
         <h3>Who's taking this lead <span class="opt">(admins only)</span></h3>

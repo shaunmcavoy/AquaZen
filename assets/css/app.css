@@ -843,3 +843,22 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 .noahhead .aibadge{position:absolute;right:-4px;bottom:0;font:700 11px/1 var(--body);padding:3px 6px;border-radius:8px;background:#f78800;color:#fff}
 #view-noah>.muted.small{min-height:72px}
 .teamrow .teaminv{display:block;margin-top:4px;font-size:.85rem;color:#b26a00}.teamrow .teaminv .textbtn{font-size:.85rem;margin-left:4px}
+/* Contact tries, Cold and Not a buyer (Dec 10, 2026) */
+.pill-cold{background:#e3eefb;color:#1d4f8a}
+.tries .trybar{height:8px;border-radius:4px;background:#ececf0;overflow:hidden;margin:10px 0 6px}
+.tries .trybar i{display:block;height:100%;background:linear-gradient(90deg,#f2b33d,#ca3432)}
+.tries .trybtns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tries .coldcall{background:#e3eefb;border-radius:12px;padding:12px 14px;margin:10px 0}
+.tries .coldcall p{margin:0 0 8px}
+.tries .notbuyer{margin-top:12px}
+.tries .notbuyer summary,.tries .trylog summary{cursor:pointer;font-weight:600}
+.tries .notbuyer label{display:block;margin:8px 0}
+.tries .notbuyer input{width:100%}
+.tries .trylog ul{list-style:none;padding:0;margin:8px 0 0;font-size:.9rem}
+.tries .trylog li{padding:4px 0;border-bottom:1px solid #f0f0f2}
+.tries .trylog li span{color:#6e6e73;margin-right:6px}
+.dripbox{margin-top:24px}
+.dripbox summary{cursor:pointer}
+.dripitem{border-top:1px solid #ececf0;padding-top:14px;margin-top:14px}
+.dripitem label{display:block;margin:6px 0}
+.dripitem input[type=text],.dripitem textarea{width:100%}

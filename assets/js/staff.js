@@ -882,7 +882,7 @@
 
   // ---------- Customers ----------
   var STAGES = {
-    lead: ['Lead', 'grey'], qualified: ['Qualified', 'teal'], visit_booked: ['Visit booked', 'amber'], visit_held: ['Visited', 'gold'], payment_due: ['Payment due', 'amber'], balance: ['Paid, balance owing', 'teal'],
+    lead: ['Lead', 'grey'], unqualified: ['Not a buyer', 'grey'], cold: ['Cold', 'cold'], qualified: ['Qualified', 'teal'], visit_booked: ['Visit booked', 'amber'], visit_held: ['Visited', 'gold'], payment_due: ['Payment due', 'amber'], balance: ['Paid, balance owing', 'teal'],
     waiting: ['Waiting for delivery', 'gold'], delivered: ['Delivered', 'green']
   };
   var SIGNED = ['signed', 'deposit_paid', 'delivery_scheduled', 'delivered'];
@@ -891,7 +891,7 @@
       .sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
     if (!deals.length) {
       // Before a sale: lead, then qualified, visit booked, visited (the furthest step they've reached).
-      var k = c.visit_held_at ? 'visit_held' : c.visit_booked_at ? 'visit_booked' : c.qualified_at ? 'qualified' : 'lead';
+      var k = c.unqualified_at ? 'unqualified' : c.cold_at ? 'cold' : c.visit_held_at ? 'visit_held' : c.visit_booked_at ? 'visit_booked' : c.qualified_at ? 'qualified' : 'lead';
       return { key: k, deal: (c.sales || [])[0] || null };
     }
     var d = deals[0];
@@ -899,6 +899,18 @@
     if (d.status === 'signed') return { key: 'payment_due', deal: d };
     if (Number(d.balance) > 0 && !d.balance_paid_at) return { key: 'balance', deal: d };
     return { key: 'waiting', deal: d };
+  }
+  // Contact tries (Dec 10, 2026, Shaun): 10+ calls, voicemails, texts or emails over 7+ days since their last reply,
+  // with no reply, means they're ready to go cold (we ask first, then the drip emails start).
+  var COLD_TRIES = 10, COLD_DAYS = 7, TRY_KINDS = ['call', 'voicemail', 'text', 'email'];
+  function triesOf(c) {
+    var since = c.last_reply_at ? Date.parse(c.last_reply_at) : 0;
+    var t = (c.customer_contacts || []).filter(function (x) { return TRY_KINDS.indexOf(x.kind) >= 0 && Date.parse(x.at) > since; }).map(function (x) { return Date.parse(x.at); });
+    var days = t.length ? Math.floor((Date.now() - Math.min.apply(null, t)) / 864e5) : 0;
+    return { n: t.length, days: days, ready: t.length >= COLD_TRIES && days >= COLD_DAYS };
+  }
+  function logTry(cid, kind, note) {
+    return sb.from('customer_contacts').insert({ customer_id: cid, kind: kind, by_id: me.user.id, note: note || null });
   }
   function stagePill(k) { var st = STAGES[k]; return '<span class="pill pill-' + st[1] + '">' + st[0] + '</span>'; }
   var custCache = [], custStage = 'all';
@@ -909,24 +921,28 @@
     return sb.from('profiles').select('id,full_name,email,role,active').in('role', ['admin', 'staff']).order('full_name').then(function (r) { teamCache = r.data || []; return teamCache; });
   }
   function teamName(id) { var p = (teamCache || []).filter(function (x) { return x.id === id; })[0]; return p ? (p.full_name || p.email) : ''; }
+  var dripLoaded = false;
   function loadCustomers() {
+    if (!dripLoaded) { dripLoaded = true; loadDrip(); }
     if (me.profile.role === 'admin' && !teamCache) { getTeam().then(function () { if (custCache) renderCustomers(); }); }
-    sb.from('customers').select('id,name,email,cell,city_pc,coupon,heard_about,created_at,created_by,qualified_at,visit_booked_at,visit_held_at,sales(id,number,status,total,balance,balance_paid_at,product_type,tub_model,sauna_model,created_at,salesperson_id,profiles!sales_salesperson_id_fkey(full_name,email))')
+    sb.from('customers').select('id,name,email,cell,city_pc,coupon,heard_about,created_at,created_by,qualified_at,visit_booked_at,visit_held_at,unqualified_at,cold_at,last_reply_at,customer_contacts(kind,at),sales(id,number,status,total,balance,balance_paid_at,product_type,tub_model,sauna_model,created_at,salesperson_id,profiles!sales_salesperson_id_fkey(full_name,email))')
       .order('created_at', { ascending: false }).limit(1000).then(function (r) {
         if (r.error) { $('#custRows').innerHTML = '<p class="empty">' + AZ.esc(r.error.message) + '</p>'; return; }
-        custCache = (r.data || []).map(function (c) { var st = stageOf(c); c._stage = st.key; c._deal = st.deal; return c; });
+        custCache = (r.data || []).map(function (c) { var st = stageOf(c); c._stage = st.key; c._deal = st.deal; c._tries = triesOf(c); c._ready = ['lead', 'qualified', 'visit_booked', 'visit_held'].indexOf(c._stage) >= 0 && c._tries.ready; return c; });
         renderCustomers();
       });
   }
   function renderCustomers() {
     var counts = { all: custCache.length }; Object.keys(STAGES).forEach(function (k) { counts[k] = 0; });
     custCache.forEach(function (c) { counts[c._stage]++; });
+    counts.ready = custCache.filter(function (c) { return c._ready; }).length;
     counts.unassigned = custCache.filter(function (c) { return !c.created_by && !(c.sales || []).length; }).length;
     // Only the stages someone is actually in, so the room stays simple.
     $$('#custFilters .chip').forEach(function (b) { var n = counts[b.dataset.stage]; b.querySelector('span').textContent = n ? '(' + n + ')' : ''; b.hidden = !n && b.dataset.stage !== 'all' && b.dataset.stage !== custStage || (b.dataset.stage === 'unassigned' && me.profile.role !== 'admin'); });
     var q = ($('#custSearch').value || '').toLowerCase().trim(), isAdmin = me.profile.role === 'admin';
     var rows = custCache.filter(function (c) {
       if (custStage === 'unassigned') { if (c.created_by || (c.sales || []).length) return false; }
+      else if (custStage === 'ready') { if (!c._ready) return false; }
       else if (custStage !== 'all' && c._stage !== custStage) return false;
       return !q || [c.name, c.email, c.cell, c.city_pc].join(' ').toLowerCase().indexOf(q) >= 0;
     });
@@ -935,19 +951,23 @@
       var bal = d && SIGNED.indexOf(d.status) >= 0 ? (d.balance_paid_at ? 0 : Number(d.balance)) : null;
       var rep = c.created_by ? teamName(c.created_by) : (d && d.profiles ? (d.profiles.full_name || d.profiles.email) : '');
       var tel = (c.cell || '').replace(/[^0-9+]/g, '');
-      var acts = (tel ? '<a class="act" href="tel:' + tel + '">Call</a><a class="act" href="sms:' + tel + '">Text</a>' : '') + (c.email ? '<a class="act" href="mailto:' + AZ.esc(c.email) + '">Email</a>' : '');
+      var acts = (tel ? '<a class="act" data-try="call" href="tel:' + tel + '">Call</a><a class="act" data-try="text" href="sms:' + tel + '">Text</a>' : '') + (c.email ? '<a class="act" data-try="email" href="mailto:' + AZ.esc(c.email) + '">Email</a>' : '');
       var meta = ['Added ' + AZ.date(c.created_at)];
       if (isAdmin) meta.push(rep ? AZ.esc(rep) : (!(c.sales || []).length ? '<span class="pill pill-amber">Needs assigning</span>' : ''));
       if (c.heard_about) meta.push(AZ.esc(c.heard_about));
+      if (c._tries.n && ['lead', 'qualified', 'visit_booked', 'visit_held'].indexOf(c._stage) >= 0) meta.push(c._tries.n + (c._tries.n === 1 ? ' try' : ' tries'));
       return '<article class="xcard" data-cid="' + c.id + '" tabindex="0">' +
-        '<div class="xcard-top"><h3>' + AZ.esc(c.name || 'No name yet') + '</h3>' + stagePill(c._stage) + '</div>' +
+        '<div class="xcard-top"><h3>' + AZ.esc(c.name || 'No name yet') + '</h3>' + stagePill(c._stage) + (c._ready ? ' <span class="pill pill-cold">Ready to go cold</span>' : '') + '</div>' +
         '<p class="xcard-what">' + AZ.esc(what) + (c.coupon ? ' <span class="pill coupon-pill">$500 coupon</span>' : '') + '</p>' +
         (bal ? '<p class="xcard-owing">' + AZ.money(bal) + ' still owing</p>' : '') +
         '<p class="xcard-meta">' + meta.filter(Boolean).join(' · ') + '</p>' +
         (acts ? '<div class="xcard-acts">' + acts + '</div>' : '') + '</article>';
     }).join('') : '<div class="emptycard"><h3>' + (custCache.length ? 'No one matches that' : 'No customers yet') + '</h3><p>' + (custCache.length ? 'Try another name, or tap All.' : 'Add a lead, or they will arrive here from the website.') + '</p>' + (custCache.length ? '' : '<a class="btn btn-gold" href="#lead">Add a lead</a>') + '</div>';
   }
-  $('#custRows').addEventListener('click', function (e) { if (e.target.closest('a')) return; var tr = e.target.closest('[data-cid]'); if (tr) location.hash = 'cust-' + tr.dataset.cid; });
+  $('#custRows').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-try]');
+    if (t) { var card = t.closest('[data-cid]'); logTry(card.dataset.cid, t.dataset.try).then(function () { custCache = null; }); return; }
+    if (e.target.closest('a')) return; var tr = e.target.closest('[data-cid]'); if (tr) location.hash = 'cust-' + tr.dataset.cid; });
   $('#custRows').addEventListener('keydown', function (e) { if (e.target.closest('a')) return; var tr = e.target.closest('[data-cid]'); if (tr && e.key === 'Enter') location.hash = 'cust-' + tr.dataset.cid; });
   $('#custSearch').addEventListener('input', renderCustomers);
   $$('#custFilters .chip').forEach(function (c) {
@@ -961,7 +981,7 @@
   var CFIELDS = ['name', 'email', 'cell', 'heard_about', 'coupon', 'address', 'city_pc', 'notes'];
   function openCustomer(id) {
     currentCust = null; cform.querySelector('.formmsg').textContent = ''; $('#custDelMsg').textContent = '';
-    $('#custDeals').hidden = true; $('#custDanger').hidden = true; $('#custNewSale').hidden = true; $('#custStage').innerHTML = ''; $('#custSteps').hidden = true; $('#custAccess').hidden = true; $('#custAssign').hidden = true; $('#assignMsg').textContent = '';
+    $('#custDeals').hidden = true; $('#custDanger').hidden = true; $('#custNewSale').hidden = true; $('#custStage').innerHTML = ''; $('#custSteps').hidden = true; $('#custTries').hidden = true; $('#custAccess').hidden = true; $('#custAssign').hidden = true; $('#assignMsg').textContent = '';
     var del = $('#custDelete'); del.dataset.confirm = ''; del.textContent = 'Delete customer';
     if (!id) { CFIELDS.forEach(function (k) { cform[k].value = ''; }); $('#custHeading').textContent = 'New lead'; show('customer'); cform.name.focus(); return; }
     sb.from('customers').select('*, sales(id,number,status,total,balance,deposit,balance_paid_at,product_type,tub_model,sauna_model,created_at,updated_at)').eq('id', id).maybeSingle().then(function (r) {
@@ -971,6 +991,7 @@
       $('#custHeading').textContent = c.name; $('#custStage').innerHTML = stagePill(st.key) + (c.coupon ? ' <span class="pill coupon-pill" title="$500 off any Series Two or Series Three hot tub">$500 coupon ' + AZ.esc(c.coupon) + '</span>' : '');
       $('#custNewSale').href = '#new-c-' + c.id; $('#custNewSale').hidden = false;
       renderSteps(c);
+      renderTries(c);
       custAccess.open({ customer_id: c.id });
       var deals = (c.sales || []).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
       if (deals.length) {
@@ -990,6 +1011,105 @@
       show('customer');
     });
   }
+  // ---- Contact tries, Cold and Not a buyer (Dec 10, 2026, Shaun) ----
+  var TRY_LABEL = { call: 'Called', voicemail: 'Left a voicemail', text: 'Texted', email: 'Emailed', reply: 'They replied', drip: 'Drip email' };
+  function custRefresh(c) { custCache = null; $('#custStage').innerHTML = stagePill(stageOf(c).key) + (c.coupon ? ' <span class="pill coupon-pill">$500 coupon ' + AZ.esc(c.coupon) + '</span>' : ''); }
+  function renderTries(c) {
+    var box = $('#custTries'), deals = (c.sales || []).some(function (x) { return SIGNED.indexOf(x.status) >= 0; });
+    if (deals) { box.hidden = true; return; }
+    box.hidden = false;
+    sb.from('customer_contacts').select('id,kind,note,at,by_id').eq('customer_id', c.id).order('at', { ascending: false }).limit(60).then(function (r) {
+      c.customer_contacts = r.data || [];
+      var t = triesOf(c), html = '';
+      if (c.unqualified_at) {
+        html = '<h3>Not a buyer</h3><p>' + (c.unqualified_reason ? AZ.esc(c.unqualified_reason) : 'No reason noted.') + '</p><p class="muted small">Marked ' + AZ.date(c.unqualified_at) + '. They\'re out of the lead counts and get no drip emails.</p>' +
+          '<div class="formactions"><button class="btn btn-line btn-sm" type="button" data-lstat="reopen">Move back to an active lead</button></div>';
+      } else if (c.cold_at) {
+        var drip = !c.email ? 'No email on file, so no drip emails. Keep them on your list to call now and then.' : c.drip_unsub_at ? 'They stopped the drip emails on ' + AZ.date(c.drip_unsub_at) + '.' :
+          (c.drip_step ? c.drip_step + ' drip email' + (c.drip_step === 1 ? '' : 's') + ' sent so far. ' : 'The first drip email goes out on the next morning run. ') + (c.drip_next_at && c.drip_step ? 'Next one ' + AZ.date(c.drip_next_at) + '.' : '');
+        html = '<h3>Cold</h3><p>Since ' + AZ.date(c.cold_at) + '. ' + AZ.esc(drip) + '</p><p class="muted small">Weekly for a month, then monthly, until they reply, buy or unsubscribe. If they get back to you, tap They replied and they go back to being an active lead.</p>' +
+          '<div class="formactions"><button class="btn btn-gold btn-sm" type="button" data-try="reply">They replied</button><button class="textbtn" type="button" data-lstat="reopen">Move back to an active lead</button></div>';
+      } else {
+        var pct = Math.min(100, Math.round(t.n / COLD_TRIES * 100));
+        html = '<h3>Reaching them</h3><p class="muted small">Tap each time you try. After ' + COLD_TRIES + ' tries over at least ' + COLD_DAYS + ' days with no reply, they\'re ready to go cold. The Call, Text and Email buttons on their card count by themselves.</p>' +
+          '<div class="trybar"><i style="width:' + pct + '%"></i></div><p><b>' + t.n + ' of ' + COLD_TRIES + ' tries</b>' + (t.n ? ' over ' + t.days + (t.days === 1 ? ' day' : ' days') : '') + (c.last_reply_at ? ' since their last reply (' + AZ.date(c.last_reply_at) + ')' : '') + '</p>' +
+          '<div class="trybtns">' + ['call', 'voicemail', 'text', 'email'].map(function (k) { return '<button class="btn btn-line btn-sm" type="button" data-try="' + k + '">' + TRY_LABEL[k] + '</button>'; }).join('') + '<button class="btn btn-gold btn-sm" type="button" data-try="reply">They replied</button></div>' +
+          (t.ready ? '<div class="coldcall"><p><b>Ready to go cold.</b> ' + t.n + ' tries over ' + t.days + ' days and no reply. Moving them to Cold starts the drip emails' + (c.email ? '' : ' (no email on file, so there\'s nothing to send)') + '.</p><button class="btn btn-ink btn-sm" type="button" data-lstat="cold">Move to Cold</button></div>' :
+            (t.n ? '<p class="muted small"><button class="textbtn" type="button" data-lstat="cold">Move to Cold now anyway</button></p>' : '')) +
+          '<details class="notbuyer"><summary>Not a buyer?</summary><p class="muted small">For people who aren\'t going to buy a hot tub, like a service company asking for work. They come out of the lead counts.</p><label>Why<input type="text" data-unreason maxlength="300" placeholder="e.g. Service tech in Kelowna, wants to do our servicing"></label><button class="btn btn-line btn-sm" type="button" data-lstat="unqualified">Mark as not a buyer</button></details>';
+      }
+      var log = c.customer_contacts.slice(0, 12).map(function (x) { return '<li><span>' + AZ.esc(new Date(x.at).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</span> ' + AZ.esc(TRY_LABEL[x.kind] || x.kind) + (x.note ? ': ' + AZ.esc(x.note) : '') + (x.kind !== 'drip' && x.by_id === me.user.id ? ' <button class="textbtn" type="button" data-trydel="' + x.id + '">Undo</button>' : '') + '</li>'; }).join('');
+      box.innerHTML = html + (log ? '<details class="trylog"' + (c.cold_at || c.unqualified_at ? '' : ' open') + '><summary>History (' + c.customer_contacts.length + ')</summary><ul>' + log + '</ul></details>' : '') + '<p class="formmsg" data-trymsg role="status" aria-live="polite"></p>';
+    });
+  }
+  $('#custTries').addEventListener('click', function (e) {
+    var c = currentCust; if (!c) return;
+    var box = $('#custTries'), m = box.querySelector('[data-trymsg]');
+    var del = e.target.closest('[data-trydel]');
+    if (del) { del.disabled = true; sb.from('customer_contacts').delete().eq('id', del.dataset.trydel).then(function () { custCache = null; renderTries(c); }); return; }
+    var tb = e.target.closest('[data-try]');
+    if (tb) {
+      var kind = tb.dataset.try; tb.disabled = true;
+      logTry(c.id, kind).then(function (r) {
+        if (r.error) { m.textContent = r.error.message; tb.disabled = false; return; }
+        if (kind !== 'reply') { AZ.toast(TRY_LABEL[kind]); custCache = null; renderTries(c); return; }
+        var d = { last_reply_at: new Date().toISOString(), cold_at: null, drip_next_at: null };
+        sb.from('customers').update(d).eq('id', c.id).then(function (r2) {
+          if (r2.error) { m.textContent = r2.error.message; return; }
+          Object.assign(c, d); custRefresh(c); renderTries(c); AZ.toast('Great. They\'re an active lead again, and the count starts over.');
+        });
+      });
+      return;
+    }
+    var sbtn = e.target.closest('[data-lstat]'); if (!sbtn) return;
+    var act = sbtn.dataset.lstat, d = null, now = new Date().toISOString();
+    if (act === 'cold') {
+      if (sbtn.dataset.sure !== '1') { sbtn.dataset.sure = '1'; sbtn.textContent = c.email ? 'Tap again: move to Cold and start the drip' : 'Tap again to move to Cold'; return; }
+      d = { cold_at: now, drip_step: 0, drip_next_at: now, drip_unsub_at: null };
+    } else if (act === 'unqualified') {
+      var why = (box.querySelector('[data-unreason]').value || '').trim();
+      if (!why) { m.textContent = 'Add a few words on why, so everyone knows.'; return; }
+      d = { unqualified_at: now, unqualified_reason: why, cold_at: null, drip_next_at: null };
+    } else d = { unqualified_at: null, unqualified_reason: null, cold_at: null, drip_next_at: null };
+    sbtn.disabled = true; m.textContent = 'Saving...';
+    sb.from('customers').update(d).eq('id', c.id).then(function (r) {
+      if (r.error) { m.textContent = r.error.message; sbtn.disabled = false; return; }
+      Object.assign(c, d); custRefresh(c); renderTries(c);
+      AZ.toast(act === 'cold' ? (c.email ? 'Moved to Cold. The drip emails start on the next morning run.' : 'Moved to Cold') : act === 'unqualified' ? 'Marked as not a buyer' : 'Back to an active lead');
+    });
+  });
+  // ---- Cold drip emails (admins) ----
+  var dripEmails = [];
+  function dripLabel(i, weekly) { return i < weekly ? 'Week ' + (i + 1) : 'Monthly ' + (i - weekly + 1); }
+  function renderDrip(weekly) {
+    $('#dripList').innerHTML = dripEmails.map(function (d, i) {
+      return '<div class="dripitem" data-di="' + i + '"><h4>' + dripLabel(i, weekly) + (d.approved ? ' <span class="pill pill-green">Approved</span>' : ' <span class="pill pill-amber">Not approved yet</span>') + '</h4>' +
+        '<label>Subject<input type="text" data-dk="subject" value="' + AZ.esc(d.subject) + '" maxlength="200"></label>' +
+        '<label>Email<textarea data-dk="body" rows="9">' + AZ.esc(d.body) + '</textarea></label>' +
+        '<div class="formactions"><label class="inline"><input type="checkbox" data-dk="approved"' + (d.approved ? ' checked' : '') + '> Approved to send</label><button class="textbtn" type="button" data-dtest="' + i + '">Send me a test</button></div></div>';
+    }).join('');
+  }
+  function loadDrip() {
+    if (me.profile.role !== 'admin') return;
+    $('#dripBox').hidden = false;
+    AZ.api('drip-emails', null, 'GET').then(function (r) { dripEmails = r.emails || []; renderDrip(r.weekly || 4); });
+  }
+  function readDrip() {
+    return $$('#dripList .dripitem').map(function (el) {
+      return { subject: el.querySelector('[data-dk=subject]').value, body: el.querySelector('[data-dk=body]').value, approved: el.querySelector('[data-dk=approved]').checked };
+    });
+  }
+  $('#dripSave').addEventListener('click', function () {
+    var b = this, m = $('#dripMsg'); b.disabled = true; m.textContent = 'Saving...';
+    AZ.api('drip-emails', { emails: readDrip() }).then(function (r) { dripEmails = r.emails; renderDrip(4); m.textContent = ''; AZ.toast('Saved'); })
+      .catch(function (err) { m.textContent = err.message; }).finally(function () { b.disabled = false; });
+  });
+  $('#dripList').addEventListener('click', function (e) {
+    var t = e.target.closest('[data-dtest]'); if (!t) return;
+    t.disabled = true;
+    AZ.api('drip-emails', { emails: readDrip() }).then(function () { return AZ.api('drip-test', { i: Number(t.dataset.dtest) }); })
+      .then(function (r) { AZ.toast('Sent to ' + r.to); }).catch(function (err) { AZ.toast(err.message); }).finally(function () { t.disabled = false; });
+  });
   // Lead steps: tap to mark (or unmark) qualified, visit booked and visit held. Saves right away.
   var STEPS = [['qualified_at', 'Qualified', 'A real buyer: a place for it, the budget fits, buying in the next few months'],
     ['visit_booked_at', 'Visit booked', 'An in-home consultation (or showroom visit) is set'], ['visit_held_at', 'Visit held', 'We met them and looked at their space']];

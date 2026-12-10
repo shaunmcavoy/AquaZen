@@ -2985,8 +2985,8 @@ async function route_daily_reminders(req: Request): Promise<Response> {
   if (!force && vanHour() < 8) return new Response(JSON.stringify({ skipped: "before 8 am" }));
   const today = vanDate(0), tomorrow = vanDate(1), done: Record<string, number> = { consult: 0, crew: 0, customer: 0, balance: 0, digest: 0 };
   // deno-lint-ignore no-explicit-any
-  const digest: Record<string, { lines: string[]; owing: string[] }> = {};
-  const add = (to: string[], line: string, owing = false) => { for (const e of to) { (digest[e] ??= { lines: [], owing: [] })[owing ? "owing" : "lines"].push(line); } };
+  const digest: Record<string, { lines: string[]; owing: string[]; cold: string[] }> = {};
+  const add = (to: string[], line: string, owing: boolean | "cold" = false) => { for (const e of to) { (digest[e] ??= { lines: [], owing: [], cold: [] })[owing === "cold" ? "cold" : owing ? "owing" : "lines"].push(line); } };
 
   // Consultations tomorrow (and today, for the digest).
   const startT = vanToUtc(today, "00:00"), endTm = vanToUtc(vanDate(2), "00:00");
@@ -3051,6 +3051,9 @@ ${h("Before we arrive")}<ul style="padding-left:20px;margin:8px 0 16px"><li styl
     }
   }
 
+  // Leads ready to go cold: 10+ tries over 7+ days with no reply. The owner decides with one tap.
+  for (const c of await readyForCold()) add(await teamTo(c.created_by, "digest"), `${escapeHtml(c.name || "A lead")}: ${c.tries} tries over ${c.days} days, no reply yet`, "cold");
+
   // One morning email per person, once a day, only when there's something on.
   const { data: last } = await db.from("settings").select("v").eq("k", "digest_last").maybeSingle();
   if (last?.v !== today && Object.keys(digest).length) {
@@ -3060,6 +3063,7 @@ ${h("Before we arrive")}<ul style="padding-left:20px;margin:8px 0 16px"><li styl
           from: NOAH_FROM, to, reply_to: NOAH_REPLY, subject: `Today and tomorrow at AquaZen (${new Date().toLocaleDateString("en-CA", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" })})`,
           html: emailShell({ team: true, preheader: "Consultations, deliveries and balances to confirm.", body:
             (d.lines.length ? `${h("On the calendar")}<ul style="padding-left:20px">${d.lines.map((l) => `<li style="margin-bottom:8px">${l}</li>`).join("")}</ul>` : "") +
+            (d.cold.length ? `${h("Ready to go cold")}<p style="color:${MUTED}">No reply after at least 10 tries over a week. Open them and tap Move to Cold to start the drip emails, or keep trying.</p><ul style="padding-left:20px">${d.cold.map((l) => `<li style="margin-bottom:8px">${l}</li>`).join("")}</ul>` : "") +
             (d.owing.length ? `${h("Balances owing before delivery")}<p style="color:${MUTED}">The customer gets an automatic reminder two weeks out and again five days out.</p><ul style="padding-left:20px">${d.owing.map((l) => `<li style="margin-bottom:8px">${l}</li>`).join("")}</ul>` : "") +
             button(`${SITE_URL}/staff/`, "Open the back office") }),
         });
@@ -3069,6 +3073,108 @@ ${h("Before we arrive")}<ul style="padding-left:20px;margin:8px 0 16px"><li styl
     await db.from("settings").upsert({ k: "digest_last", v: today });
   }
   return new Response(JSON.stringify({ ok: true, today, ...done }), { headers: { "Content-Type": "application/json" } });
+}
+
+// ---- Unqualified and Cold leads, and the Cold drip (Dec 10, 2026, Shaun) ----
+// Cold = 10+ contact tries (calls, voicemails, texts, emails) over 7+ days since their last reply, with no reply.
+const COLD_TRIES = 10, COLD_DAYS = 7, DRIP_WEEKLY = 4;
+const TRY_KINDS = ["call", "voicemail", "text", "email"];
+async function readyForCold() {
+  const db = admin();
+  const { data: cs } = await db.from("customers").select("id, name, created_by, last_reply_at, customer_contacts(kind, at), sales(status)")
+    .is("cold_at", null).is("unqualified_at", null).limit(2000);
+  const out: { id: string; name: string; created_by: string | null; tries: number; days: number }[] = [];
+  for (const c of cs ?? []) {
+    if ((c.sales ?? []).some((s: { status: string }) => s.status !== "draft" && s.status !== "cancelled")) continue;
+    const since = c.last_reply_at ? Date.parse(c.last_reply_at) : 0;
+    const tries = (c.customer_contacts ?? []).filter((x: { kind: string; at: string }) => TRY_KINDS.includes(x.kind) && Date.parse(x.at) > since).map((x: { at: string }) => Date.parse(x.at));
+    if (tries.length < COLD_TRIES) continue;
+    const days = Math.floor((Date.now() - Math.min(...tries)) / 864e5);
+    if (days >= COLD_DAYS) out.push({ id: c.id, name: c.name, created_by: c.created_by, tries: tries.length, days });
+  }
+  return out;
+}
+type Drip = { subject: string; body: string; approved: boolean };
+async function dripEmails(): Promise<Drip[]> {
+  const { data } = await admin().from("settings").select("v").eq("k", "drip_emails").maybeSingle();
+  try { const a = JSON.parse(data?.v || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+}
+function dripHtml(d: Drip, first: string, token: string) {
+  const fill = (t: string) => t.replace(/\{first\}/g, first || "there");
+  const paras = fill(d.body).split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>").replace(/(https:\/\/aquazen\.ca[^\s<]*)/g, '<a href="$1">$1</a>')}</p>`).join("");
+  return { subject: fill(d.subject), html: emailShell({ preheader: fill(d.subject), body: paras +
+    `<p style="color:${MUTED};font-size:12px;margin-top:28px">You're getting this because you asked AquaZen about a hot tub. <a href="${SITE_URL}/unsubscribe/?t=${token}" style="color:${MUTED}">Stop these emails</a>. AquaZen, Burnaby, BC.</p>` }) };
+}
+// The schedule: step 0..3 a week apart, then a month apart, cycling through the monthly emails.
+function dripPick(list: Drip[], step: number) {
+  if (step < DRIP_WEEKLY) return list[step];
+  const monthly = list.slice(DRIP_WEEKLY);
+  return monthly.length ? monthly[(step - DRIP_WEEKLY) % monthly.length] : undefined;
+}
+// Daily from pg_cron (x-cron-secret). Sends the next drip email to every Cold lead that's due, if that email is approved.
+async function route_drip(req: Request): Promise<Response> {
+  const db = admin();
+  const { data: ok } = await db.rpc("check_cron_secret", { s: req.headers.get("x-cron-secret") ?? "" });
+  if (!ok) return new Response("Forbidden", { status: 403 });
+  const list = await dripEmails();
+  const { data: cs } = await db.from("customers").select("id, name, email, drip_step, drip_token, sales(status)")
+    .not("cold_at", "is", null).is("unqualified_at", null).is("drip_unsub_at", null).not("email", "is", null)
+    .lte("drip_next_at", new Date().toISOString()).limit(200);
+  let sent = 0, waiting = 0;
+  for (const c of cs ?? []) {
+    if ((c.sales ?? []).some((s: { status: string }) => s.status !== "draft" && s.status !== "cancelled")) continue;
+    const d = dripPick(list, c.drip_step);
+    if (!d || !d.approved || !d.subject || !d.body) { waiting++; continue; }
+    try {
+      const m = dripHtml(d, firstNameOf(c.name || ""), c.drip_token);
+      await sendEmail({ from: FROM, to: c.email, reply_to: REPLY_TO, subject: m.subject, html: m.html });
+      const next = c.drip_step + 1;
+      await db.from("customers").update({ drip_step: next, drip_next_at: new Date(Date.now() + (next < DRIP_WEEKLY ? 7 : 30) * 864e5).toISOString() }).eq("id", c.id);
+      await db.from("customer_contacts").insert({ customer_id: c.id, kind: "drip", note: m.subject });
+      sent++;
+    } catch (e) { console.error("drip", c.id, e); }
+  }
+  return new Response(JSON.stringify({ sent, waiting }), { headers: { "Content-Type": "application/json" } });
+}
+// Public: the unsubscribe link in every drip email. POST {t}.
+async function route_drip_unsub(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  const b = await req.json().catch(() => ({}));
+  const t = String(b.t ?? "");
+  if (!/^[0-9a-f]{32}$/.test(t)) return json(req, { error: "That link isn't right." }, 400);
+  const db = admin();
+  const { data: c } = await db.from("customers").select("id, drip_unsub_at").eq("drip_token", t).maybeSingle();
+  if (!c) return json(req, { error: "That link isn't right." }, 404);
+  if (!c.drip_unsub_at) {
+    await db.from("customers").update({ drip_unsub_at: new Date().toISOString(), drip_next_at: null }).eq("id", c.id);
+    await db.from("customer_contacts").insert({ customer_id: c.id, kind: "drip", note: "Unsubscribed from the drip emails" });
+  }
+  return json(req, { ok: true });
+}
+// Admins: read and save the drip emails. GET -> {emails}. POST {emails} (subject, body, approved).
+async function route_drip_emails(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me || me.profile.role !== "admin") return jsonAuth(req, { error: "Only admins can change the drip emails." }, 403);
+  if (req.method === "GET") return jsonAuth(req, { emails: await dripEmails(), weekly: DRIP_WEEKLY });
+  const b = await req.json().catch(() => ({}));
+  if (!Array.isArray(b.emails)) return jsonAuth(req, { error: "Nothing to save." }, 400);
+  // deno-lint-ignore no-explicit-any
+  const emails = b.emails.slice(0, 20).map((d: any) => ({ subject: String(d.subject ?? "").slice(0, 200), body: String(d.body ?? "").slice(0, 6000), approved: !!d.approved }));
+  await admin().from("settings").upsert({ k: "drip_emails", v: JSON.stringify(emails) });
+  return jsonAuth(req, { ok: true, emails });
+}
+// Admins: send one drip email to themselves to see it. POST {i}.
+async function route_drip_test(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me || me.profile.role !== "admin") return jsonAuth(req, { error: "Admins only." }, 403);
+  const b = await req.json().catch(() => ({}));
+  const d = (await dripEmails())[Number(b.i)];
+  if (!d) return jsonAuth(req, { error: "Save it first." }, 400);
+  const m = dripHtml(d, firstNameOf(me.profile.full_name || ""), "0".repeat(32));
+  await sendEmail({ from: FROM, to: me.profile.email, reply_to: REPLY_TO, subject: `[Test] ${m.subject}`, html: m.html });
+  return jsonAuth(req, { ok: true, to: me.profile.email });
 }
 
 // ---- Getting ready for delivery, in the customer's account (Dec 10, 2026, Shaun) ----
@@ -4794,7 +4900,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
-  "login-link": route_login_link, "invite-staff": route_invite_staff, "invite-accept": route_invite_accept, "password-set": route_password_set, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
+  "login-link": route_login_link, "invite-staff": route_invite_staff, "drip": route_drip, "drip-unsub": route_drip_unsub, "drip-emails": route_drip_emails, "drip-test": route_drip_test, "invite-accept": route_invite_accept, "password-set": route_password_set, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
   "sale-progress": route_sale_progress, "customer-delete": route_customer_delete, "sale-delete": route_sale_delete, "sale-reopen": route_sale_reopen, "past-sale": route_past_sale, "lead-assign": route_lead_assign,

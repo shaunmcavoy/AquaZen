@@ -715,7 +715,7 @@ def build_app():
     }
     data = f"<script>window.AZ_TUBS={json.dumps(tubs)};window.AZ_PRODUCTS={json.dumps(products)};</script>\n"
     mpdata = f"<script>window.AZ_MP={json.dumps(build_mpkit())};window.AZ_IMGS={json.dumps(build_imglib())};</script>\n"
-    for slug, title, js in [("login", "Sign in", "login"), ("staff", "Staff portal", "staff"), ("sign", "Sign your agreement", "sign"), ("portal", "Your portal", "portal"), ("pay", "Secure payment", "pay"), ("review", "Rate your delivery", "review")]:
+    for slug, title, js in [("login", "Sign in", "login"), ("staff", "Staff portal", "staff"), ("sign", "Sign your agreement", "sign"), ("portal", "Your portal", "portal"), ("pay", "Secure payment", "pay"), ("review", "Rate your delivery", "review"), ("unsubscribe", "Stop these emails", "unsub")]:
         body = open(os.path.join(ROOT, "src", "app", slug + ".html")).read()
         write(f"{slug}/index.html", f"""<!doctype html>
 <html lang="en-CA">
@@ -831,7 +831,7 @@ STORE = {
     "areaServed": [{"@type": "City", "name": c} for c in DELIVERY_AREA],
     "knowsAbout": ["hot tubs", "swim spas", "hot tub water care", "hot tub installation in BC"],
 }
-APP_DIRS = ("login", "staff", "sign", "portal", "review")
+APP_DIRS = ("login", "staff", "sign", "portal", "review", "unsubscribe")
 
 
 def build_faq():
