@@ -9,7 +9,7 @@
   // "What are you dreaming of?" only shows on the stand-alone page, where swim spas and mini pools come in too.
   var STEPS = [
     { id: 'kind', title: 'What are you dreaming of?', sub: 'Pick the one that feels closest. You can change your mind later.',
-      type: 'single', showIf: function () { return !embedded && !fromModel; }, options: [
+      type: 'single', showIf: function () { return !embedded && !fromModel && !wantKind; }, options: [
         { v: 'hot_tub', l: 'A hot tub', d: 'Soak, unwind and reconnect' },
         { v: 'swim_spa', l: 'A swim spa', d: 'Swim, train and soak in one' },
         { v: 'mini_pool', l: 'A mini pool', d: 'Summer at home, without the full dig' },
@@ -117,6 +117,9 @@
   var cameFrom = (function () { try { return (new URLSearchParams(location.search).get('from') || '').replace(/[^a-z]/g, '').slice(0, 20); } catch (e) { return ''; } })();
   // Came from a model page? Remember which tub caught their eye.
   var fromModel = (function () { try { return (new URLSearchParams(location.search).get('model') || '').replace(/[^a-z-]/g, '').slice(0, 30); } catch (e) { return ''; } })();
+  // ?want=mini_pool or ?want=swim_spa (the Mini pools page, Dec 10, 2026): skip "What are you dreaming of?".
+  var wantKind = (function () { try { var w = new URLSearchParams(location.search).get('want'); return w === 'mini_pool' || w === 'swim_spa' ? w : ''; } catch (e) { return ''; } })();
+  if (wantKind) answers.kind = wantKind;
   var others = {};
   var contact = { first: '', last: '', email: '', phone: '', city: '', time: '', emailOk: false, news: false, website: '' };
   var idx = 0;
@@ -189,7 +192,7 @@
     next.textContent = s.type === 'contact' ? (embedded ? 'Activate my $500 coupon' : 'Send my answers') : (toTubs(answers) && idx === steps.length - 1) ? 'Show me my hot tubs' : 'Continue';
 
     var short = embedded && s.type === 'contact';
-    var title = short ? 'Your two matches are ready, and your $500 coupon is ready to activate.' : s.title;
+    var title = short ? 'Your two matches are ready, and your $500 coupon is ready to activate.' : s.title.replace(/hot tub/g, answers.kind === 'mini_pool' ? 'mini pool' : answers.kind === 'swim_spa' ? 'swim spa' : 'hot tub');
     var sub = short ? (answers.meet === 'phone' ? "Where should I send them? I'll show your matches right here, then call you to talk it through." : answers.meet === 'email' ? "Where should I send them? I'll show your matches right here and send them to your email." : "Tell me where to send them, and your coupon is activated and registered to you. I'll show your matches right here.") + " No pressure, and no one else sees your details." : s.sub;
     var h = '<p class="fz-count">' + (idx + 1) + ' of ' + steps.length + '</p>';
     h += (embedded ? '<h2' : '<h1') + ' class="fz-title" tabindex="-1">' + esc(title) + (embedded ? '</h2>' : '</h1>');

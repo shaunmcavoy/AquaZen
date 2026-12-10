@@ -476,6 +476,7 @@
    "heater": "Gecko 4 kW, 240V",
    "panel": "Gecko K506",
    "photos": [
+    "harmony-quarter",
     "st-harmony-ss-1",
     "harmony-overhead",
     "st-harmony-ss-2",
@@ -858,7 +859,7 @@
   ],
   "features": [
    [
-    "bro-swim-2",
+    "swim-two-ways",
     "Two ways to swim",
     "River jets give a smooth, adjustable current. Professional models use a 9-speed hydraulic turbine for a wider, deeper flow."
    ],
@@ -918,7 +919,7 @@
    "photos": [
     "solara-quarter",
     "solara-overhead",
-    "bro-swim-2",
+    "ls-solara-life",
     "bro-swim-3",
     "bro-touch",
     "bro-speaker",
@@ -949,7 +950,7 @@
    "photos": [
     "drift-quarter",
     "drift-overhead",
-    "bro-swim-2",
+    "ls-drift-life",
     "bro-swim-3",
     "bro-touch",
     "bro-speaker",
@@ -980,8 +981,8 @@
    "photos": [
     "fusion-quarter",
     "fusion-overhead",
+    "ls-fusion-life",
     "ls-fusion-jets",
-    "bro-swim-2",
     "bro-swim-3",
     "bro-touch",
     "bro-speaker",
@@ -1012,7 +1013,7 @@
    "photos": [
     "fusion-professional-quarter",
     "fusion-professional-overhead",
-    "bro-swim-2",
+    "ls-fusion-professional-life",
     "bro-swim-3",
     "bro-touch",
     "bro-speaker",
@@ -1043,10 +1044,10 @@
    "photos": [
     "flow-quarter",
     "flow-overhead",
+    "ls-flow-life",
     "ls-flow-panel",
     "ls-flow-speaker",
     "ls-flow-jets",
-    "bro-swim-2",
     "bro-swim-3",
     "bro-touch",
     "bro-speaker",
@@ -1078,7 +1079,6 @@
     "flow-professional-quarter",
     "flow-professional-overhead",
     "ls-flowpro-turbine",
-    "bro-swim-2",
     "bro-swim-3",
     "bro-touch",
     "bro-speaker",

@@ -100,7 +100,7 @@ def header():
     <nav class="nav-links" aria-label="Main">
       <button class="nav-drop" type="button" aria-expanded="false" aria-controls="mega-tubs">Hot tubs</button>
       {'<button class="nav-drop" type="button" aria-expanded="false" aria-controls="mega-swim">Swim spas</button>' if SWIM_READY else '<a href="/#water">Swim spas</a>'}
-      <a href="/#water">Mini pools</a>
+      <a href="/mini-pools/">Mini pools</a>
       <a href="/how-we-deliver-zen/">How we deliver Zen</a>
       <a href="/about-us/">About us</a>
       <a class="nav-signin" href="/login/">Sign in</a>
@@ -120,7 +120,7 @@ def header():
 {swim_mega}  <div class="mmenu" id="mmenu" hidden>
     <details><summary>Hot tubs</summary><ul>{m_tubs}<li><a href="/hot-tubs/">All hot tubs</a></li></ul></details>
     {f'<details><summary>Swim spas</summary><ul>{m_swim}<li><a href="/swim-spas/">All swim spas</a></li></ul></details>' if SWIM_READY else '<a href="/#water">Swim spas</a>'}
-    <a href="/#water">Mini pools</a>
+    <a href="/mini-pools/">Mini pools</a>
     <a href="/how-we-deliver-zen/">How we deliver Zen</a>
     <a href="/about-us/">About us</a>
     <a href="/login/">Sign in <span class="mmenu-sub">Customers and staff</span></a>
@@ -188,8 +188,8 @@ def comes_with(kind):
     else:
         items = [
             ("Award winning", "The AquaSolus Swim Spa Series is a WhatSpa? Best Buy award winner.", "bro-swim-3"),
-            ("Three ways to set it up", "Professional: a 9-speed turbine for a smooth, deep current, from an easy recovery swim up to a 0:56 per 100 m pace. Standard: three river jets for a broad current. Dual Zone: a swim lane and a separate hot tub, each at its own temperature.", "bro-swim-2"),
-            ("Six-colour LED lighting", "Lights above and below the waterline, with six shades from Halo to Ember."),
+            ("Three ways to set it up", "Professional: a 9-speed turbine for a smooth, deep current, from an easy recovery swim up to a 0:56 per 100 m pace. Standard: three river jets for a broad current. Dual Zone: a swim lane and a separate hot tub, each at its own temperature.", "swim-setups"),
+            ("Six-colour LED lighting", "Lights above and below the waterline, with six shades from Halo to Ember.", "swim-led"),
             ("Bluetooth sound with a subwoofer", "Stereo speakers and a subwoofer come standard. Drift and Solara add two transducer speakers you feel through the water.", "feat-speaker"),
             ("Two shell finishes", "Aristech acrylic in Sterling Silver or Odyssey, in a Luna Grey composite cabinet with a 304 stainless steel frame inside."),
             ("Designed in England", "AquaSolus is a Superior Wellness brand, designed and engineered in England."),
@@ -1043,6 +1043,33 @@ def build_story():
     page += FOOT.format(fz="/find-your-zen/")
     write("about-us/index.html", page)
 
+def build_mini():
+    """Mini pools (Dec 10, 2026, Shaun: the Mini pools menu link went nowhere). A short page with the AquaSolus
+    brochure photos and Find my mini pool (the Find your Zen form preset to mini pools). No specs or prices
+    here until Shaun has them: Shaun walks people through the options on a call."""
+    page = head("Mini pools | AquaZen", "AquaSolus mini pools from AquaZen in Burnaby. Summer at home, without the full dig. Tell us what you're picturing and Shaun will walk you through the options.")
+    page += """<main>
+<section class="tub-intro story-hero"><div class="wrap center">
+<p class="eyebrow">Mini pools</p>
+<h1 class="display">Summer at home,<br><span class="zen-y">without the full dig.</span></h1>
+<p class="lede">A mini pool gives you a place to cool off, float and slow down right in your own backyard, which means the best part of summer is a few steps from your back door.</p>
+<div class="hero-ctas"><a class="pill" href="/find-your-zen/?want=mini_pool">Find my mini pool</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
+</div></section>
+<section class="gallery"><div class="wrap"><div class="mini-grid">
+<img src="/assets/img/models/bro-mini-3.webp" alt="A mini pool set into a deck beside a modern garden studio" loading="lazy">
+<img src="/assets/img/models/bro-mini-4.webp" alt="A mini pool in a garden of grasses and olive trees" loading="lazy">
+<img src="/assets/img/models/bro-mini-2.webp" alt="A mini pool on a timber deck" loading="lazy">
+</div></div></section>
+<section class="story-why"><div class="wrap narrow center">
+<h2 class="h2">Let's find the one that fits.</h2>
+<p class="lede">Every backyard is different. Answer a few quick questions about your space and how you'd use it, and Shaun will walk you through the sizes, the options and the price, and plan how we'd get it to your spot, so there are no surprises.</p>
+<div class="hero-ctas"><a class="pill" href="/find-your-zen/?want=mini_pool">Find my mini pool</a></div>
+<p class="muted small">Photos from AquaSolus. The backyards are illustrations, not our customers' homes.</p>
+</div></section>
+"""
+    page += FOOT.format(fz="/find-your-zen/?want=mini_pool")
+    write("mini-pools/index.html", page)
+
 def build_yours():
     """Your hot tub (Dec 6, 2026, Shaun): after Find your Zen, their two matches side by side, choose one,
     then build it (colour, every upgrade at $0, steps, VX4 lifter and delivery at $0, coupon, totals, delivery time)
@@ -1226,6 +1253,7 @@ if __name__ == "__main__":
     build_faq()
     build_visit()
     build_story()
+    build_mini()
     build_yours()
     build_zen()
     build_app()

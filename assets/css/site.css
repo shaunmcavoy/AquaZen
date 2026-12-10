@@ -1002,7 +1002,7 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 @media (max-width:1000px){.incl-grid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:600px){.incl-grid{grid-template-columns:1fr}.incl{padding:64px 0}.solus{padding:64px 0}.solus-row{grid-template-columns:80px 1fr}}
 .incl-item{overflow:hidden}
-.incl-item img{display:block;width:calc(100% + 56px);margin:-28px -28px 20px;aspect-ratio:4/3;object-fit:cover}
+.incl-item img{display:block;width:calc(100% + 56px);max-width:none;margin:-28px -28px 20px;aspect-ratio:4/3;object-fit:cover}
 .hz-talk{font-size:15px;text-align:center}
 .fz-stock{font-size:14px;font-weight:600;color:#b25000;margin:6px 0 10px}.fz-stock.in{color:#1a7f4b}
 .stock-note{display:inline-block;margin:14px auto 0;padding:8px 14px;border-radius:12px;background:#fff4e5;color:#8a4b00;font-size:15px;font-weight:600}
@@ -1503,3 +1503,7 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .noahw-av i{position:absolute;right:-6px;bottom:-4px;font:700 9px/1 var(--font);font-style:normal;letter-spacing:.02em;padding:3px 4px;border-radius:6px;background:var(--sunset);color:#fff}
 .noahw-panel header .noahw-av{width:40px;height:40px}
 .noahw-launch{padding-left:10px}
+/* Mini pools page (Dec 10, 2026) */
+.mini-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.mini-grid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:18px;display:block}
+@media (max-width:720px){.mini-grid{grid-template-columns:1fr}.mini-grid img{aspect-ratio:4/3}}
