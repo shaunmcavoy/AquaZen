@@ -609,3 +609,78 @@ body.presenting .appbar,body.presenting #view-sale>*:not(#presentBar):not(#prese
 .coupon-pill{background:#f0bf33;color:#1d1d1f;font-weight:700}
 .cs-card{border:2px solid #f0bf33;background:#fffaf0;border-radius:16px;padding:16px 18px;margin-bottom:16px}
 .cs-card h3{margin-top:0}
+/* ---------- Rooms (Dec 9, 2026): the front hall of tiles, big cards inside each room ---------- */
+.roombar .wrap{align-items:center;padding-block:22px 18px}
+.roomtitle{min-width:0}
+.homebtn{display:inline-flex;align-items:center;gap:8px;margin-bottom:12px;padding:10px 18px;border-radius:999px;background:#fff;color:#1d1d1f;text-decoration:none;font-weight:700;font-size:1rem}
+.homebtn:hover{background:var(--gold)}
+.roombar .eyebrow{color:#a1a1a6;font-size:.95rem;font-weight:500}
+.roombar h1{font-size:clamp(2rem,5vw,2.8rem)}
+.az-stripes{display:grid;gap:3px}
+.az-stripes i{display:block;height:5px}
+.az-stripes i:nth-child(1){background:#c93533}.az-stripes i:nth-child(2){background:#f78800}.az-stripes i:nth-child(3){background:#f0bf33}.az-stripes i:nth-child(4){background:#6eaa8f}.az-stripes i:nth-child(5){background:#347c6e}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.doors{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+.room,.door{display:flex;flex-direction:column;background:#fff;border-radius:22px;overflow:hidden;text-decoration:none;color:var(--ink);border:1px solid rgba(0,0,0,.06);box-shadow:0 1px 2px rgba(0,0,0,.04);transition:transform .15s ease,box-shadow .15s ease}
+.room:hover,.door:hover,.room:focus-visible,.door:focus-visible{transform:translateY(-3px);box-shadow:0 10px 28px rgba(0,0,0,.12)}
+.room-img{display:block;aspect-ratio:16/9;overflow:hidden;border-bottom:6px solid var(--rc,#f0bf33);background:#1d1d1f}
+.room-img img{width:100%;height:100%;object-fit:cover}
+.room-body{display:grid;gap:4px;padding:16px 18px 20px}
+.room-body b{font-family:var(--display);font-size:1.45rem;letter-spacing:-.02em}
+.room-body span{color:var(--muted);font-size:1rem}
+.room-count.live{color:var(--ink);font-weight:600}
+.door .room-body span{font-size:1.02rem}
+@media (prefers-reduced-motion:reduce){.room,.door{transition:none}.room:hover,.door:hover{transform:none}}
+@media (max-width:620px){
+  .rooms{grid-template-columns:1fr 1fr;gap:12px}
+  .room{border-radius:18px}
+  .room-body{padding:12px 13px 15px}
+  .room-body b{font-size:1.15rem}
+  .room-body span{font-size:.88rem}
+  .roombar .wrap{flex-direction:column;align-items:stretch;gap:10px}
+  body:not([data-room="home"]) .roombar .appbar-right{display:none}
+  .roombar .appbar-right{justify-content:flex-start}
+  .roombar .appbar-right a.btn{display:none}
+  .who{font-size:.85rem}
+}
+/* Cards instead of spreadsheet rows */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.xcard{position:relative;background:#fff;border:1px solid rgba(0,0,0,.07);border-radius:20px;padding:18px 20px;cursor:pointer;display:grid;gap:8px;align-content:start;transition:box-shadow .15s ease}
+.xcard:hover,.xcard:focus-visible{box-shadow:0 8px 24px rgba(0,0,0,.1);outline:none}
+.xcard-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.xcard-top h3{font-size:1.3rem;line-height:1.2}
+.xcard-top .pill{font-size:.85rem;padding:5px 12px}
+.xcard-what{font-size:1.05rem}
+.xcard-owing{font-weight:700;color:#9a3412}
+.xcard-meta{color:var(--muted);font-size:.92rem}
+.xcard-nums{display:flex;gap:22px;flex-wrap:wrap}
+.xcard-nums small{display:block;color:var(--muted);font-size:.8rem;font-weight:600}
+.xcard-nums b{font-size:1.25rem;font-variant-numeric:tabular-nums}
+.xcard-nums .pos{color:#2f5d26}.xcard-nums .neg{color:#b42318}
+.xcard-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.act{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;background:var(--paper);color:var(--ink);font-weight:700;text-decoration:none;border:1px solid rgba(0,0,0,.08)}
+.act:hover{background:var(--gold)}
+.xcard .selcol{position:absolute;top:14px;right:14px;display:none}
+.xcard .selcol input{width:22px;height:22px}
+.cards .empty{color:var(--muted);padding:30px 0}
+.emptycard{grid-column:1/-1;background:#fff;border-radius:20px;padding:34px;text-align:center;display:grid;gap:10px;justify-items:center}
+.emptycard p{color:var(--muted)}
+.selall{display:inline-flex;gap:8px;align-items:center;font-weight:600;color:var(--muted)}
+.pickrow{display:flex;gap:18px;align-items:center}
+.pickrow .selall{display:none}
+.picking .pickrow .selall{display:inline-flex}
+.picking .xcard .selcol{display:block}
+.picking .xcard .xcard-top{padding-right:34px}
+#view-sales .xcard .xcard-top{padding-right:0}
+body:not([data-room="home"]) .appmain .wrap{gap:18px}
+#view-customers .listhead .filters,#view-sales .listhead .filters{overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;max-width:100%}
+#view-customers .chip,#view-sales .chip{font-size:.95rem;padding:11px 17px;white-space:nowrap}
+#view-customers .listhead,#view-sales .listhead{flex-wrap:nowrap}
+@media (max-width:620px){
+  .cards{grid-template-columns:1fr}
+  #view-customers .listhead,#view-sales .listhead{flex-wrap:wrap}
+  #view-customers .listhead .btn,#view-sales .listhead .btn{width:100%}
+}
+.textbtn{background:none;border:0;color:var(--water-deep);font:inherit;font-weight:700;cursor:pointer;padding:6px 0}
+.xcard .coupon-pill{background:#f0bf33;color:#1d1d1f}
+#view-customer > .back,#view-sale > .back{display:none}

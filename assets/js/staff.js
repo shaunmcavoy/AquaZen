@@ -231,10 +231,63 @@
     return (p.menus || MENU_DEFAULTS[p.role] || []).filter(function (k) { return allowed.indexOf(k) >= 0; });
   }
   function can(key) { return menusFor(me.profile).indexOf(key) >= 0; }
-  function firstMenu() {
-    var mine = menusFor(me.profile);
-    return mine.indexOf('sales') >= 0 ? 'sales' : MENUS.map(function (m) { return m.key; }).filter(function (k) { return mine.indexOf(k) >= 0; })[0] || '';
+  // ---------- Rooms (Dec 9, 2026, Shaun: "like rooms in a house") ----------
+  // The front hall shows one big tile per room. Inside a room you only see that room, with "All rooms" to go back.
+  var STRIPE = ['#c93533', '#f78800', '#f0bf33', '#6eaa8f', '#347c6e'];
+  var ROOMS = [
+    { key: 'customers', label: 'Customers', img: 'couple-sunset', say: 'Leads and customers' },
+    { key: 'sales', label: 'Sales', img: 'golden-deck', say: 'Every deal, draft to delivered', also: ['new'] },
+    { key: 'deliveries', label: 'Deliveries', img: 'cover-lift', say: 'What is going out' },
+    { key: 'service', label: 'Service', img: 'hand-jets', say: 'Owner service requests' },
+    { key: 'adsroom', label: 'Ads', img: 'lit-dusk', say: 'Results, the studio and Marketplace', doors: ['adresults', 'ads', 'marketplace'] },
+    { key: 'noah', label: 'Noah', img: 'woman-relaxing', say: 'Our online salesperson' },
+    { key: 'money', label: 'Money', img: 'golden-field', say: 'Profit, commissions, what is owed' },
+    { key: 'products', label: 'Products', img: 'above-patio', say: 'Costs, prices and add-ons' },
+    { key: 'team', label: 'Team', img: 'patio-towels', say: 'Who works here and what they see' },
+    { key: 'resources', label: 'Documents', img: 'handmade', say: 'The AquaSolus book and guides' }
+  ];
+  var DOORS = {
+    adresults: { label: 'Ad results', img: 'sunset-lawn', say: 'What the ads spent, who came and who bought. Pause or change budgets.' },
+    ads: { label: 'Ad studio', img: 'evening-deck', say: 'Make a new ad and send it to Facebook and Instagram.' },
+    marketplace: { label: 'Marketplace kit', img: 'garden-deck', say: 'Every hot tub ready to post on Marketplace and in buy and sell groups.' }
+  };
+  function roomOpen(r) { return r.doors ? r.doors.some(can) : can(r.key) || (r.also || []).some(can); }
+  function myRooms() { return ROOMS.filter(roomOpen); }
+  function roomOf(view) {
+    if (view === 'sale' || view === 'new') return 'sales';
+    if (view === 'customer') return 'customers';
+    if (DOORS[view]) return 'adsroom';
+    return view;
   }
+  function imgUrl(k) { return '/assets/img/ads/lib/t/' + k + '.jpg'; }
+  function buildRooms() {
+    var rs = myRooms();
+    $('#roomGrid').innerHTML = rs.map(function (r, i) {
+      var c = STRIPE[i % STRIPE.length], first = r.key === 'sales' && !can('sales') ? 'new' : r.key;
+      return '<a class="room" href="#' + first + '" style="--rc:' + c + '"><span class="room-img"><img src="' + imgUrl(r.img) + '" alt="" loading="lazy"></span>' +
+        '<span class="room-body"><b>' + r.label + '</b><span class="room-count" data-count="' + r.key + '">' + r.say + '</span></span></a>';
+    }).join('');
+    $('#adsDoors').innerHTML = ['adresults', 'ads', 'marketplace'].filter(can).map(function (k, i) {
+      var d = DOORS[k];
+      return '<a class="door" href="#' + k + '" style="--rc:' + STRIPE[(i + 3) % STRIPE.length] + '"><span class="room-img"><img src="' + imgUrl(d.img) + '" alt="" loading="lazy"></span><span class="room-body"><b>' + d.label + '</b><span>' + d.say + '</span></span></a>';
+    }).join('');
+    roomCounts();
+  }
+  function setCount(k, txt) { var el = $('[data-count="' + k + '"]'); if (el && txt) { el.textContent = txt; el.classList.add('live'); } }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function roomCounts() {
+    var week = new Date(Date.now() - 7 * 864e5).toISOString();
+    if (can('customers')) sb.from('customers').select('id', { count: 'exact', head: true }).gte('created_at', week).then(function (r) { if (r.count != null) setCount('customers', r.count ? plural(r.count, 'new lead', 'new leads') + ' this week' : 'No new leads this week'); });
+    if (can('sales')) sb.from('sales').select('id', { count: 'exact', head: true }).in('status', ['draft', 'awaiting_customer']).then(function (r) { if (r.count != null) setCount('sales', r.count ? plural(r.count, 'deal', 'deals') + ' not signed yet' : 'Nothing waiting to sign'); });
+    if (can('deliveries')) sb.from('sales').select('id', { count: 'exact', head: true }).in('status', ['deposit_paid', 'delivery_scheduled']).then(function (r) { if (r.count != null) setCount('deliveries', r.count ? plural(r.count, 'hot tub', 'hot tubs') + ' to deliver' : 'Nothing to deliver'); });
+    if (can('service')) AZ.api('service-list', {}).then(function (r) { var n = (r.requests || []).filter(function (x) { return x.status !== 'done'; }).length; setCount('service', n ? plural(n, 'open request', 'open requests') : 'All clear'); }).catch(function () {});
+  }
+  function hello() {
+    var h = new Date().getHours(), first = (me.profile.full_name || '').split(' ')[0];
+    return (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + first : '');
+  }
+
+  function firstMenu() { return myRooms().length ? 'home' : ''; }
   function closeMenus(except) {
     $$('.menu-group').forEach(function (g) { if (g !== except) { g.classList.remove('open'); var b = g.querySelector('.menu-btn'); if (b) b.setAttribute('aria-expanded', 'false'); } });
   }
@@ -265,12 +318,22 @@
     var t = $('.tabs a[data-tab="' + tab + '"]'); if (t) t.setAttribute('aria-current', 'page');
     $$('.menu-group').forEach(function (g) { g.classList.toggle('is-current', !!g.querySelector('[data-tab="' + tab + '"]')); });
     closeMenus();
-    $('#staffTitle').textContent = { sales: 'Sales', sale: current && current.id ? 'Sale #' + current.number : 'New sale', team: 'Team', products: 'Products', deliveries: 'Deliveries', service: 'Service', resources: 'Documents', money: 'Financials', ads: 'Ad studio', adresults: 'Ad results', noah: 'Noah', marketplace: 'Marketplace kit', customers: 'Customers', customer: 'Customer', none: 'Nothing here yet' }[view] || 'Sales';
+    $('#staffTitle').textContent = { home: 'Where to?', adsroom: 'Ads', sales: 'Sales', sale: current && current.id ? 'Sale #' + current.number : 'New sale', team: 'Team', products: 'Products', deliveries: 'Deliveries', service: 'Service', resources: 'Documents', money: 'Money', ads: 'Ad studio', adresults: 'Ad results', noah: 'Noah', marketplace: 'Marketplace kit', customers: 'Customers', customer: 'Customer', none: 'Nothing here yet' }[view] || 'Sales';
+    var room = roomOf(view);
+    var hb = $('#homeBtn');
+    hb.hidden = view === 'home' || view === 'none' || myRooms().length < 2;
+    // Inside something in a room, the button goes back to that room; in a room, back to all rooms.
+    var up = DOORS[view] ? ['adsroom', 'Ads'] : view === 'customer' ? ['customers', 'Customers'] : view === 'sale' && can('sales') ? ['sales', 'Sales'] : ['home', 'All rooms'];
+    hb.href = '#' + up[0];
+    hb.innerHTML = '<span aria-hidden="true">&larr;</span> ' + up[1];
+    $('#staffEyebrow').textContent = view === 'home' ? hello() : (DOORS[view] ? 'Ads' : 'AquaZen back office');
+    document.body.dataset.room = room;
     window.scrollTo(0, 0);
   }
 
   // Which menu a hash belongs to, so people only open what they've been given.
   function menuOf(h) {
+    if (h === 'home' || h === 'adsroom') return h;
     if (h === 'new' || h.indexOf('new-c-') === 0) return 'new';
     if (h === 'lead' || h.indexOf('cust-') === 0) return 'customers';
     if (h.indexOf('sale-') === 0) return 'sales';
@@ -279,9 +342,11 @@
   function route() {
     var h = location.hash.slice(1) || firstMenu();
     // Opening a sale from Customers or Deliveries is fine as long as they have one of those menus.
-    var key = menuOf(h), ok = can(key) || (key === 'sales' && h.indexOf('sale-') === 0 && (can('customers') || can('new')));
+    var key = menuOf(h), ok = key === 'home' ? myRooms().length > 0 : key === 'adsroom' ? DOORS && ['adresults', 'ads', 'marketplace'].some(can) : can(key) || (key === 'sales' && h.indexOf('sale-') === 0 && (can('customers') || can('new')));
     if (!ok) { var f = firstMenu(); if (f && f !== h) location.hash = f; else show('none'); return; }
-    if (h === 'deliveries') { show('deliveries'); loadDeliveries(); }
+    if (h === 'home') { show('home'); roomCounts(); }
+    else if (h === 'adsroom') { show('adsroom'); }
+    else if (h === 'deliveries') { show('deliveries'); loadDeliveries(); }
     else if (h === 'resources') { show('resources'); }
     else if (h === 'service') { show('service'); loadService(); }
     else if (h === 'team') { show('team'); loadTeam(); loadQb(); }
@@ -308,27 +373,38 @@
     q.then(function (r) {
       var rows = r.data || [], isAdmin = me.profile.role === 'admin';
       $('#saleRows').innerHTML = rows.length ? rows.map(function (s) {
-        var what = AZ.what(s) || '-';
+        var what = AZ.what(s) || 'No hot tub chosen yet';
         var rep = s.profiles ? (s.profiles.full_name || s.profiles.email) : '';
-        return '<tr data-id="' + s.id + '" data-n="' + s.number + '" tabindex="0">' + (isAdmin ? '<td class="selcol"><input type="checkbox" class="sel" aria-label="Select sale #' + s.number + '"></td>' : '') + '<td>' + s.number + '</td><td>' + AZ.esc(s.customers && s.customers.name) + '</td><td>' + AZ.esc(what) + '</td><td class="num">' + AZ.money(s.total) + '</td><td>' + AZ.pill(s.status) + '</td>' + (isAdmin ? '<td>' + AZ.esc(rep) + '</td><td class="num" data-profit="' + s.id + '"></td><td class="num" data-margin="' + s.id + '"></td>' : '') + '<td>' + AZ.date(s.updated_at) + '</td></tr>';
-      }).join('') : '<tr><td colspan="10" class="empty">No sales here yet. Start one with <a href="#new">New sale</a>.</td></tr>';
+        return '<article class="xcard" data-id="' + s.id + '" data-n="' + s.number + '" tabindex="0">' +
+          (isAdmin ? '<span class="selcol"><input type="checkbox" class="sel" aria-label="Select sale #' + s.number + '"></span>' : '') +
+          '<div class="xcard-top"><h3>' + AZ.esc((s.customers && s.customers.name) || 'No customer yet') + '</h3>' + AZ.pill(s.status) + '</div>' +
+          '<p class="xcard-what">' + AZ.esc(what) + '</p>' +
+          '<div class="xcard-nums"><span><small>Total</small><b>' + AZ.money(s.total) + '</b></span>' +
+          (isAdmin && SIGNED.indexOf(s.status) >= 0 ? '<span><small>Profit</small><b data-profit="' + s.id + '">-</b></span><span><small>Margin</small><b data-margin="' + s.id + '">-</b></span>' : '') + '</div>' +
+          '<p class="xcard-meta">Sale #' + s.number + (rep ? ' · ' + AZ.esc(rep) : '') + ' · updated ' + AZ.date(s.updated_at) + '</p></article>';
+      }).join('') : '<div class="emptycard"><h3>No sales here yet</h3><p>Start one and it will show up here.</p><a class="btn btn-gold" href="#new">New sale</a></div>';
       $('#selAll').checked = false; updateBulk();
       if (isAdmin) listProfits(rows);
     });
   }
   $('#saleRows').addEventListener('click', function (e) {
     if (e.target.closest('.selcol')) { if (!e.target.matches('input')) { var cb = e.target.closest('.selcol').querySelector('input'); cb.checked = !cb.checked; } updateBulk(); return; }
-    var tr = e.target.closest('tr[data-id]'); if (tr) location.hash = 'sale-' + tr.dataset.id;
+    var tr = e.target.closest('[data-id]'); if (tr) location.hash = 'sale-' + tr.dataset.id;
   });
 
   // ---------- Bulk delete (admins) ----------
-  function selected() { return $$('#saleRows .sel:checked').map(function (cb) { return cb.closest('tr'); }); }
+  function selected() { return $$('#saleRows .sel:checked').map(function (cb) { return cb.closest('[data-id]'); }); }
   function updateBulk() {
     var n = selected().length, b = $('#bulkDelete');
     $('#bulkBar').hidden = me.profile.role !== 'admin' || !n;
     $('#bulkCount').textContent = n + (n === 1 ? ' sale selected' : ' sales selected');
     b.dataset.confirm = ''; b.textContent = 'Delete selected'; $('#bulkMsg').textContent = '';
   }
+  $('#pickToggle').addEventListener('click', function () {
+    var on = !$('#view-sales').classList.contains('picking');
+    $('#view-sales').classList.toggle('picking', on); this.textContent = on ? 'Done' : 'Delete some sales';
+    if (!on) { $('#selAll').checked = false; $$('#saleRows .sel').forEach(function (cb) { cb.checked = false; }); updateBulk(); }
+  });
   $('#selAll').addEventListener('change', function () { var on = this.checked; $$('#saleRows .sel').forEach(function (cb) { cb.checked = on; }); updateBulk(); });
   $('#bulkClear').addEventListener('click', function () { $('#selAll').checked = false; $$('#saleRows .sel').forEach(function (cb) { cb.checked = false; }); updateBulk(); });
   $('#bulkDelete').addEventListener('click', function () {
@@ -344,7 +420,7 @@
       .catch(function (err) { $('#bulkMsg').textContent = err.message; })
       .finally(function () { b.disabled = false; });
   });
-  $('#saleRows').addEventListener('keydown', function (e) { var tr = e.target.closest('tr[data-id]'); if (tr && e.key === 'Enter') location.hash = 'sale-' + tr.dataset.id; });
+  $('#saleRows').addEventListener('keydown', function (e) { if (e.target.matches('input')) return; var tr = e.target.closest('[data-id]'); if (tr && e.key === 'Enter') location.hash = 'sale-' + tr.dataset.id; });
   $$('.filters .chip').forEach(function (c) {
     c.addEventListener('click', function () {
       $$('.filters .chip').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); c.setAttribute('aria-pressed', 'true');
@@ -813,9 +889,9 @@
   function teamName(id) { var p = (teamCache || []).filter(function (x) { return x.id === id; })[0]; return p ? (p.full_name || p.email) : ''; }
   function loadCustomers() {
     if (me.profile.role === 'admin' && !teamCache) { getTeam().then(function () { if (custCache) renderCustomers(); }); }
-    sb.from('customers').select('id,name,email,cell,city_pc,created_at,created_by,qualified_at,visit_booked_at,visit_held_at,sales(id,number,status,total,balance,balance_paid_at,product_type,tub_model,sauna_model,created_at,salesperson_id,profiles!sales_salesperson_id_fkey(full_name,email))')
+    sb.from('customers').select('id,name,email,cell,city_pc,coupon,heard_about,created_at,created_by,qualified_at,visit_booked_at,visit_held_at,sales(id,number,status,total,balance,balance_paid_at,product_type,tub_model,sauna_model,created_at,salesperson_id,profiles!sales_salesperson_id_fkey(full_name,email))')
       .order('created_at', { ascending: false }).limit(1000).then(function (r) {
-        if (r.error) { $('#custRows').innerHTML = '<tr><td colspan="7" class="empty">' + AZ.esc(r.error.message) + '</td></tr>'; return; }
+        if (r.error) { $('#custRows').innerHTML = '<p class="empty">' + AZ.esc(r.error.message) + '</p>'; return; }
         custCache = (r.data || []).map(function (c) { var st = stageOf(c); c._stage = st.key; c._deal = st.deal; return c; });
         renderCustomers();
       });
@@ -824,7 +900,8 @@
     var counts = { all: custCache.length }; Object.keys(STAGES).forEach(function (k) { counts[k] = 0; });
     custCache.forEach(function (c) { counts[c._stage]++; });
     counts.unassigned = custCache.filter(function (c) { return !c.created_by && !(c.sales || []).length; }).length;
-    $$('#custFilters .chip').forEach(function (b) { b.querySelector('span').textContent = counts[b.dataset.stage] ? '(' + counts[b.dataset.stage] + ')' : ''; });
+    // Only the stages someone is actually in, so the room stays simple.
+    $$('#custFilters .chip').forEach(function (b) { var n = counts[b.dataset.stage]; b.querySelector('span').textContent = n ? '(' + n + ')' : ''; b.hidden = !n && b.dataset.stage !== 'all' && b.dataset.stage !== custStage || (b.dataset.stage === 'unassigned' && me.profile.role !== 'admin'); });
     var q = ($('#custSearch').value || '').toLowerCase().trim(), isAdmin = me.profile.role === 'admin';
     var rows = custCache.filter(function (c) {
       if (custStage === 'unassigned') { if (c.created_by || (c.sales || []).length) return false; }
@@ -832,15 +909,24 @@
       return !q || [c.name, c.email, c.cell, c.city_pc].join(' ').toLowerCase().indexOf(q) >= 0;
     });
     $('#custRows').innerHTML = rows.length ? rows.map(function (c) {
-      var d = c._deal, what = d ? '#' + d.number + ' ' + (AZ.what(d) || '') : '-';
+      var d = c._deal, what = d ? (AZ.what(d) || 'A deal') + ' · sale #' + d.number : 'No hot tub chosen yet';
       var bal = d && SIGNED.indexOf(d.status) >= 0 ? (d.balance_paid_at ? 0 : Number(d.balance)) : null;
       var rep = c.created_by ? teamName(c.created_by) : (d && d.profiles ? (d.profiles.full_name || d.profiles.email) : '');
-      var repCell = rep ? AZ.esc(rep) : (!(c.sales || []).length ? '<span class="pill pill-amber">Needs assigning</span>' : '-');
-      return '<tr data-cid="' + c.id + '" tabindex="0"><td><b>' + AZ.esc(c.name) + '</b></td><td>' + AZ.esc([c.cell, c.email].filter(Boolean).join(' · ') || '-') + '</td><td>' + stagePill(c._stage) + '</td><td>' + AZ.esc(what) + '</td><td class="num">' + (bal == null ? '-' : AZ.money(bal)) + '</td>' + (isAdmin ? '<td>' + repCell + '</td>' : '') + '<td>' + AZ.date(c.created_at) + '</td></tr>';
-    }).join('') : '<tr><td colspan="7" class="empty">' + (custCache.length ? 'No customers match.' : 'No customers yet. <a href="#lead">Add a lead</a> or start a <a href="#new">new sale</a>.') + '</td></tr>';
+      var tel = (c.cell || '').replace(/[^0-9+]/g, '');
+      var acts = (tel ? '<a class="act" href="tel:' + tel + '">Call</a><a class="act" href="sms:' + tel + '">Text</a>' : '') + (c.email ? '<a class="act" href="mailto:' + AZ.esc(c.email) + '">Email</a>' : '');
+      var meta = ['Added ' + AZ.date(c.created_at)];
+      if (isAdmin) meta.push(rep ? AZ.esc(rep) : (!(c.sales || []).length ? '<span class="pill pill-amber">Needs assigning</span>' : ''));
+      if (c.heard_about) meta.push(AZ.esc(c.heard_about));
+      return '<article class="xcard" data-cid="' + c.id + '" tabindex="0">' +
+        '<div class="xcard-top"><h3>' + AZ.esc(c.name || 'No name yet') + '</h3>' + stagePill(c._stage) + '</div>' +
+        '<p class="xcard-what">' + AZ.esc(what) + (c.coupon ? ' <span class="pill coupon-pill">$500 coupon</span>' : '') + '</p>' +
+        (bal ? '<p class="xcard-owing">' + AZ.money(bal) + ' still owing</p>' : '') +
+        '<p class="xcard-meta">' + meta.filter(Boolean).join(' · ') + '</p>' +
+        (acts ? '<div class="xcard-acts">' + acts + '</div>' : '') + '</article>';
+    }).join('') : '<div class="emptycard"><h3>' + (custCache.length ? 'No one matches that' : 'No customers yet') + '</h3><p>' + (custCache.length ? 'Try another name, or tap All.' : 'Add a lead, or they will arrive here from the website.') + '</p>' + (custCache.length ? '' : '<a class="btn btn-gold" href="#lead">Add a lead</a>') + '</div>';
   }
-  $('#custRows').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-cid]'); if (tr) location.hash = 'cust-' + tr.dataset.cid; });
-  $('#custRows').addEventListener('keydown', function (e) { var tr = e.target.closest('tr[data-cid]'); if (tr && e.key === 'Enter') location.hash = 'cust-' + tr.dataset.cid; });
+  $('#custRows').addEventListener('click', function (e) { if (e.target.closest('a')) return; var tr = e.target.closest('[data-cid]'); if (tr) location.hash = 'cust-' + tr.dataset.cid; });
+  $('#custRows').addEventListener('keydown', function (e) { if (e.target.closest('a')) return; var tr = e.target.closest('[data-cid]'); if (tr && e.key === 'Enter') location.hash = 'cust-' + tr.dataset.cid; });
   $('#custSearch').addEventListener('input', renderCustomers);
   $$('#custFilters .chip').forEach(function (c) {
     c.addEventListener('click', function () {
@@ -1108,7 +1194,7 @@
         var c = by[s.id];
         if (!c) { pc.innerHTML = '<span class="muted small">Add costs</span>'; return; }
         var rev = revenueOf(s), profit = rev - costOf(c);
-        pc.textContent = AZ.money(profit); pc.className = 'num ' + (profit >= 0 ? 'pos' : 'neg');
+        pc.textContent = AZ.money(profit); pc.className = profit >= 0 ? 'pos' : 'neg';
         mc.textContent = rev ? pct(profit / rev) : '-';
       });
     });
@@ -1695,7 +1781,7 @@
     me = m;
     $('#whoami').textContent = me.profile.full_name || me.profile.email;
     if (me.profile.role === 'admin') $$('.admin-only').forEach(function (el) { el.hidden = false; });
-    buildMenu();
+    buildRooms();
     $('#signOut').addEventListener('click', AZ.signOut);
     window.addEventListener('hashchange', route); route();
     // First time in: ask for a display name for agreements.
