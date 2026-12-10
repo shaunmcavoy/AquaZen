@@ -2517,29 +2517,47 @@ ${button(`${SITE_URL}/staff/#deliveries`, notes ? "Open it and choose whether to
   return json(req, { ok: true });
 }
 
-// POST {team_id?}  A crew's ratings (delivery logins see their own; admins see everyone's, or one crew's).
+// POST {team_id?}  A crew's running record (Dec 9, 2026, Shaun: every delivery they've done, how many, and their
+// rating in each category, so they feel appreciated and we have a delivery rating to sell with). Delivery logins see
+// their own; admins see everyone's, with a line per crew.
 async function route_my_ratings(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
   const me = await deliveryCaller(req);
   if (!me || me.profile.role === "staff") return jsonAuth(req, { error: "Please sign in." }, 401);
   const b = await req.json().catch(() => ({}));
-  const isAdmin = me.profile.role === "admin";
-  let q = admin().from("delivery_reviews").select("id, team_id, created_at, submitted_at, emailed_at, professionalism, attitude, competency, notes, share_notes, sales(number, product_type, tub_make, tub_model, delivered_at, customers(name, city_pc))").order("created_at", { ascending: false }).limit(300);
-  if (!isAdmin) q = q.eq("team_id", me.user.id);
-  else if (b.team_id) q = q.eq("team_id", String(b.team_id));
-  const { data } = await q;
+  const isAdmin = me.profile.role === "admin", db = admin();
+  // Every delivered tub; the crew is the one assigned, or the crew login that marked it delivered.
+  const { data: sales } = await db.from("sales").select("id, number, product_type, tub_make, tub_model, sauna_model, delivered_at, delivered_by, delivery_team_id, customers(name, city_pc)")
+    .eq("status", "delivered").order("delivered_at", { ascending: false }).limit(2000);
+  const { data: revs } = await db.from("delivery_reviews").select("id, sale_id, team_id, emailed_at, submitted_at, professionalism, attitude, competency, notes, share_notes").limit(5000);
+  const bySale: Record<string, any> = {}; // deno-lint-ignore no-explicit-any
+  for (const r of revs ?? []) bySale[r.sale_id] = r;
+  const crewIds = new Set<string>();
+  const { data: crewRows } = await db.from("profiles").select("id, full_name, email").eq("role", "delivery");
   const names: Record<string, string> = {};
-  for (const r of data ?? []) if (r.team_id && !(r.team_id in names)) names[r.team_id] = await teamName(r.team_id);
+  for (const c of crewRows ?? []) { names[c.id] = c.full_name || c.email; crewIds.add(c.id); }
   // deno-lint-ignore no-explicit-any
-  const items = (data ?? []).map((r: any) => ({
-    id: r.id, team: names[r.team_id] ?? "", customer: isAdmin ? r.sales?.customers?.name : firstNameOf(r.sales?.customers?.name ?? ""),
-    town: r.sales?.customers?.city_pc ?? "", what: productWhat(r.sales), delivered_at: r.sales?.delivered_at ?? r.created_at,
-    rated: !!r.submitted_at, asked: !!r.emailed_at, professionalism: r.professionalism, attitude: r.attitude, competency: r.competency,
-    notes: isAdmin || r.share_notes ? r.notes : null, has_notes: !!r.notes, shared: r.share_notes,
+  const crewOf = (s: any) => bySale[s.id]?.team_id ?? s.delivery_team_id ?? (crewIds.has(s.delivered_by) ? s.delivered_by : null);
+  // deno-lint-ignore no-explicit-any
+  let rows = (sales ?? []).map((s: any) => ({ s, r: bySale[s.id] ?? null, crew: crewOf(s) }));
+  if (!isAdmin) rows = rows.filter((x) => x.crew === me.user.id);
+  else if (b.team_id) rows = rows.filter((x) => x.crew === String(b.team_id));
+  const items = rows.map(({ s, r, crew }) => ({
+    id: r?.id ?? null, team: crew ? names[crew] ?? "" : "", customer: isAdmin ? s.customers?.name : firstNameOf(s.customers?.name ?? ""),
+    town: s.customers?.city_pc ?? "", what: productWhat(s), delivered_at: s.delivered_at,
+    rated: !!r?.submitted_at, asked: !!r?.emailed_at, professionalism: r?.professionalism ?? null, attitude: r?.attitude ?? null, competency: r?.competency ?? null,
+    notes: r && (isAdmin || r.share_notes) ? r.notes : null, has_notes: !!r?.notes, shared: !!r?.share_notes,
   }));
-  const rated = items.filter((x) => x.rated);
-  const mean = (k: string) => rated.length ? rated.reduce((a, x) => a + Number((x as Record<string, unknown>)[k]), 0) / rated.length : null;
-  return jsonAuth(req, { items, summary: { delivered: items.length, rated: rated.length, professionalism: mean("professionalism"), attitude: mean("attitude"), competency: mean("competency"), overall: rated.length ? rated.reduce((a, x) => a + avgOf(x), 0) / rated.length : null } });
+  // deno-lint-ignore no-explicit-any
+  const sum = (list: any[]) => {
+    const rated = list.filter((x) => x.rated);
+    const mean = (k: string) => rated.length ? rated.reduce((a, x) => a + Number(x[k]), 0) / rated.length : null;
+    return { delivered: list.length, rated: rated.length, five_star: rated.filter((x) => avgOf(x) >= 4.75).length,
+      professionalism: mean("professionalism"), attitude: mean("attitude"), competency: mean("competency"),
+      overall: rated.length ? rated.reduce((a, x) => a + avgOf(x), 0) / rated.length : null };
+  };
+  const crews = isAdmin ? Object.keys(names).map((id) => ({ id, name: names[id], ...sum(items.filter((x, i) => rows[i].crew === id)) })).filter((c) => c.delivered > 0) : [];
+  return jsonAuth(req, { items, summary: sum(items), crews, me: isAdmin ? null : names[me.user.id] ?? me.profile.full_name ?? "" });
 }
 
 // POST {id, share}  Admins choose whether the crew sees the customer's notes; sharing emails the crew the note.

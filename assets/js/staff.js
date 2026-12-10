@@ -280,6 +280,7 @@
     if (can('customers')) sb.from('customers').select('id', { count: 'exact', head: true }).gte('created_at', week).then(function (r) { if (r.count != null) setCount('customers', r.count ? plural(r.count, 'new lead', 'new leads') + ' this week' : 'No new leads this week'); });
     if (can('sales')) sb.from('sales').select('id', { count: 'exact', head: true }).in('status', ['draft', 'awaiting_customer']).then(function (r) { if (r.count != null) setCount('sales', r.count ? plural(r.count, 'deal', 'deals') + ' not signed yet' : 'Nothing waiting to sign'); });
     if (can('deliveries')) sb.from('sales').select('id', { count: 'exact', head: true }).in('status', ['deposit_paid', 'delivery_scheduled']).then(function (r) { if (r.count != null) setCount('deliveries', r.count ? plural(r.count, 'hot tub', 'hot tubs') + ' to deliver' : 'Nothing to deliver'); });
+    if (me.profile.role === 'delivery') AZ.api('my-ratings', {}).then(function (r) { var sm = r.summary || {}; setCount('deliveries', sm.delivered + ' delivered' + (sm.overall ? ' · ' + (Math.round(sm.overall * 10) / 10).toFixed(1) + ' stars' : '')); }).catch(function () {});
     if (can('service')) AZ.api('service-list', {}).then(function (r) { var n = (r.requests || []).filter(function (x) { return x.status !== 'done'; }).length; setCount('service', n ? plural(n, 'open request', 'open requests') : 'All clear'); }).catch(function () {});
   }
   function hello() {
@@ -1805,21 +1806,46 @@
   });
   function starsHtml(n) { n = Math.round(Number(n) || 0); var o = ''; for (var i = 1; i <= 5; i++) o += '<span class="' + (i <= n ? 'on' : '') + '">&#9733;</span>'; return '<span class="stars" aria-label="' + n + ' of 5">' + o + '</span>'; }
   function one(x) { return x == null ? '-' : (Math.round(x * 10) / 10).toFixed(1); }
+  function thanksLine(o) {
+    if (o == null) return 'Every delivery is someone’s first evening of Zen, and you’re the one who brings it home. Thank you.';
+    if (o >= 4.5) return 'Customers love what you do. Every delivery is someone’s first evening of Zen, and you made it a great one. Thank you.';
+    if (o >= 3.5) return 'Good work. Every delivery is someone’s first evening of Zen, and you’re the one who brings it home. Thank you.';
+    return 'Every delivery is someone’s first evening of Zen. Thank you for bringing it home, and keep listening to what customers tell us.';
+  }
+  function catRows(x) {
+    return [['Professionalism', x.professionalism], ['Attitude', x.attitude], ['Competency', x.competency]].map(function (c) {
+      return '<p class="cat"><span>' + c[0] + '</span><span class="bar"><i style="width:' + (c[1] ? Math.round(c[1] / 5 * 100) : 0) + '%"></i></span><b>' + one(c[1]) + '</b></p>';
+    }).join('');
+  }
+  function statTiles(sm) {
+    return '<div class="rate-tiles"><div><b>' + sm.delivered + '</b><span>' + (sm.delivered === 1 ? 'delivery' : 'deliveries') + ' completed</span></div>' +
+      '<div><b>' + one(sm.overall) + '</b><span>overall rating' + (sm.rated ? ', from ' + sm.rated + (sm.rated === 1 ? ' customer' : ' customers') : '') + '</span>' + (sm.overall ? starsHtml(sm.overall) : '') + '</div>' +
+      '<div><b>' + (sm.five_star || 0) + '</b><span>five-star ' + (sm.five_star === 1 ? 'delivery' : 'deliveries') + '</span></div></div>';
+  }
+  function itemHtml(x, admin) {
+    var scores = x.rated ? [['Professionalism', x.professionalism], ['Attitude', x.attitude], ['Competency', x.competency]].map(function (y) { return '<span>' + y[0] + ' ' + starsHtml(y[1]) + '</span>'; }).join('') : '<span class="muted">' + (x.asked ? 'Waiting for their rating' : (x.id ? 'Asking them shortly' : 'Delivered before ratings started')) + '</span>';
+    var notes = x.notes ? '<blockquote>' + AZ.esc(x.notes) + '</blockquote>' : '';
+    var share = admin && x.has_notes && x.id ? '<label class="sharenote"><input type="checkbox" data-rshare="' + x.id + '"' + (x.shared ? ' checked' : '') + '> Share these notes with ' + AZ.esc(x.team || 'the crew') + '</label>' : '';
+    return '<article class="rate-item"><p class="rate-who"><b>' + AZ.esc(x.customer || '') + '</b> &middot; ' + AZ.esc(x.what || '') + (x.town && !admin ? ' &middot; ' + AZ.esc(x.town) : '') + (admin && x.team ? ' &middot; ' + AZ.esc(x.team) : '') + ' <span class="muted">' + AZ.date(x.delivered_at) + '</span></p><div class="rate-scores">' + scores + '</div>' + notes + share + '</article>';
+  }
   function loadRatings() {
     var admin = me.profile.role === 'admin', box = admin ? $('#ratingsBottom') : $('#ratingsTop');
     AZ.api('my-ratings', {}).then(function (r) {
       var sm = r.summary || {}, items = r.items || [];
-      if (!items.length) { box.innerHTML = admin ? '' : '<section class="card ratings"><h3>Your ratings</h3><p class="muted">After each delivery, the customer is asked to rate you. Your ratings show up here.</p></section>'; return; }
-      var head = '<div class="rate-sum"><div class="rate-big"><b>' + one(sm.overall) + '</b><span>out of 5</span>' + starsHtml(sm.overall) + '</div><div class="rate-parts">' +
-        [['Professionalism', sm.professionalism], ['Attitude', sm.attitude], ['Competency', sm.competency]].map(function (x) { return '<p><span>' + x[0] + '</span>' + starsHtml(x[1]) + '<b>' + one(x[1]) + '</b></p>'; }).join('') +
-        '<p class="muted small">' + sm.rated + ' of ' + sm.delivered + ' customers have rated ' + (admin ? 'our crews' : 'you') + '.</p></div></div>';
-      var list = items.map(function (x) {
-        var scores = x.rated ? [['Professionalism', x.professionalism], ['Attitude', x.attitude], ['Competency', x.competency]].map(function (y) { return '<span>' + y[0] + ' ' + starsHtml(y[1]) + '</span>'; }).join('') : '<span class="muted">' + (x.asked ? 'Asked, no rating yet' : 'Asking them shortly') + '</span>';
-        var notes = x.notes ? '<blockquote>' + AZ.esc(x.notes) + '</blockquote>' : '';
-        var share = admin && x.has_notes ? '<label class="sharenote"><input type="checkbox" data-rshare="' + x.id + '"' + (x.shared ? ' checked' : '') + '> Share these notes with ' + AZ.esc(x.team || 'the crew') + '</label>' : '';
-        return '<article class="rate-item"><p class="rate-who"><b>' + AZ.esc(x.customer || '') + '</b> &middot; ' + AZ.esc(x.what || '') + (admin && x.team ? ' &middot; ' + AZ.esc(x.team) : '') + ' <span class="muted">' + AZ.date(x.delivered_at) + '</span></p><div class="rate-scores">' + scores + '</div>' + notes + share + '</article>';
-      }).join('');
-      box.innerHTML = '<section class="card ratings"><h3>' + (admin ? 'Delivery ratings' : 'Your ratings') + '</h3>' + head + '<div class="rate-list">' + list + '</div></section>';
+      if (admin) {
+        if (!items.length) { box.innerHTML = ''; return; }
+        var crews = (r.crews || []).map(function (c) {
+          return '<div class="crewrow"><b>' + AZ.esc(c.name) + '</b><span>' + c.delivered + ' delivered &middot; ' + c.rated + ' rated</span>' + (c.overall ? starsHtml(c.overall) + '<b>' + one(c.overall) + '</b>' : '<span class="muted">No ratings yet</span>') + '</div>';
+        }).join('');
+        box.innerHTML = '<section class="card ratings"><p class="eyebrow">Our delivery rating</p><h2 class="rate-h">' + (sm.overall ? one(sm.overall) + ' out of 5' : 'No ratings yet') + '</h2>' +
+          statTiles(sm) + '<div class="rate-cats">' + catRows(sm) + '</div>' + (crews ? '<h3>By crew</h3><div class="crewrows">' + crews + '</div>' : '') +
+          '<h3>Every delivery</h3><div class="rate-list">' + items.map(function (x) { return itemHtml(x, true); }).join('') + '</div></section>';
+        return;
+      }
+      var first = (r.me || '').split(' ')[0];
+      box.innerHTML = '<section class="card ratings crew-hero"><p class="eyebrow">Your record</p><h2 class="rate-h">Thank you' + (first ? ', ' + AZ.esc(first) : '') + '.</h2><p class="thanks">' + thanksLine(sm.overall) + '</p>' +
+        statTiles(sm) + '<div class="rate-cats">' + catRows(sm) + '</div>' +
+        (items.length ? '<details class="rate-more"><summary>See every delivery you’ve done (' + items.length + ')</summary><div class="rate-list">' + items.map(function (x) { return itemHtml(x, false); }).join('') + '</div></details>' : '<p class="muted">Your deliveries and what customers say about them will show up here.</p>') + '</section>';
     }).catch(function () { box.innerHTML = ''; });
   }
   $('#ratingsBottom').addEventListener('change', function (e) {
