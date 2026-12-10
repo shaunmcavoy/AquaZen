@@ -2111,6 +2111,49 @@ async function visitsSection(section: (t: string) => string, day?: string, dayWo
 }
 
 // How far people get through the presentation (pres_runs, filled by how.js): today and the last 7 days.
+// Sales and money (Dec 9, 2026, Shaun): hot tubs sold, total sales, deposits and balances collected, and profit,
+// for the report's day, the last 7 days and since we opened. Profit is price before tax less true cost,
+// add-on costs, freight, delivery and other costs and commission (the pad is never a cost, same as Financials).
+async function salesSection(section: (t: string) => string, morning: boolean): Promise<string> {
+  const { data } = await admin().from("sales")
+    .select("status, customer_signed_at, deposit, deposit_paid_at, balance, balance_paid_at, hot_tub_value, sauna_total, extras_total, delivery_fee, sale_costs(product_cost, sauna_cost, warehouse_shipping, delivery_cost, other_costs, extras_cost, commission)")
+    .neq("status", "cancelled").range(0, 4999);
+  const rows = data ?? [];
+  const dayStart = sinceFor(morning ? "yesterday" : "today").getTime();
+  const dayEnd = morning ? sinceFor("today").getTime() : Date.now() + 60e3;
+  const weekStart = sinceFor("7d").getTime() - (morning ? 864e5 : 0);
+  const n = (x: unknown) => Number(x) || 0;
+  // deno-lint-ignore no-explicit-any
+  const rev = (r: any) => n(r.hot_tub_value) + n(r.sauna_total) + n(r.extras_total) + n(r.delivery_fee);
+  // deno-lint-ignore no-explicit-any
+  const cost = (r: any) => { const c = Array.isArray(r.sale_costs) ? r.sale_costs[0] : r.sale_costs; return c ? n(c.product_cost) + n(c.sauna_cost) + n(c.warehouse_shipping) + n(c.delivery_cost) + n(c.other_costs) + n(c.extras_cost) + n(c.commission) : 0; };
+  const inR = (t: string | null, a: number, b: number) => { if (!t) return false; const x = new Date(t).getTime(); return x >= a && x < b; };
+  const sold = ["signed", "deposit_paid", "delivery_scheduled", "delivered"];
+  const calc = (a: number, b: number) => {
+    // deno-lint-ignore no-explicit-any
+    const s = rows.filter((r: any) => sold.includes(r.status) && inR(r.customer_signed_at, a, b));
+    return {
+      count: s.length,
+      sales: s.reduce((t, r) => t + rev(r), 0),
+      profit: s.reduce((t, r) => t + rev(r) - cost(r), 0),
+      // deno-lint-ignore no-explicit-any
+      deposits: rows.filter((r: any) => inR(r.deposit_paid_at, a, b)).reduce((t, r) => t + n(r.deposit), 0),
+      // deno-lint-ignore no-explicit-any
+      balances: rows.filter((r: any) => inR(r.balance_paid_at, a, b)).reduce((t, r) => t + n(r.balance), 0),
+    };
+  };
+  const now = Date.now() + 60e3, d = calc(dayStart, dayEnd), w = calc(weekStart, dayEnd), all = calc(0, now);
+  const line = (name: string, f: (x: typeof d) => string, bold = false) => `<tr style="border-top:1px solid #e8e8ed${bold ? ";font-weight:700" : ""}"><td style="padding:7px 0">${name}</td><td align="right">${f(d)}</td><td align="right" style="padding-left:14px">${f(w)}</td><td align="right" style="padding-left:14px">${f(all)}</td></tr>`;
+  return section("Sales and money") + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-collapse:collapse">
+<tr style="color:#6e6e73;font-size:12px;text-transform:uppercase;letter-spacing:.05em"><td style="padding:6px 0"></td><td align="right">${morning ? "Yesterday" : "Today"}</td><td align="right" style="padding-left:14px">7 days</td><td align="right" style="padding-left:14px">Since we opened</td></tr>` +
+    line("Hot tubs sold", (x) => String(x.count)) +
+    line("Total sales", (x) => cad(x.sales)) +
+    line("Deposits collected", (x) => cad(x.deposits)) +
+    line("Balances collected", (x) => cad(x.balances)) +
+    line("Profit created", (x) => cad(x.profit), true) +
+    `</table><p style="margin:6px 0 0;font-size:13px;color:#6e6e73">Sales and profit count the day the customer signed, before GST and PST. Profit is after every cost and commission.</p>`;
+}
+
 async function funnelSection(section: (t: string) => string, day?: string, dayWord = "today"): Promise<string> {
   const today = day ?? new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
   const from = new Date(Date.now() - 6 * 864e5).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" });
@@ -2248,6 +2291,8 @@ ${tileCell("New leads", String(o.leads), o.leads ? `${cad(t.spend / o.leads, tru
 ${tileCell("Chats with Noah", String((chats ?? []).length), newChats ? `${newChats} new ${W}` : "Messenger and Instagram")}
 ${tileCell("Ad budget left", cad(f.left), `${cad(f.spent, true)} spent so far`)}
 </tr></table>`;
+
+  html += await salesSection(section, morning).catch((e) => { console.error("salesSection", e); return ""; });
 
   // What to do
   html += section("What to do");
