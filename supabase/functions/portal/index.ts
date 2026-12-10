@@ -1,5 +1,9 @@
 // One edge function for the customer and staff portals. Route = last path segment, e.g. /functions/v1/portal/signing
 import { admin, button, FUNCTIONS_URL, payTerms, caller, cors, corsAuth, dataUrlToBytes, emailShell, ensureUser, escapeHtml, firstNameOf, FROM, json, jsonAuth, logEvent, loginLink, staffEmails, notifyOf, NOTIFY_ALLOWED, NOTIFY_DEFAULTS, money, REPLY_TO, sendEmail, SITE_URL, productNoun, productMaker, productWhat, balanceHow, h, MUTED, windowLabel, windowChoices, validWindow, noonVancouver } from "../_shared/common.ts";
+// Team emails come from Noah, Shaun and Tovi's assistant (Dec 10, 2026, Shaun). noah@aquazen.ca is an alias on Shaun's inbox,
+// so replies land with Shaun. Customer emails still come from Shaun or the salesperson.
+const NOAH_FROM = "Noah at AquaZen <noah@mail.aquazen.ca>";
+const NOAH_REPLY = "noah@aquazen.ca";
 import { TUB_SPECS } from "../_shared/tubspecs.ts";
 import { buildAgreementPdf, sha256Hex, toBase64 } from "../_shared/pdf.ts";
 import { startCheckout, getSession, verifyWebhook, setupWebhook, cents } from "../_shared/stripe.ts";
@@ -68,6 +72,8 @@ async function route_invite_staff(req: Request): Promise<Response> {
   const { menus, notify } = cleanAccess(role, b);
   const prof = { role, full_name: name, phone: String(b.phone ?? "") || null, active: true, removed_at: null, menus, notify };
   await db.from("profiles").update(prof).eq("id", id);
+  const a = accessSummary({ ...prof, id });
+  await teamLog(me.user.id, id, `${was && !was.active ? "added back and re-invited" : "invited"} as ${a.role}; can open: ${a.rooms.join(", ") || "nothing"}; emails: ${a.emails.join(", ") || "none"}`);
   const link = await loginLink(email, role === "delivery" ? "/staff/#deliveries" : "/staff/");
   await sendEmail({
     from: FROM, to: email, reply_to: REPLY_TO, subject: "Welcome to the AquaZen team",
@@ -298,8 +304,8 @@ ${payWhy(sale, payLink)}
     const to = await staffEmails("sales", sale.salesperson_id);
     const webOrder = !sale.rep_signature_path && sale.rep_name === "AquaZen" && method === "online";
     if (to.length) await sendEmail({
-      from: FROM, to, subject: webOrder ? `Online order signed: agreement #${sale.number}, ${c.name}. Secure it, then countersign` : `Signed: agreement #${sale.number}, ${c.name}`,
-      html: emailShell({ preheader: `${c.name} signed agreement #${sale.number}.`, body:
+      from: NOAH_FROM, reply_to: NOAH_REPLY, to, subject: webOrder ? `Online order signed: agreement #${sale.number}, ${c.name}. Secure it, then countersign` : `Signed: agreement #${sale.number}, ${c.name}`,
+      html: emailShell({ team: true, preheader: `${c.name} signed agreement #${sale.number}.`, body:
         `<p>${escapeHtml(c.name)} ${method === "paper" ? "signed on paper:" : "just signed"} agreement #${sale.number} for the ${escapeHtml(what)}. Total ${money(sale.total)}. They agreed to pay ${pt.full ? "in full" : `a deposit of ${money(sale.deposit)}`} ${pt.how}.</p>
 ${Number(sale.deposit) > 0 ? `<p><b>Payment isn't in yet.</b> You'll get a separate "${pt.full ? "Paid in full" : "Deposit paid"}" email the moment their card payment goes through. Until then, don't order from the manufacturer. If their card is declined, you'll get an email about that too.</p>` : ""}
 <p>Delivery window: <b>${escapeHtml(windowLabel(sale.delivery_window) || "not chosen")}</b>.</p><p>They've been sent their signed copy, how to get their spot ready and a link to their portal.</p>
@@ -610,8 +616,8 @@ async function route_lead_assign(req: Request): Promise<Response> {
     const who = me.profile.full_name || me.profile.email;
     try {
       await sendEmail({
-        from: FROM, to: owner.email, reply_to: REPLY_TO, subject: `New lead for you: ${c.name}`,
-        html: emailShell({ preheader: `${who} assigned ${c.name} to you.`, body:
+        from: NOAH_FROM, to: owner.email, reply_to: NOAH_REPLY, subject: `New lead for you: ${c.name}`,
+        html: emailShell({ team: true, preheader: `${who} assigned ${c.name} to you.`, body:
           `<p>Hi ${escapeHtml(firstNameOf(owner.full_name || owner.email))},</p>
 <p>${escapeHtml(who)} has assigned <b>${escapeHtml(c.name)}</b> to you. They're now on your Customers tab in the staff portal.</p>
 <table style="font-size:15px;border-collapse:collapse;margin:8px 0 16px">
@@ -764,7 +770,61 @@ async function route_team_update(req: Request): Promise<Response> {
     return jsonAuth(req, { error: "Someone has to be able to open Team. Give another admin Team access first." }, 400);
   const { error } = await db.from("profiles").update(patch).eq("id", p.id);
   if (error) return jsonAuth(req, { error: "Couldn't save that. Please try again." }, 500);
-  return jsonAuth(req, { ok: true, access: accessSummary(after) });
+  // Hand their customers and unsigned deals to someone else (signed deals keep their salesperson, so commission stays put).
+  let moved = "";
+  if (patch.active === false) {
+    const to = String(b.handover_to ?? "");
+    if (to && to !== p.id) {
+      const { data: t } = await db.from("profiles").select("id, full_name, email, role, active").eq("id", to).maybeSingle();
+      if (t?.active && ["admin", "staff"].includes(t.role)) {
+        const { count: nc } = await db.from("customers").update({ created_by: t.id }, { count: "exact" }).eq("created_by", p.id);
+        const { count: ns } = await db.from("sales").update({ salesperson_id: t.id }, { count: "exact" }).eq("salesperson_id", p.id).in("status", ["draft", "awaiting_customer"]);
+        moved = `${nc ?? 0} customer${nc === 1 ? "" : "s"} and ${ns ?? 0} unsigned deal${ns === 1 ? "" : "s"} handed to ${t.full_name || t.email}`;
+      }
+    }
+    if (p.role === "delivery") {
+      const { count: nd } = await db.from("sales").update({ delivery_team_id: null, crew_accepted_at: null }, { count: "exact" }).eq("delivery_team_id", p.id).in("status", ["signed", "deposit_paid", "delivery_scheduled"]);
+      if (nd) moved = `${nd} upcoming deliver${nd === 1 ? "y" : "ies"} unassigned, so you can give them to another crew`;
+    }
+  }
+  await teamLog(me.user.id, p.id, describeChange(p, after, moved));
+  return jsonAuth(req, { ok: true, access: accessSummary(after), moved });
+}
+
+// A plain line for the Team history: what changed for this person.
+// deno-lint-ignore no-explicit-any
+function describeChange(before: any, after: any, extra = "") {
+  const out: string[] = [];
+  if (before.active && !after.active) out.push("removed from the team");
+  if (!before.active && after.active) out.push("added back to the team");
+  if (before.role !== after.role) out.push(`role ${ROLE_LABEL[before.role] ?? before.role} to ${ROLE_LABEL[after.role] ?? after.role}`);
+  const diff = (a: string[], b: string[], names: Record<string, string>, what: string) => {
+    const add = b.filter((k) => !a.includes(k)).map((k) => names[k] ?? k), rem = a.filter((k) => !b.includes(k)).map((k) => names[k] ?? k);
+    if (add.length) out.push(`${what} added: ${add.join(", ")}`);
+    if (rem.length) out.push(`${what} taken away: ${rem.join(", ")}`);
+  };
+  if (before.role === after.role) {
+    diff(menusOf(before), menusOf(after), MENU_LABEL, "can open");
+    diff(notifyOf(before), notifyOf(after), NOTIFY_LABEL, "emails");
+  }
+  if (extra) out.push(extra);
+  return out.join("; ") || "saved with no changes";
+}
+async function teamLog(byId: string, userId: string, what: string) {
+  try { await admin().from("team_log").insert({ by_id: byId, user_id: userId, what: what.slice(0, 1000) }); } catch (e) { console.error("team log", e); }
+}
+
+// GET  The last 60 changes on the Team page, newest first.
+async function route_team_log(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await adminWith(req, "team");
+  if (!me) return jsonAuth(req, { error: "Admins only." }, 403);
+  const db = admin();
+  const { data: rows } = await db.from("team_log").select("at, by_id, user_id, what").order("at", { ascending: false }).limit(60);
+  const ids = [...new Set((rows ?? []).flatMap((r) => [r.by_id, r.user_id]).filter(Boolean))];
+  const { data: ps } = ids.length ? await db.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
+  const name = (id: string | null) => { const x = (ps ?? []).find((p) => p.id === id); return x ? (x.full_name || x.email) : "Someone"; };
+  return jsonAuth(req, { log: (rows ?? []).map((r) => ({ at: r.at, by: name(r.by_id), who: name(r.user_id), what: r.what })) });
 }
 
 // GET  The signed-in person's own access, for "What you can open" on their front hall.
@@ -927,8 +987,8 @@ ${button(link, `Pay my ${noun}`)}
   } catch (e) { console.error("nudge customer", sale.number, e); }
   try {
     const to = await staffEmails("sales", sale.salesperson_id);
-    if (to.length) await sendEmail({ from: FROM, to, subject: `Payment not in yet: agreement #${sale.number}, ${c.name}`,
-      html: emailShell({ preheader: `${c.name} opened the pay page over an hour ago but hasn't paid.`, body:
+    if (to.length) await sendEmail({ from: NOAH_FROM, reply_to: NOAH_REPLY, to, subject: `Payment not in yet: agreement #${sale.number}, ${c.name}`,
+      html: emailShell({ team: true, preheader: `${c.name} opened the pay page over an hour ago but hasn't paid.`, body:
         `<p>${escapeHtml(c.name)} opened the pay page for their ${money(amount)} ${noun} on agreement #${sale.number} over an hour ago, but QuickBooks hasn't received it. Their card may have been declined, which is common on a purchase this size.</p>
 <p>We've sent them a friendly note: call their card company to approve it, then use the same pay button. A quick call from you usually helps too.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open in staff portal")}` }) });
   } catch (e) { console.error("nudge staff", sale.number, e); }
@@ -962,8 +1022,8 @@ ${button(portal, "Open my portal")}
   try {
     const to = await staffEmails("sales", sale.salesperson_id);
     const webOrder = !sale.rep_signature_path && sale.rep_name === "AquaZen";
-    if (to.length) await sendEmail({ from: FROM, to, subject: `${pt.full ? "Paid in full" : "Deposit paid"}: agreement #${sale.number}, ${c.name}${webOrder ? ". Secure it, then countersign" : ""}`,
-      html: emailShell({ preheader: `${pt.received}.`, body: `<p>${escapeHtml(c.name)} paid ${pt.full ? "in full" : "the deposit"} (${money(sale.deposit)}) on agreement #${sale.number}. Time to place the order with AquaSolus.</p>${webOrder ? `<p style="background:#fffaf0;border:2px solid #f0bf33;border-radius:10px;padding:12px 14px"><b>Online order: your turn.</b> Secure their ${escapeHtml(sale.tub_model || "hot tub")}${sale.shell_colour ? ` in ${escapeHtml(sale.shell_colour)}` : ""} with AquaSolus, then open the order and countersign. They'll get the agreement signed by both of you and an email that their hot tub is ordered and theirs.</p>` : ""}${button(`${SITE_URL}/staff/#sale-${sale.id}`, webOrder ? "Open and countersign" : "Open in staff portal")}` }) });
+    if (to.length) await sendEmail({ from: NOAH_FROM, reply_to: NOAH_REPLY, to, subject: `${pt.full ? "Paid in full" : "Deposit paid"}: agreement #${sale.number}, ${c.name}${webOrder ? ". Secure it, then countersign" : ""}`,
+      html: emailShell({ team: true, preheader: `${pt.received}.`, body: `<p>${escapeHtml(c.name)} paid ${pt.full ? "in full" : "the deposit"} (${money(sale.deposit)}) on agreement #${sale.number}. Time to place the order with AquaSolus.</p>${webOrder ? `<p style="background:#fffaf0;border:2px solid #f0bf33;border-radius:10px;padding:12px 14px"><b>Online order: your turn.</b> Secure their ${escapeHtml(sale.tub_model || "hot tub")}${sale.shell_colour ? ` in ${escapeHtml(sale.shell_colour)}` : ""} with AquaSolus, then open the order and countersign. They'll get the agreement signed by both of you and an email that their hot tub is ordered and theirs.</p>` : ""}${button(`${SITE_URL}/staff/#sale-${sale.id}`, webOrder ? "Open and countersign" : "Open in staff portal")}` }) });
   } catch (e) { console.error("paid email staff", sale.number, e); }
   return true;
 }
@@ -987,8 +1047,8 @@ ${sale.delivery_window ? `<p>Your delivery window: <b>${escapeHtml(windowLabel(s
   } catch (e) { console.error("balance email customer", sale.number, e); }
   try {
     const to = await staffEmails("sales", null);
-    if (to.length) await sendEmail({ from: FROM, to, subject: `Balance paid: agreement #${sale.number}, ${c.name}`,
-      html: emailShell({ preheader: "Balance received.", body: `<p>${escapeHtml(c.name)} paid the balance (${money(sale.balance)}) on agreement #${sale.number}. Paid in full.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open in staff portal")}` }) });
+    if (to.length) await sendEmail({ from: NOAH_FROM, reply_to: NOAH_REPLY, to, subject: `Balance paid: agreement #${sale.number}, ${c.name}`,
+      html: emailShell({ team: true, preheader: "Balance received.", body: `<p>${escapeHtml(c.name)} paid the balance (${money(sale.balance)}) on agreement #${sale.number}. Paid in full.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open in staff portal")}` }) });
   } catch (e) { console.error("balance email staff", sale.number, e); }
   return true;
 }
@@ -1139,8 +1199,8 @@ async function cardDeclined(saleId: string, amount: number, reason: string) {
   try {
     const c = sale.customers;
     const to = await staffEmails("sales", sale.salesperson_id);
-    if (to.length) await sendEmail({ from: FROM, to, subject: `Card declined: agreement #${sale.number}, ${c.name}`,
-      html: emailShell({ preheader: `${c.name}'s card was declined for ${money(amount)}.`, body:
+    if (to.length) await sendEmail({ from: NOAH_FROM, reply_to: NOAH_REPLY, to, subject: `Card declined: agreement #${sale.number}, ${c.name}`,
+      html: emailShell({ team: true, preheader: `${c.name}'s card was declined for ${money(amount)}.`, body:
         `<p>${escapeHtml(c.name)} tried to pay ${money(amount)} on agreement #${sale.number} and the card was declined${reason ? ` (Stripe says: ${escapeHtml(reason)})` : ""}.</p>
 <p>Stripe's payment page lets them try again or use another card. With a purchase this size, their card company may be holding it: a quick call from you to suggest they call the number on the back of their card usually sorts it.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open in staff portal")}` }) });
   } catch (e) { console.error("declined email", sale.number, e); }
@@ -1339,8 +1399,8 @@ async function route_delivery_record(req: Request): Promise<Response> {
       const crew = team ? await teamName(team) : "The delivery team";
       const serial = String(("serial_number" in patch ? patch.serial_number : sale.serial_number) ?? "");
       if (to.length) await sendEmail({
-        from: FROM, to, reply_to: REPLY_TO, subject: `Delivered: ${productWhat(sale)} for ${firstNameOf(sale.customers?.name ?? "") || "the customer"} (#${sale.number})`,
-        html: emailShell({ preheader: `${crew} marked it delivered.`, body:
+        from: NOAH_FROM, to, reply_to: NOAH_REPLY, subject: `Delivered: ${productWhat(sale)} for ${firstNameOf(sale.customers?.name ?? "") || "the customer"} (#${sale.number})`,
+        html: emailShell({ team: true, preheader: `${crew} marked it delivered.`, body:
           `<p><b>${escapeHtml(crew)}</b> marked agreement #${sale.number} delivered: ${escapeHtml(productWhat(sale))} for ${escapeHtml(sale.customers?.name ?? "the customer")}${sale.customers?.city_pc ? ` in ${escapeHtml(sale.customers.city_pc)}` : ""}.</p>
 <p>Serial number: <b>${escapeHtml(serial || "not recorded")}</b><br>Photos: <b>${paths.length}</b></p>
 <p>The customer has their Welcome to Zen Time email, and the rating request goes out in ten minutes.${Number(sale.balance) > 0 && !sale.balance_paid_at ? ` <b>Note: the balance of ${money(sale.balance)} is still showing as owing.</b>` : ""}</p>
@@ -1424,8 +1484,8 @@ async function route_service_request(req: Request): Promise<Response> {
   const to = await orShaun(staffEmails("service"));
   try {
     await sendEmail({
-      from: FROM, to, reply_to: c.email || REPLY_TO, subject: `Service request #${row.number}: ${c.name} (${TOPICS[topic]})`,
-      html: emailShell({ preheader: `${c.name} asked for service on their ${productWhat(sale)}.`, body:
+      from: NOAH_FROM, to, reply_to: c.email || REPLY_TO, subject: `Service request #${row.number}: ${c.name} (${TOPICS[topic]})`,
+      html: emailShell({ team: true, preheader: `${c.name} asked for service on their ${productWhat(sale)}.`, body:
         `<p><b>${escapeHtml(c.name)}</b> asked for service on their ${escapeHtml(productWhat(sale))}${sale.serial_number ? ` (serial ${escapeHtml(sale.serial_number)})` : ""}.</p>
 <p><b>${escapeHtml(TOPICS[topic])}</b></p><p style="white-space:pre-wrap">${escapeHtml(message)}</p>
 <p>${escapeHtml(c.cell ?? "")} &nbsp; ${escapeHtml(c.email ?? "")}<br>${escapeHtml([c.address, c.city_pc].filter(Boolean).join(", "))}</p>
@@ -2605,7 +2665,7 @@ ${row("Electrical", c.access_wiring ? WIRING[c.access_wiring] ?? "" : "")}${row(
       body = `<p>Hi ${escapeHtml(first)},</p><p>The ${escapeHtml(job.tub)}${addr ? ` going to ${escapeHtml(c.city_pc || addr)}` : ""} has moved to another crew, so there's nothing for you to do on this one. Thanks for being ready.</p>`;
     }
     await sendEmail({
-      from: "Noah at AquaZen <noah@mail.aquazen.ca>", to: t.email, reply_to: REPLY_TO, subject,
+      from: NOAH_FROM, to: t.email, reply_to: REPLY_TO, subject,
       html: emailShell({ preheader: pre, body: body + `<p>Noah<br><span style="color:${MUTED}">AquaZen's Internet Manager. Noah is an AI; reply and it goes to Shaun.</span></p>` }),
     });
     await logEvent(saleId, `crew_${kind}`, null, { to: t.email });
@@ -2793,8 +2853,8 @@ async function route_delivery_accept(req: Request): Promise<Response> {
     const crew = me.profile.full_name || me.profile.email, to = await teamTo(sale.salesperson_id);
     const what = `${productWhat(sale)}${sale.customers?.city_pc ? ` going to ${sale.customers.city_pc}` : ""}`;
     if (to.length) await sendEmail({
-      from: FROM, to, reply_to: REPLY_TO, subject: `${crew} accepted delivery #${sale.number}${sale.delivery_date ? ` for ${dayLong(sale.delivery_date)}` : ""}`,
-      html: emailShell({ preheader: "The crew has the job.", body: `<p><b>${escapeHtml(crew)}</b> accepted the ${escapeHtml(what)} (agreement #${sale.number})${sale.delivery_date ? ` and confirmed <b>${escapeHtml(dayLong(sale.delivery_date))}</b>` : ""}.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the sale")}` }),
+      from: NOAH_FROM, to, reply_to: NOAH_REPLY, subject: `${crew} accepted delivery #${sale.number}${sale.delivery_date ? ` for ${dayLong(sale.delivery_date)}` : ""}`,
+      html: emailShell({ team: true, preheader: "The crew has the job.", body: `<p><b>${escapeHtml(crew)}</b> accepted the ${escapeHtml(what)} (agreement #${sale.number})${sale.delivery_date ? ` and confirmed <b>${escapeHtml(dayLong(sale.delivery_date))}</b>` : ""}.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the sale")}` }),
     });
   } catch (e) { console.error("accept email", e); }
   return jsonAuth(req, { ok: true, crew_accepted_at: at, delivery_team_id: me.user.id });
@@ -2899,8 +2959,8 @@ ${h("Before we arrive")}<ul style="padding-left:20px;margin:8px 0 16px"><li styl
     for (const [to, d] of Object.entries(digest)) {
       try {
         await sendEmail({
-          from: FROM, to, reply_to: REPLY_TO, subject: `Today and tomorrow at AquaZen (${new Date().toLocaleDateString("en-CA", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" })})`,
-          html: emailShell({ preheader: "Consultations, deliveries and balances to confirm.", body:
+          from: NOAH_FROM, to, reply_to: NOAH_REPLY, subject: `Today and tomorrow at AquaZen (${new Date().toLocaleDateString("en-CA", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" })})`,
+          html: emailShell({ team: true, preheader: "Consultations, deliveries and balances to confirm.", body:
             (d.lines.length ? `${h("On the calendar")}<ul style="padding-left:20px">${d.lines.map((l) => `<li style="margin-bottom:8px">${l}</li>`).join("")}</ul>` : "") +
             (d.owing.length ? `${h("Balances owing before delivery")}<p style="color:${MUTED}">The customer gets an automatic reminder two weeks out and again five days out.</p><ul style="padding-left:20px">${d.owing.map((l) => `<li style="margin-bottom:8px">${l}</li>`).join("")}</ul>` : "") +
             button(`${SITE_URL}/staff/`, "Open the back office") }),
@@ -2949,8 +3009,8 @@ async function route_portal_ready(req: Request): Promise<Response> {
       const to = await teamTo(sale.salesperson_id), have = new Set((now.access_photo_paths ?? []).map(accessSlotOf));
       const missing = ACCESS_NEEDED.filter((k) => !have.has(k)).map((k) => ACCESS_SLOTS[k]);
       if (to.length) await sendEmail({
-        from: FROM, to, reply_to: c.email || REPLY_TO, subject: `${c.name} sent their delivery photos (agreement #${sale.number})`,
-        html: emailShell({ preheader: "Access photos and notes from the customer.", body:
+        from: NOAH_FROM, to, reply_to: c.email || REPLY_TO, subject: `${c.name} sent their delivery photos (agreement #${sale.number})`,
+        html: emailShell({ team: true, preheader: "Access photos and notes from the customer.", body:
           `<p><b>${escapeHtml(c.name)}</b>${c.city_pc ? ` in ${escapeHtml(c.city_pc)}` : ""} sent their getting-ready checklist for the ${escapeHtml(productWhat(sale))}.</p>
 <p>Photos: <b>${(now.access_photo_paths ?? []).length}</b>${missing.length ? `<br>Still missing: ${escapeHtml(missing.join(", "))}` : "<br>Every photo we need is in."}</p>
 ${now.access_customer_notes ? `<p style="white-space:pre-line"><b>Their notes:</b> ${escapeHtml(now.access_customer_notes)}</p>` : ""}
@@ -3131,8 +3191,8 @@ async function route_review(req: Request): Promise<Response> {
     const to = await staffEmails("reviews");
     const avg = avgOf(vals);
     await sendEmail({
-      from: FROM, to, subject: `Delivery rating ${avg.toFixed(1)} of 5: ${sale?.customers?.name ?? "a customer"}${team ? " · " + team : ""}`,
-      html: emailShell({ preheader: `${team || "The delivery team"}: ${RATE_KEYS.map((k) => RATE_LABEL[k] + " " + vals[k]).join(", ")}`, body:
+      from: NOAH_FROM, reply_to: NOAH_REPLY, to, subject: `Delivery rating ${avg.toFixed(1)} of 5: ${sale?.customers?.name ?? "a customer"}${team ? " · " + team : ""}`,
+      html: emailShell({ team: true, preheader: `${team || "The delivery team"}: ${RATE_KEYS.map((k) => RATE_LABEL[k] + " " + vals[k]).join(", ")}`, body:
         `<p style="font-size:26px;font-weight:700;margin:6px 0 4px">${avg.toFixed(1)} out of 5</p>
 <p style="margin:0 0 14px;color:${MUTED}">${escapeHtml(sale?.customers?.name ?? "")} rated ${escapeHtml(team || "the delivery team (no crew was assigned)")} for sale #${sale?.number ?? ""}, ${escapeHtml(productWhat(sale))}.</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="font-size:16px">${RATE_KEYS.map((k) => `<tr><td style="padding:4px 16px 4px 0">${RATE_LABEL[k]}</td><td style="color:#d9a40b;font-size:20px;letter-spacing:2px">${stars(vals[k])}</td><td style="padding-left:10px">${vals[k]}</td></tr>`).join("")}</table>
@@ -3279,7 +3339,7 @@ async function route_ads_daily(req: Request): Promise<Response> {
     if (!rep) return manual ? jsonAuth(req, { error: "Meta isn't connected yet." }, 400) : new Response("not connected");
     const to = await staffEmails("ads");
     if (!to.length) return manual ? jsonAuth(req, { error: "Nobody has the ad report turned on. Tick it for someone on the Team page." }, 400) : new Response("no recipients");
-    await sendEmail({ from: FROM, to, subject: rep.subject, html: emailShell({ preheader: rep.preheader, body: rep.html }) });
+    await sendEmail({ from: NOAH_FROM, reply_to: NOAH_REPLY, to, subject: rep.subject, html: emailShell({ team: true, preheader: rep.preheader, body: rep.html }) });
     return manual ? jsonAuth(req, { ok: true, to }) : new Response("sent");
   } catch (e) {
     console.error("ads-daily", e);
@@ -3968,9 +4028,9 @@ async function noahHandoff(threadId: string, channel: string, lead: Record<strin
   const deal = customerId ? await noahDraftSale(customerId, (lead as any).deal, lead, channel).catch((e) => { console.error("noah deal", e); return null; }) : null;
   try {
     await sendEmail({
-      from: FROM, to: await leadsTo(), reply_to: REPLY_TO,
+      from: NOAH_FROM, to: await leadsTo(), reply_to: NOAH_REPLY,
       subject: deal ? `Noah sold a hot tub: ${fields.name}, deal #${deal.number} is ready to check` : `Noah handed you a lead: ${fields.name}${lead.phone ? ", " + lead.phone : ""}`,
-      html: emailShell({ preheader: "A lead from Noah is ready for a person.", body:
+      html: emailShell({ team: true, preheader: "A lead from Noah is ready for a person.", body:
         `<p>Noah passed a ${CH_NAME[channel] || "Messenger"} conversation to the team.</p>
 <p><b>${escapeHtml(fields.name)}</b><br>${escapeHtml(lead.phone || "no phone yet")}${lead.email ? "<br>" + escapeHtml(lead.email) : ""}${lead.best_time ? "<br>Best time: " + escapeHtml(lead.best_time) : ""}</p>
 ${lead.interest ? `<p>Interested in: ${escapeHtml(lead.interest)}</p>` : ""}${lead.summary ? `<p>${escapeHtml(lead.summary)}</p>` : ""}
@@ -4519,7 +4579,7 @@ async function route_stock_alerts(req: Request): Promise<Response> {
     const asOf = new Date(String(hit.as_of) + "T12:00:00").toLocaleDateString("en-CA", { month: "long", day: "numeric" });
     try {
       await sendEmail({
-        from: "Noah at AquaZen <noah@mail.aquazen.ca>", to: l.email, reply_to: "noah@aquazen.ca",
+        from: NOAH_FROM, to: l.email, reply_to: NOAH_REPLY,
         subject: `Only ${hit.qty} ${hit.model}${hit.qty === 1 ? "" : "s"} left in ${hit.colour}`,
         html: emailShell({ preheader: `Heads up: the ${hit.model} you were building is down to ${hit.qty} in ${hit.colour}.`, body:
           `<p>Hi ${escapeHtml(String(l.first_name || "there"))},</p>
@@ -4621,9 +4681,9 @@ async function route_web_order(req: Request): Promise<Response> {
   const signUrl = `${SITE_URL}/sign/?t=${token}`;
   try {
     await sendEmail({
-      from: FROM, to: await leadsTo(), reply_to: REPLY_TO,
+      from: NOAH_FROM, to: await leadsTo(), reply_to: NOAH_REPLY,
       subject: `Online order started: ${name}, ${tub.model} in ${colour} (#${sale.number})`,
-      html: emailShell({ preheader: "Someone built their hot tub on the website and went to sign.", body:
+      html: emailShell({ team: true, preheader: "Someone built their hot tub on the website and went to sign.", body:
         `<p><b>${escapeHtml(name)}</b> built the <b>${escapeHtml(tub.model)}</b> (${escapeHtml(line)}) in ${escapeHtml(colour)} on the website and went on to sign and pay.</p>
 <p>${escapeHtml(phone)}<br>${escapeHtml(email)}<br>${escapeHtml(address)}, ${escapeHtml(city)}</p>
 <p>Total ${money(total)} including tax. ${pay === "deposit" ? `Deposit ${money(deposit)} now, balance two weeks before delivery.` : "Paying in full."}${coupon ? ` Coupon ${escapeHtml(coupon)} applied.` : ""}</p>
@@ -4636,7 +4696,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
-  "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "send-for-signature": route_send_for_signature,
+  "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
   "sale-progress": route_sale_progress, "customer-delete": route_customer_delete, "sale-delete": route_sale_delete, "sale-reopen": route_sale_reopen, "past-sale": route_past_sale, "lead-assign": route_lead_assign,

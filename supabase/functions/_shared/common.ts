@@ -48,7 +48,7 @@ export async function sendEmail(payload: Record<string, unknown> | Record<string
 }
 
 // Branded email shell, in the site's Apple-style look. Every email carries sender identity and mailing address (CASL).
-export function emailShell(opts: { preheader: string; body: string; unsubscribeUrl?: string }) {
+export function emailShell(opts: { preheader: string; body: string; unsubscribeUrl?: string; team?: boolean }) {
   const unsub = opts.unsubscribeUrl
     ? `<p style="margin:8px 0 0"><a href="${opts.unsubscribeUrl}" style="color:#6e6e73">Unsubscribe</a> from Shaun's emails.</p>`
     : "";
@@ -61,8 +61,8 @@ export function emailShell(opts: { preheader: string; body: string; unsubscribeU
 </td></tr>
 <tr><td style="padding:30px 28px;font-size:16px;line-height:1.6">${opts.body}</td></tr>
 <tr><td style="padding:18px 28px;background:#f5f5f7;font-size:12px;line-height:1.5;color:#6e6e73">
-AquaZen, Burnaby, BC<br>
-Shaun McAvoy. Call or text 236-304-4424 &middot; shaun@aquazen.ca
+${opts.team ? `Noah, Shaun and Tovi's assistant at AquaZen. Sent by the AquaZen portal; change which emails you get on the Team page.` : `AquaZen, Burnaby, BC<br>
+Shaun McAvoy. Call or text 236-304-4424 &middot; shaun@aquazen.ca`}
 ${unsub}
 </td></tr></table></td></tr></table></body></html>`;
 }

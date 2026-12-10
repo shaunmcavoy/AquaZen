@@ -32,3 +32,13 @@ create policy product_lines_admin on public.product_lines for all to authenticat
 drop policy if exists addons_admin on public.addons;
 create policy addons_admin on public.addons for all to authenticated
   using (is_admin() and (has_menu('products') or has_menu('money'))) with check (is_admin() and has_menu('products'));
+
+-- Who changed whose access, and when (Team page history).
+create table if not exists public.team_log (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  by_id uuid references public.profiles(id) on delete set null,
+  user_id uuid references public.profiles(id) on delete set null,
+  what text not null
+);
+alter table public.team_log enable row level security;

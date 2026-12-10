@@ -245,7 +245,7 @@ ${pk.length ? `<p style="margin:0 0 18px"><a href="${SITE}/your-hot-tub/?m=${pk.
 <p style="margin:0">Talk soon,<br><strong>Noah</strong><br>AquaZen's Internet Manager, Burnaby, BC</p>
 <p style="margin:14px 0 0;font-size:12px;color:#6e6e73">Noah is an AI. A person on our team reads every reply.</p>`);
   await Promise.all([
-    sendEmail(key, { from: FROM, to, ...(emailOk ? { reply_to: email } : {}), subject: `New lead: ${name}${city ? `, ${city}` : ""} · ${wants}${pk.length ? ` · ${TUBS[pk[0]][0]}` : ""}`, html: staff }),
+    sendEmail(key, { from: NOAH_FROM, to, reply_to: emailOk ? email : NOAH_REPLY_TO, subject: `New lead: ${name}${city ? `, ${city}` : ""} · ${wants}${pk.length ? ` · ${TUBS[pk[0]][0]}` : ""}`, html: staff }),
     emailOk ? (byNoah
       ? sendEmail(key, { from: NOAH_FROM, to: [email], reply_to: NOAH_REPLY_TO, subject: "Your $500 coupon is registered. Here's your Zen code.", html: noahMail })
       : sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: coupon ? "Thanks for finding your Zen. Your $500 coupon is inside." : "Thanks for finding your Zen with AquaZen", html: customer })) : Promise.resolve(),

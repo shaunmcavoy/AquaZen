@@ -1183,6 +1183,15 @@
             '<button class="btn btn-line btn-sm" type="button" data-tback>Add back</button></div></li>';
         }).join('') : '');
     });
+    loadTeamLog();
+  }
+  function loadTeamLog() {
+    AZ.api('team-log', {}).then(function (r) {
+      var rows = r.log || [];
+      $('#teamLog').innerHTML = rows.length ? '<details><summary>Team history: who changed what (' + rows.length + ')</summary><ul>' + rows.map(function (x) {
+        return '<li><span>' + AZ.esc(new Date(x.at).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</span> <b>' + AZ.esc(x.by) + '</b> changed <b>' + AZ.esc(x.who) + '</b>: ' + AZ.esc(x.what) + '</li>';
+      }).join('') + '</ul></details>' : '';
+    }).catch(function () { $('#teamLog').innerHTML = ''; });
   }
   function teamSave(p, body, msg) {
     body.user_id = p.id; if (msg) msg.textContent = 'Saving...';
@@ -1218,8 +1227,26 @@
     }
     var rm = e.target.closest('[data-tremove]');
     if (rm) {
-      if (rm.dataset.sure !== '1') { rm.dataset.sure = '1'; rm.textContent = 'Tap again: ' + (p.full_name || p.email).split(' ')[0] + ' can’t sign in after this'; return; }
-      teamSave(p, { active: false }, msg);
+      var first = (p.full_name || p.email).split(' ')[0];
+      if (rm.dataset.sure !== '1') {
+        rm.dataset.sure = '1'; rm.textContent = 'Tap again: ' + first + ' can’t sign in after this';
+        if (p.role !== 'delivery') {
+          var others = teamRows.filter(function (x) { return x.active && x.id !== p.id && x.role !== 'delivery'; });
+          var hv = document.createElement('label'); hv.className = 'handover';
+          hv.innerHTML = 'Hand ' + AZ.esc(first) + '’s customers and unsigned deals to<select data-thand><option value="">Nobody, leave them as they are</option>' +
+            others.map(function (x) { return '<option value="' + x.id + '"' + (x.id === me.user.id ? ' selected' : '') + '>' + AZ.esc(x.full_name || x.email) + (x.email === p.email ? '' : ' (' + AZ.esc(x.email) + ')') + '</option>'; }).join('') +
+            '</select><small>Signed deals stay with ' + AZ.esc(first) + ', so the commission record doesn’t change.</small>';
+          rm.parentNode.insertBefore(hv, rm);
+        } else {
+          var note = document.createElement('small'); note.className = 'handover'; note.textContent = 'Any upcoming deliveries assigned to ' + first + ' go back to unassigned, so you can give them to another crew.';
+          rm.parentNode.insertBefore(note, rm);
+        }
+        return;
+      }
+      var hs = box.querySelector('[data-thand]');
+      AZ.api('team-update', { user_id: p.id, active: false, handover_to: hs ? hs.value : '' })
+        .then(function (r) { AZ.toast(r.moved ? 'Removed. ' + r.moved.charAt(0).toUpperCase() + r.moved.slice(1) + '.' : 'Removed from the team'); loadTeam(); })
+        .catch(function (err) { msg.textContent = err.message; });
     }
   });
   function inviteAccess() {
