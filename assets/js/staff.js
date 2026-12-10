@@ -1719,8 +1719,8 @@
   }
   // Delivery photos (Dec 9, 2026, Shaun): a full install has Side 1 to Side 4; a drop-off needs one photo.
   // Each photo is taken with the camera or picked from the album, and uploads straight away.
-  var SLOT_LABEL = { 'side-1': 'Side 1', 'side-2': 'Side 2', 'side-3': 'Side 3', 'side-4': 'Side 4', dropoff: 'Where we left it', serial: 'Serial label' };
-  var MODES = { full: { need: ['side-1', 'side-2', 'side-3', 'side-4'], label: 'Full install' }, drop: { need: ['dropoff'], label: 'Drop off' } };
+  var SLOT_LABEL = { 'side-1': 'Side 1', 'side-2': 'Side 2', 'side-3': 'Side 3', 'side-4': 'Side 4', 'corner-1': 'Corner 1', 'corner-2': 'Corner 2', 'corner-3': 'Corner 3', 'corner-4': 'Corner 4', cover: 'Cover', dropoff: 'Where we left it', serial: 'Serial label' };
+  var MODES = { full: { need: ['side-1', 'side-2', 'side-3', 'side-4', 'corner-1', 'corner-2', 'corner-3', 'corner-4', 'cover'], label: 'Full install' }, drop: { need: ['dropoff'], label: 'Drop off' } };
   var delivMode = {};
   function modeOf(s) { return delivMode[s.id] || ((s.photos || []).some(function (p) { return p.slot === 'dropoff'; }) ? 'drop' : 'full'); }
   function slotHtml(slot, item, need) {
@@ -1737,7 +1737,7 @@
     return '<div class="dmode" role="group" aria-label="What kind of delivery">' + Object.keys(MODES).map(function (k) {
         return '<button type="button" class="chip" data-dmode="' + k + '" aria-pressed="' + (k === mode) + '">' + MODES[k].label + '</button>';
       }).join('') + '</div>' +
-      '<p class="muted small">' + (mode === 'full' ? 'One photo of each side of the hot tub in place.' : 'One photo of the hot tub where we left it.') + ' The serial label photo is optional.</p>' +
+      '<p class="muted small">' + (mode === 'full' ? 'One photo of each side, each corner and the cover, with the hot tub in place.' : 'One photo of the hot tub where we left it.') + ' The serial label photo is optional.</p>' +
       '<div class="dslots">' + m.need.map(function (k) { return slotHtml(k, by[k], true); }).join('') + slotHtml('serial', by.serial, false) + '</div>' +
       '<div class="deliv-photos">' + extra.map(function (p) { return '<a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt="Delivery photo"></a>'; }).join('') +
       '<label class="addphoto"><input type="file" accept="image/*" multiple data-dextra hidden><span>+ More photos</span></label></div>';

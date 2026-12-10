@@ -1161,7 +1161,7 @@ function readPhotos(raw: unknown, max: number): { bytes: Uint8Array; type: strin
 }
 
 // Delivery photos are labelled by their file name (Dec 9, 2026, Shaun: side 1 to 4, or one photo for a drop-off).
-const PHOTO_SLOTS: Record<string, string> = { "side-1": "Side 1", "side-2": "Side 2", "side-3": "Side 3", "side-4": "Side 4", "dropoff": "Where we left it", "serial": "Serial label", "extra": "Extra" };
+const PHOTO_SLOTS: Record<string, string> = { "side-1": "Side 1", "side-2": "Side 2", "side-3": "Side 3", "side-4": "Side 4", "corner-1": "Corner 1", "corner-2": "Corner 2", "corner-3": "Corner 3", "corner-4": "Corner 4", "cover": "Cover", "dropoff": "Where we left it", "serial": "Serial label", "extra": "Extra" };
 const photoItems = async (paths: string[]) => {
   if (!paths?.length) return [];
   const { data } = await admin().storage.from("agreements").createSignedUrls(paths, 3600);
