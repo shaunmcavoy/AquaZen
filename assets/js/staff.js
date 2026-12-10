@@ -1885,6 +1885,7 @@
     AZ.api('docs-list', {}).then(function (r) {
       $('#docAdd').dataset.admin = r.admin ? '1' : ''; $('#docAdd').hidden = !r.admin || !$('#imgLib').hidden;
       $('#imgFolder').hidden = me.profile.role === 'delivery' || !IMGS.length;
+      $('#commCard').hidden = me.profile.role === 'delivery';
       list.innerHTML = (r.docs || []).map(function (d) {
         var fname = d.title.replace(/[\\/:*?"<>|]+/g, '') + '.pdf';
         return '<article class="card res docres"><div class="docicon" aria-hidden="true"><span>' + AZ.esc(d.title) + '</span></div><h2>' + AZ.esc(d.title) + '</h2>' +
@@ -1940,6 +1941,21 @@
       var sec = b.closest('.imgset');
       imgShare([].map.call(sec.querySelectorAll('[data-imgshare]'), function (x) { return x.dataset.imgshare; }), b);
     }
+  });
+  // Commission sheet (Dec 10, 2026, Shaun): built on the server from today's Products, so it's never stale or public.
+  $('#commCard').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-comm]'); if (!b) return;
+    var msg = $('#commCard .formmsg'), open = b.dataset.comm === 'open', win = open ? window.open('', '_blank') : null;
+    b.disabled = true; msg.textContent = 'Building it from today’s prices...';
+    AZ.api('commission-sheet', {}).then(function (r) {
+      var bin = atob(r.pdf), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([arr], { type: 'application/pdf' }));
+      if (win) win.location = url;
+      else { var a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); }
+      msg.textContent = '';
+    }).catch(function (err) { if (win) win.close(); msg.textContent = err.message; })
+      .finally(function () { b.disabled = false; });
   });
   $('#docList').addEventListener('change', function (e) {
     var sel = e.target.closest('[data-docaud]'); if (!sel) return;

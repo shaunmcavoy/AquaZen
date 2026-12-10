@@ -5,6 +5,7 @@ import { admin, button, FUNCTIONS_URL, payTerms, caller, cors, corsAuth, dataUrl
 const NOAH_FROM = "Noah at AquaZen <noah@mail.aquazen.ca>";
 const NOAH_REPLY = "noah@aquazen.ca";
 import { TUB_SPECS } from "../_shared/tubspecs.ts";
+import { buildCommissionPdf } from "../_shared/commission.ts";
 import { buildAgreementPdf, sha256Hex, toBase64 } from "../_shared/pdf.ts";
 import { startCheckout, getSession, verifyWebhook, setupWebhook, cents } from "../_shared/stripe.ts";
 import { createDepositInvoice, createBalanceInvoice, ensureSaleItem, invoiceBalance, qbAuthUrl, qbConfigured, qbDisconnect, qbExchange, qbLists, qbStatus } from "../_shared/qb.ts";
@@ -825,6 +826,30 @@ async function route_team_log(req: Request): Promise<Response> {
   const { data: ps } = ids.length ? await db.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
   const name = (id: string | null) => { const x = (ps ?? []).find((p) => p.id === id); return x ? (x.full_name || x.email) : "Someone"; };
   return jsonAuth(req, { log: (rows ?? []).map((r) => ({ at: r.at, by: name(r.by_id), who: name(r.user_id), what: r.what })) });
+}
+
+// POST {}  The commission sheet PDF (Dec 10, 2026, Shaun), built fresh from Products so it always matches the deal builder.
+// Sales team and admins only. Shows the salesperson's cost (true cost + pad), never the true cost or the lowest price.
+async function route_commission_sheet(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me || !["admin", "staff"].includes(me.profile.role)) return jsonAuth(req, { error: "The commission sheet is for the sales team." }, 403);
+  const db = admin();
+  const [{ data: rows }, { data: adds }, { data: pctRow }] = await Promise.all([
+    db.from("product_costs").select("model, cost, msrp, sale_price, product_type, product_lines(name, pad, sort)"),
+    db.from("addons").select("name, cost, pad, sale_price, offered, sort").eq("offered", true).order("sort"),
+    db.from("settings").select("v").eq("k", "commission_pct").maybeSingle(),
+  ]);
+  const pct = Number(pctRow?.v ?? 25) || 25;
+  // deno-lint-ignore no-explicit-any
+  const tubs = (rows ?? []).filter((r: any) => r.cost != null).map((r: any) => ({
+    line: r.product_lines?.name ?? "Other", sort: r.product_lines?.sort ?? 999, model: r.model,
+    your_cost: Number(r.cost) + Number(r.product_lines?.pad ?? 0), msrp: r.msrp == null ? null : Number(r.msrp), zen: r.sale_price == null ? null : Number(r.sale_price),
+  })).sort((a, b) => a.sort - b.sort || String(a.model).localeCompare(String(b.model)));
+  const addons = (adds ?? []).map((a) => ({ name: a.name, your_cost: Number(a.cost) + Number(a.pad ?? 0), price: a.sale_price == null ? null : Number(a.sale_price) }));
+  const asOf = new Date().toLocaleDateString("en-CA", { timeZone: TZ, month: "long", day: "numeric", year: "numeric" });
+  const bytes = await buildCommissionPdf({ tubs, addons, pct, who: me.profile.full_name || me.profile.email, asOf, included: addons.map((a) => a.name) });
+  return jsonAuth(req, { pdf: toBase64(bytes), name: `AquaZen Commission Sheet ${new Date().toISOString().slice(0, 10)}.pdf` });
 }
 
 // GET  The signed-in person's own access, for "What you can open" on their front hall.
@@ -4696,7 +4721,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
-  "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "send-for-signature": route_send_for_signature,
+  "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
   "sale-progress": route_sale_progress, "customer-delete": route_customer_delete, "sale-delete": route_sale_delete, "sale-reopen": route_sale_reopen, "past-sale": route_past_sale, "lead-assign": route_lead_assign,
