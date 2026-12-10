@@ -4,6 +4,7 @@
   src/docs/pre-delivery.html   -> assets/docs/aquazen-pre-delivery-guide.pdf
   src/docs/owners-manual.html  -> assets/docs/aquazen-owners-manual.pdf
   src/docs/aquasolus-book.html -> assets/docs/aquazen-aquasolus-book.pdf (landscape)
+  src/docs/handbook-delivery.html -> assets/docs/aquazen-handbook-delivery.pdf (team handbook)
 
 Placeholders in the HTML:
   {{css}}               the shared stylesheet (src/docs/guide.css)
@@ -25,7 +26,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "src", "docs")
 OUT = os.path.join(ROOT, "assets", "docs")
 DOCS = {"pre-delivery.html": "aquazen-pre-delivery-guide.pdf", "owners-manual.html": "aquazen-owners-manual.pdf",
-        "aquasolus-book.html": "aquazen-aquasolus-book.pdf"}
+        "aquasolus-book.html": "aquazen-aquasolus-book.pdf", "handbook-delivery.html": "aquazen-handbook-delivery.pdf"}
 TUBS = json.load(open(os.path.join(ROOT, "src", "tubs.json")))
 
 # On its side on our dolly the tub is about 20 cm taller than its longest side, and we
