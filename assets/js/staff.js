@@ -1686,7 +1686,11 @@
 
   // ---------- Deliveries: serial number and photos on delivery day ----------
   var delivs = [];
+  var crews = null;
   function loadDeliveries() {
+    var role = me.profile.role;
+    if (role !== 'delivery' && !crews) AZ.api('delivery-teams', {}).then(function (r) { crews = r.teams || []; if (delivs.length) renderDeliveries(); }).catch(function () { crews = []; });
+    if (role !== 'staff') loadRatings();
     AZ.api('deliveries', {}).then(function (r) { delivs = r.deliveries || []; renderDeliveries(); })
       .catch(function (e) { $('#delivList').innerHTML = '<div class="card"><p>' + AZ.esc(e.message) + '</p></div>'; });
   }
@@ -1711,6 +1715,7 @@
       '<h3>' + AZ.esc(c.name || '') + '</h3><p class="deliv-what">' + AZ.esc([s.tub_make, s.tub_model, AZ.noun(s)].filter(Boolean).join(' ')) + '</p>' + (specs.length ? '<p class="muted small">' + AZ.esc(specs.join(' · ')) + '</p>' : '') + '</div>' +
       (done ? AZ.pill('delivered') : (Number(s.balance) > 0 && !s.balance_paid_at ? '<span class="pill pill-gold">Balance owing</span>' : '')) + '</div>' +
       '<p class="deliv-contact">' + (addr ? '<a href="https://maps.google.com/?q=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">' + AZ.esc(addr) + '</a>' : '') + (c.cell ? ' &nbsp; <a href="tel:' + AZ.esc(c.cell.replace(/[^\d+]/g, '')) + '">' + AZ.esc(c.cell) + '</a>' : '') + '</p>' +
+      crewPicker(s) +
       '<div class="form"><div class="grid2"><label>Serial number<input data-dserial value="' + AZ.esc(s.serial_number || '') + '" placeholder="On the label in the equipment bay" autocomplete="off"></label>' +
       '<label>Delivery notes<input data-dnotes value="' + AZ.esc(s.delivery_notes || '') + '" placeholder="Anything worth remembering" autocomplete="off"></label></div></div>' +
       photoBlock(s) +
@@ -1778,6 +1783,52 @@
     AZ.api('delivery-record', { sale_id: id, serial_number: serial, notes: card.querySelector('[data-dnotes]').value, photos: [], delivered: deliver })
       .then(function () { AZ.toast(deliver ? 'Delivered. The customer has been emailed.' : 'Saved'); loadDeliveries(); })
       .catch(function (err) { m.textContent = err.message; $$('button', card).forEach(function (x) { x.disabled = false; }); });
+  });
+
+  // ---------- Delivery crews and ratings (Dec 9, 2026) ----------
+  function crewPicker(s) {
+    if (me.profile.role === 'delivery') return '';
+    var list = crews || [];
+    if (!list.length) return '<p class="crewline muted small">' + (crews ? 'No delivery crews yet. Add one in Team with the Delivery role.' : '') + '</p>';
+    return '<label class="crewpick">Delivery crew<select data-dcrew><option value="">Not assigned yet</option>' + list.map(function (c) {
+      return '<option value="' + c.id + '"' + (c.id === s.delivery_team_id ? ' selected' : '') + '>' + AZ.esc(c.name) + '</option>';
+    }).join('') + '</select></label>';
+  }
+  $('#delivList').addEventListener('change', function (e) {
+    if (!e.target.matches('[data-dcrew]')) return;
+    var sel = e.target, card = sel.closest('[data-deliv]'), s = delivById(card.dataset.deliv);
+    sel.disabled = true;
+    AZ.api('delivery-assign', { sale_id: s.id, team_id: sel.value || null })
+      .then(function (r) { s.delivery_team_id = r.team_id; AZ.toast(r.team ? 'Assigned to ' + r.team : 'Crew removed'); })
+      .catch(function (err) { AZ.toast(err.message); sel.value = s.delivery_team_id || ''; })
+      .finally(function () { sel.disabled = false; });
+  });
+  function starsHtml(n) { n = Math.round(Number(n) || 0); var o = ''; for (var i = 1; i <= 5; i++) o += '<span class="' + (i <= n ? 'on' : '') + '">&#9733;</span>'; return '<span class="stars" aria-label="' + n + ' of 5">' + o + '</span>'; }
+  function one(x) { return x == null ? '-' : (Math.round(x * 10) / 10).toFixed(1); }
+  function loadRatings() {
+    var admin = me.profile.role === 'admin', box = admin ? $('#ratingsBottom') : $('#ratingsTop');
+    AZ.api('my-ratings', {}).then(function (r) {
+      var sm = r.summary || {}, items = r.items || [];
+      if (!items.length) { box.innerHTML = admin ? '' : '<section class="card ratings"><h3>Your ratings</h3><p class="muted">After each delivery, the customer is asked to rate you. Your ratings show up here.</p></section>'; return; }
+      var head = '<div class="rate-sum"><div class="rate-big"><b>' + one(sm.overall) + '</b><span>out of 5</span>' + starsHtml(sm.overall) + '</div><div class="rate-parts">' +
+        [['Professionalism', sm.professionalism], ['Attitude', sm.attitude], ['Competency', sm.competency]].map(function (x) { return '<p><span>' + x[0] + '</span>' + starsHtml(x[1]) + '<b>' + one(x[1]) + '</b></p>'; }).join('') +
+        '<p class="muted small">' + sm.rated + ' of ' + sm.delivered + ' customers have rated ' + (admin ? 'our crews' : 'you') + '.</p></div></div>';
+      var list = items.map(function (x) {
+        var scores = x.rated ? [['Professionalism', x.professionalism], ['Attitude', x.attitude], ['Competency', x.competency]].map(function (y) { return '<span>' + y[0] + ' ' + starsHtml(y[1]) + '</span>'; }).join('') : '<span class="muted">' + (x.asked ? 'Asked, no rating yet' : 'Asking them shortly') + '</span>';
+        var notes = x.notes ? '<blockquote>' + AZ.esc(x.notes) + '</blockquote>' : '';
+        var share = admin && x.has_notes ? '<label class="sharenote"><input type="checkbox" data-rshare="' + x.id + '"' + (x.shared ? ' checked' : '') + '> Share these notes with ' + AZ.esc(x.team || 'the crew') + '</label>' : '';
+        return '<article class="rate-item"><p class="rate-who"><b>' + AZ.esc(x.customer || '') + '</b> &middot; ' + AZ.esc(x.what || '') + (admin && x.team ? ' &middot; ' + AZ.esc(x.team) : '') + ' <span class="muted">' + AZ.date(x.delivered_at) + '</span></p><div class="rate-scores">' + scores + '</div>' + notes + share + '</article>';
+      }).join('');
+      box.innerHTML = '<section class="card ratings"><h3>' + (admin ? 'Delivery ratings' : 'Your ratings') + '</h3>' + head + '<div class="rate-list">' + list + '</div></section>';
+    }).catch(function () { box.innerHTML = ''; });
+  }
+  $('#ratingsBottom').addEventListener('change', function (e) {
+    var cb = e.target.closest('[data-rshare]'); if (!cb) return;
+    cb.disabled = true;
+    AZ.api('review-share', { id: cb.dataset.rshare, share: cb.checked })
+      .then(function () { AZ.toast(cb.checked ? 'Shared with the crew, and emailed to them' : 'Notes hidden from the crew'); })
+      .catch(function (err) { AZ.toast(err.message); cb.checked = !cb.checked; })
+      .finally(function () { cb.disabled = false; });
   });
 
   // ---------- Service requests ----------

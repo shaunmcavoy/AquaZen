@@ -4,5 +4,6 @@ Disallow: /login/
 Disallow: /staff/
 Disallow: /sign/
 Disallow: /portal/
+Disallow: /review/
 
 Sitemap: https://aquazen.ca/sitemap.xml

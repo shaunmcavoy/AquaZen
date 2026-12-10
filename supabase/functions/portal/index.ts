@@ -1175,14 +1175,16 @@ async function route_deliveries(req: Request): Promise<Response> {
   const me = await deliveryCaller(req);
   if (!me) return jsonAuth(req, { error: "Please sign in as staff." }, 401);
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
-  let q = admin().from("sales").select("id, number, status, salesperson_id, product_type, tub_make, tub_model, shell_colour, siding, spa_cover, steps, lifter, extras, delivery_window, delivery_date, delivered_at, serial_number, delivery_notes, delivery_photo_paths, balance, balance_paid_at, customers(name, address, city_pc, cell)")
+  let q = admin().from("sales").select("id, number, status, salesperson_id, delivery_team_id, product_type, tub_make, tub_model, shell_colour, siding, spa_cover, steps, lifter, extras, delivery_window, delivery_date, delivered_at, serial_number, delivery_notes, delivery_photo_paths, balance, balance_paid_at, customers(name, address, city_pc, cell)")
     .or(`status.in.(signed,deposit_paid,delivery_scheduled),and(status.eq.delivered,delivered_at.gte.${since})`)
     .order("delivery_date", { ascending: true, nullsFirst: false }).limit(200);
   if (me.profile.role === "staff") q = q.eq("salesperson_id", me.user.id);
   const { data, error } = await q;
   if (error) return jsonAuth(req, { error: "Couldn't load deliveries." }, 500);
   const rows = [];
-  for (const s of data ?? []) rows.push({ ...s, photos: await photoItems(s.delivery_photo_paths ?? []) });
+  // A delivery crew sees the tubs assigned to them, plus any not assigned to a crew yet.
+  const mine = (data ?? []).filter((s) => me.profile.role !== "delivery" || !s.delivery_team_id || s.delivery_team_id === me.user.id);
+  for (const s of mine) rows.push({ ...s, photos: await photoItems(s.delivery_photo_paths ?? []) });
   return jsonAuth(req, { deliveries: rows, role: me.profile.role });
 }
 
@@ -1196,6 +1198,7 @@ async function route_delivery_record(req: Request): Promise<Response> {
   const { data: sale } = await db.from("sales").select("*, customers(*)").eq("id", String(b.sale_id ?? "")).maybeSingle();
   if (!sale) return jsonAuth(req, { error: "Sale not found." }, 404);
   if (!canDeliver(me, sale)) return jsonAuth(req, { error: "This isn't your sale." }, 403);
+  if (me.profile.role === "delivery" && sale.delivery_team_id && sale.delivery_team_id !== me.user.id) return jsonAuth(req, { error: "This delivery is assigned to another crew." }, 403);
   if (["draft", "awaiting_customer", "cancelled"].includes(sale.status)) return jsonAuth(req, { error: "This sale hasn't been signed yet." }, 409);
   const photos = readPhotos(b.photos, 8);
   if (typeof photos === "string") return jsonAuth(req, { error: photos }, 400);
@@ -1229,6 +1232,11 @@ async function route_delivery_record(req: Request): Promise<Response> {
   }
   const { error } = await db.from("sales").update(patch).eq("id", sale.id);
   if (error) return jsonAuth(req, { error: "Couldn't save the delivery." }, 500);
+  if (delivering) {
+    // The thank-you and rating request goes out ten minutes later (route review-requests); the rating belongs to the crew.
+    const team = sale.delivery_team_id ?? (me.profile.role === "delivery" ? me.user.id : null);
+    await db.from("delivery_reviews").upsert({ sale_id: sale.id, team_id: team, send_after: new Date(Date.now() + 10 * 60e3).toISOString() }, { onConflict: "sale_id", ignoreDuplicates: true });
+  }
   await logEvent(sale.id, delivering ? "delivered" : "delivery_updated", me.user.id, { serial: patch.serial_number ?? sale.serial_number ?? null, photos: photos.length });
   // Welcome to Zen Time: tell the customer their warranty details are safely on file, and where to find help.
   if (delivering && sale.customers?.email) {
@@ -2376,6 +2384,191 @@ ${tileCell("Ad budget left", cad(f.left), `${cad(f.spent, true)} spent so far`)}
 
   const subject = `${morning ? "Yesterday's ads, the whole day" : "Your ads today"}: ${overall.word}, ${cad(t.spend, true)} spent, ${o.leads} lead${o.leads === 1 ? "" : "s"}`;
   return { subject, html, preheader: `${cad(t.spend, true)} spent, ${t.clicks} taps, ${o.leads} leads, ${(chats ?? []).length} chats with Noah.` };
+}
+
+// ---- Delivery crews and customer ratings (Dec 9, 2026, Shaun) ----
+// A crew is a delivery-role login. The sales team assigns a crew to a sale and can change it; ten minutes after the
+// crew marks it delivered, the customer gets a thank-you and rates professionalism, attitude and competency (1 to 5)
+// with notes. The crew sees their ratings, and the notes only when an admin shares them. Shaun and Tovi get every rating.
+const RATE_KEYS = ["professionalism", "attitude", "competency"] as const;
+const RATE_LABEL: Record<string, string> = { professionalism: "Professionalism", attitude: "Attitude", competency: "Competency" };
+const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
+// deno-lint-ignore no-explicit-any
+const avgOf = (r: any) => { const v = RATE_KEYS.map((k) => Number(r[k])).filter((x) => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+async function teamName(id: string | null): Promise<string> {
+  if (!id) return "";
+  const { data } = await admin().from("profiles").select("full_name, email").eq("id", id).maybeSingle();
+  return data?.full_name || data?.email || "";
+}
+
+// POST {}  Delivery crews the sales team can assign (active delivery logins).
+async function route_delivery_teams(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await deliveryCaller(req);
+  if (!me || me.profile.role === "delivery") return jsonAuth(req, { error: "Please sign in as staff." }, 401);
+  const { data } = await admin().from("profiles").select("id, full_name, email").eq("role", "delivery").eq("active", true).order("full_name");
+  return jsonAuth(req, { teams: (data ?? []).map((t) => ({ id: t.id, name: t.full_name || t.email })) });
+}
+
+// POST {sale_id, team_id|null}  Assign (or change) the crew on a sale.
+async function route_delivery_assign(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await deliveryCaller(req);
+  if (!me || me.profile.role === "delivery") return jsonAuth(req, { error: "Please sign in as staff." }, 401);
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  const { data: sale } = await db.from("sales").select("id, salesperson_id, status").eq("id", String(b.sale_id ?? "")).maybeSingle();
+  if (!sale) return jsonAuth(req, { error: "Sale not found." }, 404);
+  if (!canDeliver(me, sale)) return jsonAuth(req, { error: "This isn't your sale." }, 403);
+  let team: string | null = null;
+  if (b.team_id) {
+    const { data: t } = await db.from("profiles").select("id, role, active").eq("id", String(b.team_id)).maybeSingle();
+    if (!t || t.role !== "delivery" || !t.active) return jsonAuth(req, { error: "That delivery crew wasn't found." }, 400);
+    team = t.id;
+  }
+  await db.from("sales").update({ delivery_team_id: team }).eq("id", sale.id);
+  // If it's already delivered and the customer hasn't rated yet, the rating follows the new crew.
+  await db.from("delivery_reviews").update({ team_id: team }).eq("sale_id", sale.id).is("submitted_at", null);
+  await logEvent(sale.id, "delivery_team", me.user.id, { team });
+  return jsonAuth(req, { ok: true, team_id: team, team: await teamName(team) });
+}
+
+// From pg_cron every two minutes (x-cron-secret): the thank-you and rating request, ten minutes after delivery, once.
+async function route_review_requests(req: Request): Promise<Response> {
+  const db = admin();
+  const { data: ok } = await db.rpc("check_cron_secret", { s: req.headers.get("x-cron-secret") ?? "" });
+  if (!ok) return new Response("Forbidden", { status: 403 });
+  const { data: due } = await db.from("delivery_reviews").select("id, token, sale_id, sales(*, customers(*))").is("emailed_at", null).lte("send_after", new Date().toISOString()).limit(20);
+  let sent = 0;
+  for (const r of due ?? []) {
+    // deno-lint-ignore no-explicit-any
+    const sale: any = r.sales, c = sale?.customers;
+    await db.from("delivery_reviews").update({ emailed_at: new Date().toISOString() }).eq("id", r.id);
+    if (!c?.email) continue;
+    const first = firstNameOf(c.name), url = (n: number) => `${SITE_URL}/review/?t=${r.token}&r=${n}`;
+    const starRow = [1, 2, 3, 4, 5].map((n) => `<a href="${url(n)}" style="display:inline-block;text-decoration:none;font-size:40px;line-height:1;color:#f0bf33;padding:0 3px" aria-label="${n} star${n > 1 ? "s" : ""}">★</a>`).join("");
+    try {
+      await sendEmail({
+        from: FROM, to: c.email, reply_to: REPLY_TO, subject: `Thank you, ${first}. Welcome to the AquaZen family.`,
+        html: emailShell({ preheader: "Thank you for trusting us with your Zen. How did our delivery team do?", body:
+          `<p>Hi ${escapeHtml(first)},</p>
+<p>Thank you. Truly. Choosing your hot tub is the first step of your Zen, and you trusted us with it. That means a lot to Tovi and me, and to the whole team that brought your ${escapeHtml(productNoun(sale))} home today.</p>
+<p>Tonight is your first evening. Warm water, a deep breath, and nowhere else to be. We hope it's the first of many.</p>
+${h("How did our delivery team do?")}
+<p>Our delivery team works hard to make delivery day easy, and the best way we can thank them is to tell them how they did. Tap a star to rate them. It takes about 30 seconds, and it goes straight to Tovi and me.</p>
+<p style="text-align:center;margin:18px 0 8px">${starRow}</p>
+<p style="text-align:center;margin:0 0 18px;color:${MUTED};font-size:14px">1 star is poor, 5 stars is amazing</p>
+${button(url(5), "Rate our delivery team")}
+<p>And if anything about today wasn't right, tell me. I'd rather fix it now than have you live with it.</p>
+<p style="color:${MUTED}">Call or text me any time at 236-304-4424.</p><p>Shaun</p>` }),
+      });
+      await logEvent(r.sale_id, "review_requested", null, {});
+      sent++;
+    } catch (e) { console.error("review-requests", r.id, e); }
+  }
+  return new Response(`sent ${sent}`);
+}
+
+// Public. GET ?t=  what to show on the rating page.  POST {t, professionalism, attitude, competency, notes}  save it once.
+async function route_review(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  const db = admin();
+  const load = async (t: string) => {
+    if (!/^[0-9a-f]{40}$/.test(t)) return null;
+    const { data } = await db.from("delivery_reviews").select("*, sales(id, number, product_type, tub_make, tub_model, sauna_model, customers(name, email))").eq("token", t).maybeSingle();
+    return data;
+  };
+  if (req.method === "GET") {
+    const r = await load(new URL(req.url).searchParams.get("t") ?? "");
+    if (!r) return json(req, { error: "This rating link isn't valid. Call or text Shaun at 236-304-4424." }, 404);
+    // deno-lint-ignore no-explicit-any
+    const sale: any = r.sales;
+    return json(req, { first: firstNameOf(sale?.customers?.name ?? ""), what: productWhat(sale), done: !!r.submitted_at });
+  }
+  const b = await req.json().catch(() => ({}));
+  const r = await load(String(b.t ?? ""));
+  if (!r) return json(req, { error: "This rating link isn't valid. Call or text Shaun at 236-304-4424." }, 404);
+  if (r.submitted_at) return json(req, { error: "We already have your rating. Thank you!" }, 409);
+  const vals: Record<string, number> = {};
+  for (const k of RATE_KEYS) {
+    const v = Math.round(Number(b[k]));
+    if (!(v >= 1 && v <= 5)) return json(req, { error: `Choose 1 to 5 stars for ${RATE_LABEL[k].toLowerCase()}.` }, 400);
+    vals[k] = v;
+  }
+  const notes = String(b.notes ?? "").trim().slice(0, 3000) || null;
+  await db.from("delivery_reviews").update({ ...vals, notes, submitted_at: new Date().toISOString() }).eq("id", r.id);
+  // deno-lint-ignore no-explicit-any
+  const sale: any = r.sales, team = await teamName(r.team_id);
+  await logEvent(r.sale_id, "review_received", null, vals);
+  try {
+    const toRaw = (await db.from("settings").select("v").eq("k", "review_report_to").maybeSingle()).data?.v || "shaun@aquazen.ca, tovi@aquazen.ca";
+    const to = String(toRaw).split(/[,;\s]+/).filter((x) => /@/.test(x));
+    const avg = avgOf(vals);
+    await sendEmail({
+      from: FROM, to, subject: `Delivery rating ${avg.toFixed(1)} of 5: ${sale?.customers?.name ?? "a customer"}${team ? " · " + team : ""}`,
+      html: emailShell({ preheader: `${team || "The delivery team"}: ${RATE_KEYS.map((k) => RATE_LABEL[k] + " " + vals[k]).join(", ")}`, body:
+        `<p style="font-size:26px;font-weight:700;margin:6px 0 4px">${avg.toFixed(1)} out of 5</p>
+<p style="margin:0 0 14px;color:${MUTED}">${escapeHtml(sale?.customers?.name ?? "")} rated ${escapeHtml(team || "the delivery team (no crew was assigned)")} for sale #${sale?.number ?? ""}, ${escapeHtml(productWhat(sale))}.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="font-size:16px">${RATE_KEYS.map((k) => `<tr><td style="padding:4px 16px 4px 0">${RATE_LABEL[k]}</td><td style="color:#d9a40b;font-size:20px;letter-spacing:2px">${stars(vals[k])}</td><td style="padding-left:10px">${vals[k]}</td></tr>`).join("")}</table>
+${notes ? h("What they said") + `<p style="background:#f5f5f7;border-radius:12px;padding:12px 14px">${escapeHtml(notes).replace(/\n/g, "<br>")}</p><p style="color:${MUTED}">The crew doesn't see these notes unless you share them.</p>` : ""}
+${button(`${SITE_URL}/staff/#deliveries`, notes ? "Open it and choose whether to share" : "See all ratings")}` }),
+    });
+  } catch (e) { console.error("review report", e); }
+  return json(req, { ok: true });
+}
+
+// POST {team_id?}  A crew's ratings (delivery logins see their own; admins see everyone's, or one crew's).
+async function route_my_ratings(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await deliveryCaller(req);
+  if (!me || me.profile.role === "staff") return jsonAuth(req, { error: "Please sign in." }, 401);
+  const b = await req.json().catch(() => ({}));
+  const isAdmin = me.profile.role === "admin";
+  let q = admin().from("delivery_reviews").select("id, team_id, created_at, submitted_at, emailed_at, professionalism, attitude, competency, notes, share_notes, sales(number, product_type, tub_make, tub_model, delivered_at, customers(name, city_pc))").order("created_at", { ascending: false }).limit(300);
+  if (!isAdmin) q = q.eq("team_id", me.user.id);
+  else if (b.team_id) q = q.eq("team_id", String(b.team_id));
+  const { data } = await q;
+  const names: Record<string, string> = {};
+  for (const r of data ?? []) if (r.team_id && !(r.team_id in names)) names[r.team_id] = await teamName(r.team_id);
+  // deno-lint-ignore no-explicit-any
+  const items = (data ?? []).map((r: any) => ({
+    id: r.id, team: names[r.team_id] ?? "", customer: isAdmin ? r.sales?.customers?.name : firstNameOf(r.sales?.customers?.name ?? ""),
+    town: r.sales?.customers?.city_pc ?? "", what: productWhat(r.sales), delivered_at: r.sales?.delivered_at ?? r.created_at,
+    rated: !!r.submitted_at, asked: !!r.emailed_at, professionalism: r.professionalism, attitude: r.attitude, competency: r.competency,
+    notes: isAdmin || r.share_notes ? r.notes : null, has_notes: !!r.notes, shared: r.share_notes,
+  }));
+  const rated = items.filter((x) => x.rated);
+  const mean = (k: string) => rated.length ? rated.reduce((a, x) => a + Number((x as Record<string, unknown>)[k]), 0) / rated.length : null;
+  return jsonAuth(req, { items, summary: { delivered: items.length, rated: rated.length, professionalism: mean("professionalism"), attitude: mean("attitude"), competency: mean("competency"), overall: rated.length ? rated.reduce((a, x) => a + avgOf(x), 0) / rated.length : null } });
+}
+
+// POST {id, share}  Admins choose whether the crew sees the customer's notes; sharing emails the crew the note.
+async function route_review_share(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await adminOnly(req);
+  if (!me) return jsonAuth(req, { error: "Admins only." }, 403);
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  const { data: r } = await db.from("delivery_reviews").select("*, sales(number, product_type, tub_make, tub_model, customers(name))").eq("id", String(b.id ?? "")).maybeSingle();
+  if (!r) return jsonAuth(req, { error: "Rating not found." }, 404);
+  const share = b.share === true;
+  await db.from("delivery_reviews").update({ share_notes: share, shared_at: share ? new Date().toISOString() : null }).eq("id", r.id);
+  if (share && !r.share_notes && r.notes && r.team_id) {
+    const { data: t } = await db.from("profiles").select("email, full_name").eq("id", r.team_id).maybeSingle();
+    // deno-lint-ignore no-explicit-any
+    const sale: any = r.sales;
+    if (t?.email) {
+      try {
+        await sendEmail({ from: FROM, to: t.email, reply_to: REPLY_TO, subject: `A note from ${firstNameOf(sale?.customers?.name ?? "a customer")} about your delivery`,
+          html: emailShell({ preheader: "Shaun shared a customer's note with you.", body:
+            `<p>Hi ${escapeHtml(firstNameOf(t.full_name ?? ""))},</p><p>Here's what ${escapeHtml(firstNameOf(sale?.customers?.name ?? ""))} said about delivering their ${escapeHtml(productWhat(sale))}:</p>
+<p style="background:#f5f5f7;border-radius:12px;padding:12px 14px">${escapeHtml(r.notes).replace(/\n/g, "<br>")}</p>
+<p>${RATE_KEYS.map((k) => `${RATE_LABEL[k]}: <b>${r[k] ?? "-"}</b> of 5`).join(" &middot; ")}</p>
+${button(`${SITE_URL}/staff/#deliveries`, "See all my ratings")}<p>Thank you for everything you do.</p><p>Shaun</p>` }) });
+      } catch (e) { console.error("review share", e); }
+    }
+  }
+  return jsonAuth(req, { ok: true, share });
 }
 
 // One week after delivery: "How are you enjoying your Zen?" Daily from pg_cron (x-cron-secret). Each sale gets it once
@@ -3798,7 +3991,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,

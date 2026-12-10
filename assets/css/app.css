@@ -704,3 +704,41 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 .dslot-btns .act-soft{background:#fff;border:1px solid rgba(0,0,0,.1)}
 .dslot-msg{font-size:.85rem;color:#b42318}
 @media (max-width:620px){.dslots{grid-template-columns:1fr 1fr}}
+/* Delivery crews and ratings (Dec 9, 2026) */
+.crewpick{display:grid;gap:6px;font-weight:600;margin:0 0 12px;max-width:360px}
+.crewpick select{font:inherit;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff}
+.stars span{color:#d8d8dc;font-size:1.1em;letter-spacing:1px}
+.stars span.on{color:#f0bf33}
+.ratings h3{margin-bottom:12px}
+.rate-sum{display:flex;gap:28px;flex-wrap:wrap;align-items:center;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.rate-big{display:grid;justify-items:start}
+.rate-big b{font-family:var(--display);font-size:3rem;line-height:1}
+.rate-big span{color:var(--muted)}
+.rate-big .stars span{font-size:1.5rem}
+.rate-parts{display:grid;gap:6px}
+.rate-parts p{display:flex;gap:10px;align-items:center}
+.rate-parts p > span:first-child{min-width:130px;font-weight:600}
+.rate-list{display:grid}
+.rate-item{padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:6px}
+.rate-item:last-child{border-bottom:0}
+.rate-scores{display:flex;gap:16px;flex-wrap:wrap;font-size:.95rem}
+.rate-item blockquote{margin:4px 0;background:var(--paper);border-radius:12px;padding:10px 14px}
+.sharenote{display:flex;gap:8px;align-items:center;font-weight:600;color:var(--water-deep)}
+.sharenote input{width:20px;height:20px}
+/* The customer's rating page */
+.rvhero{background:#000;color:#fff}
+.rvhero .wrap{padding-block:40px 34px}
+.rvhero h1{font-size:clamp(2rem,6vw,3rem)}
+.rvhero .lead{color:#c7c7cc}
+.rvhero .eyebrow{color:#f0bf33}
+.rvform{display:grid;gap:26px}
+.rvq{display:grid;gap:6px}
+.rvq h2{font-size:1.4rem}
+.rvstars{display:flex;gap:6px}
+.rvstars button{background:none;border:0;padding:2px;font-size:2.8rem;line-height:1;color:#d8d8dc;cursor:pointer;transition:transform .1s ease}
+.rvstars button.on{color:#f0bf33}
+.rvstars button:active{transform:scale(.9)}
+.rvnotes{display:grid;gap:8px;font-weight:700}
+.rvnotes .opt{font-weight:500;color:var(--muted)}
+.rvnotes textarea{font:inherit;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line)}
+.rvform .btn{justify-self:start;font-size:1.05rem;padding:16px 28px}
