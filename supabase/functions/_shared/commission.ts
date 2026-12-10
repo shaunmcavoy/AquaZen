@@ -109,7 +109,7 @@ export async function buildCommissionPdf(opts: { tubs: Tub[]; addons: Addon[]; p
     needPage(40 + rows.length * 18);
     page.drawText(clean(ln), { x: M, y: y, size: 13, font: bold, color: ink });
     y -= 12;
-    drawRow(cols.map((c) => c.h), { head: true });
+    drawRow(cols.map((c, i) => (i === 0 && /swim/i.test(ln) ? "Swim spa" : c.h)), { head: true });
     rows.forEach((t, i) => {
       const gp = t.zen == null ? null : t.zen - t.your_cost;
       const sgp = gp == null ? null : gp - inclCost;
@@ -135,13 +135,13 @@ export async function buildCommissionPdf(opts: { tubs: Tub[]; addons: Addon[]; p
   }
 
   // Quick maths.
-  needPage(70);
+  needPage(56);
   page.drawRectangle({ x: M, y: y - 50, width: W - 2 * M, height: 56, color: paper });
   page.drawText("Quick maths", { x: M + 12, y: y - 10, size: 10, font: bold, color: ink });
   const tips = [
     `$100 off the price = $${(100 * share).toFixed(0)} less commission. A $500 coupon = $${(500 * share).toFixed(0)} less.`,
     `Selling an included add-on at full price instead adds its price to the GP (for example, steps at $399 adds $${(399 * share).toFixed(2)} commission).`,
-    "Every hot tub has a lowest price. The deal builder tells you if a price is under it, so you never have to guess.",
+    "Every hot tub and swim spa has a lowest price. The deal builder tells you if a price is under it, so you never have to guess.",
   ];
   tips.forEach((t, i) => page.drawText(clean("- " + t), { x: M + 12, y: y - 24 - i * 11, size: 8.5, font, color: muted }));
   y -= 70;
