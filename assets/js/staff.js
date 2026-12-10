@@ -906,7 +906,7 @@
   function triesOf(c) {
     var since = c.last_reply_at ? Date.parse(c.last_reply_at) : 0;
     var t = (c.customer_contacts || []).filter(function (x) { return TRY_KINDS.indexOf(x.kind) >= 0 && Date.parse(x.at) > since; }).map(function (x) { return Date.parse(x.at); });
-    var days = t.length ? Math.floor((Date.now() - Math.min.apply(null, t)) / 864e5) : 0;
+    var days = t.length ? Math.max(0, Math.floor((Date.now() - Math.min.apply(null, t)) / 864e5)) : 0;
     return { n: t.length, days: days, ready: t.length >= COLD_TRIES && days >= COLD_DAYS };
   }
   function logTry(cid, kind, note) {
