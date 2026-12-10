@@ -1691,7 +1691,7 @@
       .catch(function (e) { $('#delivList').innerHTML = '<div class="card"><p>' + AZ.esc(e.message) + '</p></div>'; });
   }
   function renderDeliveries() {
-    var today = new Date().toISOString().slice(0, 10);
+    var today = new Date().toLocaleDateString('en-CA');
     var groups = [['Today', function (s) { return s.status !== 'delivered' && s.delivery_date === today; }],
       ['Booked', function (s) { return s.status !== 'delivered' && s.delivery_date && s.delivery_date !== today; }],
       ['Not booked yet', function (s) { return s.status !== 'delivered' && !s.delivery_date; }],
@@ -1713,33 +1713,71 @@
       '<p class="deliv-contact">' + (addr ? '<a href="https://maps.google.com/?q=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">' + AZ.esc(addr) + '</a>' : '') + (c.cell ? ' &nbsp; <a href="tel:' + AZ.esc(c.cell.replace(/[^\d+]/g, '')) + '">' + AZ.esc(c.cell) + '</a>' : '') + '</p>' +
       '<div class="form"><div class="grid2"><label>Serial number<input data-dserial value="' + AZ.esc(s.serial_number || '') + '" placeholder="On the label in the equipment bay" autocomplete="off"></label>' +
       '<label>Delivery notes<input data-dnotes value="' + AZ.esc(s.delivery_notes || '') + '" placeholder="Anything worth remembering" autocomplete="off"></label></div></div>' +
-      '<div class="deliv-photos">' + (s.photos || []).map(function (u) { return '<a href="' + AZ.esc(u) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(u) + '" alt="Delivery photo"></a>'; }).join('') +
-      '<label class="addphoto"><input type="file" accept="image/*" capture="environment" multiple data-dphotos hidden><span>+ Add photos</span></label></div>' +
-      '<p class="muted small" data-dpending></p>' +
+      photoBlock(s) +
       '<div class="formactions"><button class="btn btn-line" type="button" data-dsave>Save</button>' + (done ? '' : '<button class="btn btn-gold" type="button" data-ddeliver>Mark delivered</button>') + '<p class="formmsg" data-dmsg role="status" aria-live="polite"></p></div>' +
       '</article>';
   }
-  var pendingPhotos = {};
+  // Delivery photos (Dec 9, 2026, Shaun): a full install has Side 1 to Side 4; a drop-off needs one photo.
+  // Each photo is taken with the camera or picked from the album, and uploads straight away.
+  var SLOT_LABEL = { 'side-1': 'Side 1', 'side-2': 'Side 2', 'side-3': 'Side 3', 'side-4': 'Side 4', dropoff: 'Where we left it', serial: 'Serial label' };
+  var MODES = { full: { need: ['side-1', 'side-2', 'side-3', 'side-4'], label: 'Full install' }, drop: { need: ['dropoff'], label: 'Drop off' } };
+  var delivMode = {};
+  function modeOf(s) { return delivMode[s.id] || ((s.photos || []).some(function (p) { return p.slot === 'dropoff'; }) ? 'drop' : 'full'); }
+  function slotHtml(slot, item, need) {
+    return '<div class="dslot' + (item ? ' has' : '') + '" data-slot="' + slot + '">' +
+      '<div class="dslot-img">' + (item ? '<a href="' + AZ.esc(item.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(item.url) + '" alt="' + SLOT_LABEL[slot] + '"></a>' : '<span>' + SLOT_LABEL[slot] + (need ? '' : '<small>optional</small>') + '</span>') + '</div>' +
+      '<p class="dslot-name">' + (item ? '<span class="tick" aria-hidden="true">&#10003;</span> ' : '') + SLOT_LABEL[slot] + '</p>' +
+      '<div class="dslot-btns"><label class="act">' + (item ? 'Retake' : 'Take photo') + '<input type="file" accept="image/*" capture="environment" data-dshot hidden></label>' +
+      '<label class="act act-soft">Album<input type="file" accept="image/*" data-dshot hidden></label></div><p class="dslot-msg" data-smsg></p></div>';
+  }
+  function photoBlock(s) {
+    var mode = modeOf(s), m = MODES[mode], by = {};
+    (s.photos || []).forEach(function (p) { if (p.slot && p.slot !== 'extra') by[p.slot] = p; });
+    var extra = (s.photos || []).filter(function (p) { return !p.slot || p.slot === 'extra'; });
+    return '<div class="dmode" role="group" aria-label="What kind of delivery">' + Object.keys(MODES).map(function (k) {
+        return '<button type="button" class="chip" data-dmode="' + k + '" aria-pressed="' + (k === mode) + '">' + MODES[k].label + '</button>';
+      }).join('') + '</div>' +
+      '<p class="muted small">' + (mode === 'full' ? 'One photo of each side of the hot tub in place.' : 'One photo of the hot tub where we left it.') + ' The serial label photo is optional.</p>' +
+      '<div class="dslots">' + m.need.map(function (k) { return slotHtml(k, by[k], true); }).join('') + slotHtml('serial', by.serial, false) + '</div>' +
+      '<div class="deliv-photos">' + extra.map(function (p) { return '<a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt="Delivery photo"></a>'; }).join('') +
+      '<label class="addphoto"><input type="file" accept="image/*" multiple data-dextra hidden><span>+ More photos</span></label></div>';
+  }
+  function delivById(id) { return delivs.filter(function (x) { return x.id === id; })[0]; }
+  function rerenderDeliv(card, s) {
+    var serial = card.querySelector('[data-dserial]').value, notes = card.querySelector('[data-dnotes]').value;
+    var tmp = document.createElement('div'); tmp.innerHTML = delivCard(s); var fresh = tmp.firstChild;
+    fresh.querySelector('[data-dserial]').value = serial; fresh.querySelector('[data-dnotes]').value = notes;
+    card.replaceWith(fresh);
+  }
   $('#delivList').addEventListener('change', function (e) {
-    if (!e.target.matches('[data-dphotos]')) return;
-    var card = e.target.closest('[data-deliv]'), id = card.dataset.deliv, files = Array.prototype.slice.call(e.target.files || []);
-    pendingPhotos[id] = (pendingPhotos[id] || []).concat(files).slice(0, 8);
-    card.querySelector('[data-dpending]').textContent = pendingPhotos[id].length + ' new photo' + (pendingPhotos[id].length > 1 ? 's' : '') + ' ready. Tap Save or Mark delivered to upload.';
-    e.target.value = '';
+    var shot = e.target.matches('[data-dshot]'), extra = e.target.matches('[data-dextra]');
+    if (!shot && !extra) return;
+    var card = e.target.closest('[data-deliv]'), id = card.dataset.deliv, s = delivById(id), files = Array.prototype.slice.call(e.target.files || []).slice(0, 8);
+    e.target.value = ''; if (!files.length || !s) return;
+    var box = shot ? e.target.closest('[data-slot]') : card, msg = shot ? box.querySelector('[data-smsg]') : card.querySelector('[data-dmsg]');
+    msg.textContent = 'Uploading...'; box.classList.add('busy');
+    Promise.all(files.map(shrink)).then(function (photos) {
+      return AZ.api('delivery-record', { sale_id: id, photos: photos, slot: shot ? box.dataset.slot : 'extra' });
+    }).then(function (r) { s.photos = r.photos || s.photos; rerenderDeliv(card, s); AZ.toast('Photo saved'); })
+      .catch(function (err) { msg.textContent = err.message; box.classList.remove('busy'); });
   });
   $('#delivList').addEventListener('click', function (e) {
+    var mb = e.target.closest('[data-dmode]');
+    if (mb) { var c = mb.closest('[data-deliv]'), sd = delivById(c.dataset.deliv); delivMode[sd.id] = mb.dataset.dmode; rerenderDeliv(c, sd); return; }
     var b = e.target.closest('[data-dsave],[data-ddeliver]'); if (!b) return;
-    var card = b.closest('[data-deliv]'), id = card.dataset.deliv, m = card.querySelector('[data-dmsg]'), deliver = b.hasAttribute('data-ddeliver');
+    var card = b.closest('[data-deliv]'), id = card.dataset.deliv, s = delivById(id), m = card.querySelector('[data-dmsg]'), deliver = b.hasAttribute('data-ddeliver');
     var serial = card.querySelector('[data-dserial]').value.trim();
     if (deliver && !serial) { m.textContent = 'Add the serial number first. It’s on the label in the equipment bay.'; return; }
-    var files = pendingPhotos[id] || [];
+    if (deliver) {
+      var have = (s.photos || []).map(function (p) { return p.slot; });
+      var missing = MODES[modeOf(s)].need.filter(function (k) { return have.indexOf(k) < 0; });
+      if (missing.length) { m.textContent = 'Take ' + missing.map(function (k) { return SLOT_LABEL[k]; }).join(', ') + ' first.'; return; }
+    }
     $$('button', card).forEach(function (x) { x.disabled = true; });
-    m.textContent = files.length ? 'Uploading ' + files.length + ' photo' + (files.length > 1 ? 's' : '') + '...' : 'Saving...';
-    Promise.all(files.map(shrink)).then(function (photos) {
-      return AZ.api('delivery-record', { sale_id: id, serial_number: serial, notes: card.querySelector('[data-dnotes]').value, photos: photos, delivered: deliver });
-    }).then(function () {
-      delete pendingPhotos[id]; AZ.toast(deliver ? 'Delivered. The customer has been emailed.' : 'Saved'); loadDeliveries();
-    }).catch(function (err) { m.textContent = err.message; $$('button', card).forEach(function (x) { x.disabled = false; }); });
+    m.textContent = 'Saving...';
+    AZ.api('delivery-record', { sale_id: id, serial_number: serial, notes: card.querySelector('[data-dnotes]').value, photos: [], delivered: deliver })
+      .then(function () { AZ.toast(deliver ? 'Delivered. The customer has been emailed.' : 'Saved'); loadDeliveries(); })
+      .catch(function (err) { m.textContent = err.message; $$('button', card).forEach(function (x) { x.disabled = false; }); });
   });
 
   // ---------- Service requests ----------

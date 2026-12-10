@@ -1160,6 +1160,15 @@ function readPhotos(raw: unknown, max: number): { bytes: Uint8Array; type: strin
   return out;
 }
 
+// Delivery photos are labelled by their file name (Dec 9, 2026, Shaun: side 1 to 4, or one photo for a drop-off).
+const PHOTO_SLOTS: Record<string, string> = { "side-1": "Side 1", "side-2": "Side 2", "side-3": "Side 3", "side-4": "Side 4", "dropoff": "Where we left it", "serial": "Serial label", "extra": "Extra" };
+const photoItems = async (paths: string[]) => {
+  if (!paths?.length) return [];
+  const { data } = await admin().storage.from("agreements").createSignedUrls(paths, 3600);
+  return paths.map((p, i) => ({ path: p, url: data?.[i]?.signedUrl ?? "", slot: slotOf(p) })).filter((x) => x.url);
+};
+const slotOf = (path: string) => { const m = /delivery-\d+-([a-z0-9-]+?)(?:-\d+)?\.(?:jpg|png)$/.exec(path); return m && PHOTO_SLOTS[m[1]] ? m[1] : ""; };
+
 // POST {}  Upcoming deliveries (paid or booked) and anything delivered in the last two weeks.
 async function route_deliveries(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
@@ -1173,7 +1182,7 @@ async function route_deliveries(req: Request): Promise<Response> {
   const { data, error } = await q;
   if (error) return jsonAuth(req, { error: "Couldn't load deliveries." }, 500);
   const rows = [];
-  for (const s of data ?? []) rows.push({ ...s, photos: await signedUrls(s.delivery_photo_paths ?? []) });
+  for (const s of data ?? []) rows.push({ ...s, photos: await photoItems(s.delivery_photo_paths ?? []) });
   return jsonAuth(req, { deliveries: rows, role: me.profile.role });
 }
 
@@ -1190,11 +1199,21 @@ async function route_delivery_record(req: Request): Promise<Response> {
   if (["draft", "awaiting_customer", "cancelled"].includes(sale.status)) return jsonAuth(req, { error: "This sale hasn't been signed yet." }, 409);
   const photos = readPhotos(b.photos, 8);
   if (typeof photos === "string") return jsonAuth(req, { error: photos }, 400);
-  const paths: string[] = [...(sale.delivery_photo_paths ?? [])];
+  let paths: string[] = [...(sale.delivery_photo_paths ?? [])];
+  // A labelled photo (side-1..side-4, dropoff, serial) replaces the one already in that slot; "extra" adds.
+  const slot = PHOTO_SLOTS[String(b.slot ?? "")] ? String(b.slot) : "";
+  if (slot && slot !== "extra" && photos.length) {
+    const old = paths.filter((p) => slotOf(p) === slot);
+    if (old.length) { await db.storage.from("agreements").remove(old); paths = paths.filter((p) => slotOf(p) !== slot); }
+  }
+  if (Array.isArray(b.remove)) {
+    const rm = paths.filter((p) => (b.remove as unknown[]).map(String).includes(p) || (b.remove as unknown[]).map(String).includes(slotOf(p)));
+    if (rm.length) { await db.storage.from("agreements").remove(rm); paths = paths.filter((p) => !rm.includes(p)); }
+  }
   if (paths.length + photos.length > 16) return jsonAuth(req, { error: "That's plenty of photos for one delivery (16 at most)." }, 400);
   const stamp = Date.now();
   for (let i = 0; i < photos.length; i++) {
-    const path = `${sale.id}/delivery-${stamp}-${i + 1}.${photos[i].type === "image/png" ? "png" : "jpg"}`;
+    const path = `${sale.id}/delivery-${stamp}-${slot ? slot + "-" : ""}${i + 1}.${photos[i].type === "image/png" ? "png" : "jpg"}`;
     const up = await db.storage.from("agreements").upload(path, photos[i].bytes, { contentType: photos[i].type, upsert: true });
     if (up.error) return jsonAuth(req, { error: "A photo didn't upload. Please try again." }, 500);
     paths.push(path);
@@ -1230,7 +1249,7 @@ ${button(link, "Open my portal")}
       await logEvent(sale.id, "delivered_emailed", me.user.id, { to: c.email });
     } catch (e) { console.error("delivered email", e); }
   }
-  return jsonAuth(req, { ok: true, photos: await signedUrls(paths), status: delivering ? "delivered" : sale.status });
+  return jsonAuth(req, { ok: true, photos: await photoItems(paths), status: delivering ? "delivered" : sale.status });
 }
 
 // ---- Customer portal: delivery photos and service requests ----
