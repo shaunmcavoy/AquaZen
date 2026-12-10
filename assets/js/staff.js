@@ -840,7 +840,8 @@
     if (s.status !== 'delivered' && me.profile.role !== 'delivery') {
       if (!crews) AZ.api('delivery-teams', {}).then(function (r) { crews = r.teams || []; if (current === s) renderProgress(); }).catch(function () { crews = []; });
       h += '<div class="progrow">' + crewPicker(s).replace('data-dcrew', 'id="saleCrew"') + '</div>' +
-        '<p class="muted small">Noah emails the crew the job (no customer details). Once the day is booked they get the customer\'s name and phone.</p>';
+        (s.delivery_team_id ? (s.crew_accepted_at ? '<p class="accepted">&#10003; The crew accepted' + (s.delivery_date ? ' ' + AZ.esc(AZ.dayLabel(s.delivery_date)) : '') + '</p>' : '<p class="waiting">Waiting for the crew to accept' + (s.delivery_date ? ' ' + AZ.esc(AZ.dayLabel(s.delivery_date)) : '') + '</p>') : '') +
+        '<p class="muted small">Noah emails the crew the job (no customer details) and they tap Accept. Once the day is booked they get the customer\'s name and phone and confirm the day. The day before, the crew and the customer get a reminder.</p>';
     }
     h += s.status === 'delivered'
       ? '<p>' + AZ.pill('delivered') + ' ' + AZ.date(s.delivered_at) + (s.serial_number ? ' · Serial ' + AZ.esc(s.serial_number) : '') + '. <button class="textbtn" type="button" data-prog="undo_delivered">Undo</button></p>'
@@ -849,7 +850,7 @@
     var sc = $('#saleCrew'); if (sc) sc.onchange = function () {
       sc.disabled = true;
       AZ.api('delivery-assign', { sale_id: s.id, team_id: sc.value || null })
-        .then(function (r) { s.delivery_team_id = r.team_id; AZ.toast(r.team ? 'Assigned to ' + r.team + '. Noah emailed them the job.' : 'Crew removed'); })
+        .then(function (r) { var changed = s.delivery_team_id !== r.team_id; s.delivery_team_id = r.team_id; if (changed) s.crew_accepted_at = null; renderProgress(); renderAccess(); AZ.toast(r.team ? 'Assigned to ' + r.team + '. Noah emailed them the job.' : 'Crew removed'); })
         .catch(function (err) { AZ.toast(err.message); sc.value = s.delivery_team_id || ''; })
         .finally(function () { sc.disabled = false; });
     };
@@ -953,7 +954,7 @@
   var CFIELDS = ['name', 'email', 'cell', 'heard_about', 'coupon', 'address', 'city_pc', 'notes'];
   function openCustomer(id) {
     currentCust = null; cform.querySelector('.formmsg').textContent = ''; $('#custDelMsg').textContent = '';
-    $('#custDeals').hidden = true; $('#custDanger').hidden = true; $('#custNewSale').hidden = true; $('#custStage').innerHTML = ''; $('#custSteps').hidden = true; $('#custAssign').hidden = true; $('#assignMsg').textContent = '';
+    $('#custDeals').hidden = true; $('#custDanger').hidden = true; $('#custNewSale').hidden = true; $('#custStage').innerHTML = ''; $('#custSteps').hidden = true; $('#custAccess').hidden = true; $('#custAssign').hidden = true; $('#assignMsg').textContent = '';
     var del = $('#custDelete'); del.dataset.confirm = ''; del.textContent = 'Delete customer';
     if (!id) { CFIELDS.forEach(function (k) { cform[k].value = ''; }); $('#custHeading').textContent = 'New lead'; show('customer'); cform.name.focus(); return; }
     sb.from('customers').select('*, sales(id,number,status,total,balance,deposit,balance_paid_at,product_type,tub_model,sauna_model,created_at,updated_at)').eq('id', id).maybeSingle().then(function (r) {
@@ -963,6 +964,7 @@
       $('#custHeading').textContent = c.name; $('#custStage').innerHTML = stagePill(st.key) + (c.coupon ? ' <span class="pill coupon-pill" title="$500 off any Series Two or Series Three hot tub">$500 coupon ' + AZ.esc(c.coupon) + '</span>' : '');
       $('#custNewSale').href = '#new-c-' + c.id; $('#custNewSale').hidden = false;
       renderSteps(c);
+      custAccess.open({ customer_id: c.id });
       var deals = (c.sales || []).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
       if (deals.length) {
         $('#custDealList').innerHTML = '<ul class="deallist">' + deals.map(function (d) {
@@ -990,7 +992,44 @@
       var on = !!c[s[0]];
       return '<button type="button" class="step' + (on ? ' on' : '') + '" data-step="' + s[0] + '" aria-pressed="' + on + '"><b>' + (on ? '&#10003; ' : '') + s[1] + '</b><small>' + (on ? AZ.date(c[s[0]]) : AZ.esc(s[2])) + '</small></button>';
     }).join('');
+    renderVisit(c);
   }
+  // In-home consultation (Dec 10, 2026, Shaun): a day and a time, and a confirmation email to the customer.
+  // The day before, they get a reminder, and the morning email lists it for whoever is going.
+  function visitLabel(iso) { return new Date(iso).toLocaleString('en-CA', { timeZone: 'America/Vancouver', weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function renderVisit(c) {
+    var box = $('#custVisit'), today = new Date().toLocaleDateString('en-CA');
+    if (c.visit_at && !c.visit_held_at) {
+      box.innerHTML = '<h4>In-home consultation</h4><p><b>' + AZ.esc(visitLabel(c.visit_at)) + '</b></p><p class="muted small">They get a reminder email the day before, and it\'s in your morning email.</p>' +
+        '<div class="formactions"><button class="btn btn-line btn-sm" type="button" data-vchange>Change the time</button><button class="textbtn" type="button" data-vcancel>Cancel it</button><p class="formmsg" data-vmsg role="status" aria-live="polite"></p></div>';
+      return;
+    }
+    if (c.visit_held_at) { box.innerHTML = c.visit_at ? '<p class="muted small">Consultation held ' + AZ.esc(visitLabel(c.visit_at)) + '.</p>' : ''; return; }
+    box.innerHTML = '<h4>Book the in-home consultation</h4>' +
+      '<div class="progrow"><label>Day<input type="date" data-vday min="' + today + '"></label><label>Time<input type="time" data-vtime step="900" value="10:00"></label>' +
+      (c.email ? '<label class="inline"><input type="checkbox" data-vemail checked> Email them a confirmation</label>' : '<span class="muted small">No email on file, so no confirmation email.</span>') +
+      '<button class="btn btn-gold btn-sm" type="button" data-vbook>Book it</button></div><p class="formmsg" data-vmsg role="status" aria-live="polite"></p>';
+  }
+  $('#custVisit').addEventListener('click', function (e) {
+    var c = currentCust; if (!c) return;
+    var box = $('#custVisit'), m = box.querySelector('[data-vmsg]');
+    if (e.target.closest('[data-vchange]')) { var held = c.visit_at; c.visit_at = null; renderVisit(c); c.visit_at = held; return; }
+    var cancel = e.target.closest('[data-vcancel]'), book = e.target.closest('[data-vbook]');
+    if (!cancel && !book) return;
+    var body = { customer_id: c.id };
+    if (cancel) body.cancel = true;
+    else {
+      body.date = box.querySelector('[data-vday]').value; body.time = box.querySelector('[data-vtime]').value;
+      var em = box.querySelector('[data-vemail]'); body.email_customer = !!(em && em.checked);
+      if (!body.date || !body.time) { m.textContent = 'Choose the day and the time.'; return; }
+    }
+    (cancel || book).disabled = true; m.textContent = 'Saving...';
+    AZ.api('visit-book', body).then(function (r) {
+      ['visit_at', 'visit_booked_at', 'qualified_at'].forEach(function (k) { if (k in r) c[k] = r[k]; });
+      custCache = null; renderSteps(c); $('#custStage').innerHTML = stagePill(stageOf(c).key);
+      AZ.toast(cancel ? 'Consultation cancelled' : r.emailed ? 'Booked. They\'ve been emailed.' : 'Booked');
+    }).catch(function (err) { m.textContent = err.message; (cancel || book).disabled = false; });
+  });
   $('#custStepList').addEventListener('click', function (e) {
     var b = e.target.closest('[data-step]'), c = currentCust; if (!b || !c) return;
     var k = b.dataset.step, d = {}, m = $('#stepMsg');
@@ -998,6 +1037,7 @@
     // A visit held means it was booked, and both mean they're qualified.
     if (d[k] && k === 'visit_held_at') { if (!c.visit_booked_at) d.visit_booked_at = d[k]; if (!c.qualified_at) d.qualified_at = d[k]; }
     if (d[k] && k === 'visit_booked_at' && !c.qualified_at) d.qualified_at = d[k];
+    if (!d[k] && k === 'visit_booked_at') d.visit_at = null;
     b.disabled = true; m.textContent = 'Saving...';
     sb.from('customers').update(d).eq('id', c.id).then(function (r) {
       b.disabled = false;
@@ -1730,6 +1770,7 @@
       (done ? AZ.pill('delivered') : (Number(s.balance) > 0 && !s.balance_paid_at ? '<span class="pill pill-gold">Balance owing</span>' : '')) + '</div>' +
       '<p class="deliv-contact">' + (addr ? '<a href="https://maps.google.com/?q=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">' + AZ.esc(addr) + '</a>' : '') + (c.cell ? ' &nbsp; <a href="tel:' + AZ.esc(c.cell.replace(/[^\d+]/g, '')) + '">' + AZ.esc(c.cell) + '</a>' : '') + '</p>' +
       (s.held ? '<p class="muted small">The customer\'s name and phone come once the day is booked.</p>' : '') +
+      acceptHtml(s) +
       accessView(s) +
       crewPicker(s) +
       '<div class="form"><div class="grid2"><label>Serial number<input data-dserial value="' + AZ.esc(s.serial_number || '') + '" placeholder="On the label in the equipment bay" autocomplete="off"></label>' +
@@ -1740,10 +1781,10 @@
   }
   // ---- Access for the delivery crew (Dec 10, 2026, Shaun) ----
   // What we learn at the in-home consultation, so the crew knows what they're walking into: notes, labelled photos,
-  // wiring and whether a crane is needed. The sales team fills it in on the sale; the crew sees it on their card and in Noah's emails.
+  // wiring and whether a crane is needed. It belongs to the customer, so it can be filled in before there's a sale
+  // (on the customer page) and every sale of theirs shows the same notes. The crew sees it on their card and in Noah's emails.
   var ACCESS_SLOTS = [['path', 'Path from the street'], ['gate', 'Gate or tightest spot'], ['spot', 'Where it goes'], ['panel', 'Electrical panel']];
   var WIRING = { wired: 'Already wired: fill it and start it', after: 'Gerry wires it after delivery: set it in place', unknown: 'Not sure yet' };
-  var accessNow = null;
   function aslotHtml(k, label, item) {
     return '<div class="dslot' + (item ? ' has' : '') + '" data-aslot="' + k + '">' +
       '<div class="dslot-img">' + (item ? '<a href="' + AZ.esc(item.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(item.url) + '" alt="' + label + '"></a>' : '<span>' + label + '</span>') + '</div>' +
@@ -1751,54 +1792,59 @@
       '<div class="dslot-btns"><label class="act">' + (item ? 'Retake' : 'Take photo') + '<input type="file" accept="image/*" capture="environment" data-ashot hidden></label>' +
       '<label class="act act-soft">Album<input type="file" accept="image/*" data-ashot hidden></label></div><p class="dslot-msg" data-amsg></p></div>';
   }
-  function accessForm(a) {
-    var by = {}; (a.photos || []).forEach(function (p) { if (p.slot !== 'extra') by[p.slot] = p; });
+  function accessForm(w) {
+    var a = w.data, by = {}; (a.photos || []).forEach(function (p) { if (p.slot !== 'extra') by[p.slot] = p; });
     var extra = (a.photos || []).filter(function (p) { return p.slot === 'extra'; });
     return '<h3>Access for the delivery crew</h3>' +
-      '<p class="muted small">From the in-home consultation. The crew sees this on their delivery card and in Noah\'s emails, so they bring the right people and gear. Photos save as soon as you take them.</p>' +
-      '<div class="form"><label>Access notes<textarea id="accNotes" rows="4" placeholder="e.g. 34 inch side gate, 6 steps down to the patio, slope on the left, park in the lane, it goes on the pad by the fence">' + AZ.esc(a.notes || '') + '</textarea></label>' +
-      '<div class="grid2"><label>Electrical<select id="accWiring"><option value="">Choose</option>' + Object.keys(WIRING).map(function (k) { return '<option value="' + k + '"' + (a.wiring === k ? ' selected' : '') + '>' + WIRING[k] + '</option>'; }).join('') + '</select></label>' +
-      '<label class="inline acc-crane"><input type="checkbox" id="accCrane"' + (a.crane ? ' checked' : '') + '> A crane is needed (extra cost to the customer)</label></div></div>' +
+      '<p class="muted small">From the in-home consultation. These belong to the customer, so you can fill them in before there\'s a sale, and every sale of theirs shows them. The crew sees them on their delivery card and in Noah\'s emails. Photos save as soon as you take them.</p>' +
+      '<div class="form"><label>Access notes<textarea data-anotes rows="4" placeholder="e.g. 34 inch side gate, 6 steps down to the patio, slope on the left, park in the lane, it goes on the pad by the fence">' + AZ.esc(a.notes || '') + '</textarea></label>' +
+      '<div class="grid2"><label>Electrical<select data-awiring><option value="">Choose</option>' + Object.keys(WIRING).map(function (k) { return '<option value="' + k + '"' + (a.wiring === k ? ' selected' : '') + '>' + WIRING[k] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="inline acc-crane"><input type="checkbox" data-acrane' + (a.crane ? ' checked' : '') + '> A crane is needed (extra cost to the customer)</label></div></div>' +
       '<div class="dslots">' + ACCESS_SLOTS.map(function (x) { return aslotHtml(x[0], x[1], by[x[0]]); }).join('') + '</div>' +
       '<div class="deliv-photos">' + extra.map(function (p) { return '<span class="accx"><a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt="Access photo"></a><button type="button" class="accrm" data-arm="' + AZ.esc(p.path) + '" aria-label="Remove photo">&times;</button></span>'; }).join('') +
       '<label class="addphoto"><input type="file" accept="image/*" multiple data-aextra hidden><span>+ More photos</span></label></div>' +
-      '<div class="formactions"><button class="btn btn-line" type="button" id="accSave">Save</button>' +
-      (current && current.delivery_team_id ? '<button class="btn btn-gold" type="button" id="accTell">Save and email the crew</button>' : '') +
-      '<p class="formmsg" id="accMsg" role="status" aria-live="polite"></p></div>';
+      '<div class="formactions"><button class="btn btn-line" type="button" data-asave>Save</button>' +
+      (w.crewed ? '<button class="btn btn-gold" type="button" data-atell>Save and email the crew</button>' : '') +
+      '<p class="formmsg" data-amsg-main role="status" aria-live="polite"></p></div>';
   }
-  function renderAccess() {
-    var box = $('#accessPanel'), s = current; if (!s || !s.id) return;
-    box.hidden = false; box.innerHTML = '<h3>Access for the delivery crew</h3><p class="muted small">Loading...</p>';
-    AZ.api('access-record', { sale_id: s.id }).then(function (r) { if (current !== s) return; accessNow = r.access; drawAccess(); })
-      .catch(function (err) { box.innerHTML = '<h3>Access for the delivery crew</h3><p class="formmsg">' + AZ.esc(err.message) + '</p>'; });
-  }
-  function drawAccess() {
-    var box = $('#accessPanel'), notes = $('#accNotes'), keep = notes ? { n: notes.value, w: $('#accWiring').value, c: $('#accCrane').checked } : null;
-    box.innerHTML = accessForm(accessNow);
-    if (keep) { $('#accNotes').value = keep.n; $('#accWiring').value = keep.w; $('#accCrane').checked = keep.c; }
-  }
-  $('#accessPanel').addEventListener('change', function (e) {
-    var shot = e.target.matches('[data-ashot]'), extra = e.target.matches('[data-aextra]'); if (!shot && !extra) return;
-    var files = Array.prototype.slice.call(e.target.files || []).slice(0, 8); e.target.value = ''; if (!files.length || !current) return;
-    var slotBox = shot ? e.target.closest('[data-aslot]') : null, msg = slotBox ? slotBox.querySelector('[data-amsg]') : $('#accMsg');
-    msg.textContent = 'Uploading...'; if (slotBox) slotBox.classList.add('busy');
-    Promise.all(files.map(shrink)).then(function (photos) { return AZ.api('access-record', { sale_id: current.id, photos: photos, slot: slotBox ? slotBox.dataset.aslot : 'extra' }); })
-      .then(function (r) { accessNow.photos = r.access.photos; drawAccess(); AZ.toast('Photo saved'); })
-      .catch(function (err) { msg.textContent = err.message; if (slotBox) slotBox.classList.remove('busy'); });
-  });
-  $('#accessPanel').addEventListener('click', function (e) {
-    var rm = e.target.closest('[data-arm]');
-    if (rm) {
-      AZ.api('access-record', { sale_id: current.id, remove: [rm.dataset.arm] }).then(function (r) { accessNow.photos = r.access.photos; drawAccess(); }).catch(function (err) { AZ.toast(err.message); });
-      return;
+  // One widget per box: the sale page (by sale) and the customer page (by customer).
+  function accessWidget(box) {
+    var w = { box: box, target: null, data: null, crewed: false };
+    function draw() {
+      var n = box.querySelector('[data-anotes]'), keep = n ? { n: n.value, w: box.querySelector('[data-awiring]').value, c: box.querySelector('[data-acrane]').checked } : null;
+      box.innerHTML = accessForm(w);
+      if (keep) { box.querySelector('[data-anotes]').value = keep.n; box.querySelector('[data-awiring]').value = keep.w; box.querySelector('[data-acrane]').checked = keep.c; }
     }
-    var b = e.target.closest('#accSave,#accTell'); if (!b) return;
-    var tell = b.id === 'accTell', m = $('#accMsg');
-    $$('#accSave,#accTell').forEach(function (x) { x.disabled = true; }); m.textContent = 'Saving...';
-    AZ.api('access-record', { sale_id: current.id, notes: $('#accNotes').value, wiring: $('#accWiring').value, crane: $('#accCrane').checked, notify: tell })
-      .then(function (r) { accessNow = r.access; drawAccess(); $('#accMsg').textContent = ''; AZ.toast(r.emailed ? 'Saved. Noah emailed the crew.' : 'Access notes saved'); })
-      .catch(function (err) { m.textContent = err.message; $$('#accSave,#accTell').forEach(function (x) { x.disabled = false; }); });
-  });
+    function call(extra) { return AZ.api('access-record', Object.assign({}, w.target, extra || {})); }
+    w.open = function (target) {
+      w.target = target; box.hidden = false; box.innerHTML = '<h3>Access for the delivery crew</h3><p class="muted small">Loading...</p>';
+      var mine = target;
+      call().then(function (r) { if (w.target !== mine) return; w.data = r.access; w.crewed = !!r.crewed; draw(); })
+        .catch(function (err) { box.innerHTML = '<h3>Access for the delivery crew</h3><p class="formmsg">' + AZ.esc(err.message) + '</p>'; });
+    };
+    box.addEventListener('change', function (e) {
+      var shot = e.target.matches('[data-ashot]'), extra = e.target.matches('[data-aextra]'); if (!shot && !extra) return;
+      var files = Array.prototype.slice.call(e.target.files || []).slice(0, 8); e.target.value = ''; if (!files.length || !w.target) return;
+      var slotBox = shot ? e.target.closest('[data-aslot]') : null, msg = slotBox ? slotBox.querySelector('[data-amsg]') : box.querySelector('[data-amsg-main]');
+      msg.textContent = 'Uploading...'; if (slotBox) slotBox.classList.add('busy');
+      Promise.all(files.map(shrink)).then(function (photos) { return call({ photos: photos, slot: slotBox ? slotBox.dataset.aslot : 'extra' }); })
+        .then(function (r) { w.data.photos = r.access.photos; draw(); AZ.toast('Photo saved'); })
+        .catch(function (err) { msg.textContent = err.message; if (slotBox) slotBox.classList.remove('busy'); });
+    });
+    box.addEventListener('click', function (e) {
+      var rm = e.target.closest('[data-arm]');
+      if (rm) { call({ remove: [rm.dataset.arm] }).then(function (r) { w.data.photos = r.access.photos; draw(); }).catch(function (err) { AZ.toast(err.message); }); return; }
+      var b = e.target.closest('[data-asave],[data-atell]'); if (!b) return;
+      var tell = b.hasAttribute('data-atell'), m = box.querySelector('[data-amsg-main]'), btns = $$('[data-asave],[data-atell]', box);
+      btns.forEach(function (x) { x.disabled = true; }); m.textContent = 'Saving...';
+      call({ notes: box.querySelector('[data-anotes]').value, wiring: box.querySelector('[data-awiring]').value, crane: box.querySelector('[data-acrane]').checked, notify: tell })
+        .then(function (r) { w.data = r.access; w.crewed = !!r.crewed; box.innerHTML = accessForm(w); AZ.toast(r.emailed ? 'Saved. Noah emailed the crew.' : 'Access notes saved'); })
+        .catch(function (err) { m.textContent = err.message; btns.forEach(function (x) { x.disabled = false; }); });
+    });
+    return w;
+  }
+  var saleAccess = accessWidget($('#accessPanel')), custAccess = accessWidget($('#custAccess'));
+  function renderAccess() { if (current && current.id) saleAccess.open({ sale_id: current.id }); }
   // On the crew's card: read only.
   function accessView(s) {
     var a = s.access; if (!a || (!a.notes && !a.wiring && !a.crane && !(a.photos || []).length)) return '';
@@ -1810,6 +1856,26 @@
       ((a.photos || []).length ? '<div class="accshots">' + a.photos.map(function (p) { return '<a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt=""><span>' + AZ.esc(names[p.slot] || 'More') + '</span></a>'; }).join('') + '</div>' : '') +
       '</div>';
   }
+  // The crew accepts each job, and each booked day (Dec 10, 2026, Shaun). The sales team sees whether they have.
+  function acceptHtml(s) {
+    if (s.status === 'delivered') return '';
+    var day = s.delivery_date ? AZ.dayLabel(s.delivery_date) : '';
+    if (me.profile.role === 'delivery') {
+      return s.crew_accepted_at
+        ? '<p class="accepted">&#10003; You accepted this' + (day ? ' for ' + AZ.esc(day) : '') + '</p>'
+        : '<div class="acceptbox"><p><b>' + (day ? 'Can you do ' + AZ.esc(day) + '?' : 'New delivery for you.') + '</b> Tap Accept so the team knows you\'ve got it.</p><button class="btn btn-gold" type="button" data-daccept>' + (day ? 'Accept ' + AZ.esc(day) : 'Accept this delivery') + '</button><p class="formmsg" data-acmsg role="status" aria-live="polite"></p></div>';
+    }
+    if (!s.delivery_team_id) return '<p class="muted small">No crew assigned yet.</p>';
+    return s.crew_accepted_at ? '<p class="accepted">&#10003; ' + AZ.esc(s.crew || 'The crew') + ' accepted' + (day ? ' ' + AZ.esc(day) : '') + '</p>'
+      : '<p class="waiting">Waiting for ' + AZ.esc(s.crew || 'the crew') + ' to accept' + (day ? ' ' + AZ.esc(day) : '') + '</p>';
+  }
+  $('#delivList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-daccept]'); if (!b) return;
+    var card = b.closest('[data-deliv]'), s = delivById(card.dataset.deliv), m = card.querySelector('[data-acmsg]');
+    b.disabled = true; m.textContent = 'Saving...';
+    AZ.api('delivery-accept', { sale_id: s.id }).then(function (r) { s.crew_accepted_at = r.crew_accepted_at; s.delivery_team_id = r.delivery_team_id; rerenderDeliv(card, s); AZ.toast('Accepted. Thank you!'); })
+      .catch(function (err) { m.textContent = err.message; b.disabled = false; });
+  });
   // The job at a glance (Dec 9, 2026): who sold it, size and weight, what comes with it, the time frame.
   function jobHtml(s) {
     var j = s.job; if (!j) return '';
@@ -1890,7 +1956,7 @@
     var sel = e.target, card = sel.closest('[data-deliv]'), s = delivById(card.dataset.deliv);
     sel.disabled = true;
     AZ.api('delivery-assign', { sale_id: s.id, team_id: sel.value || null })
-      .then(function (r) { s.delivery_team_id = r.team_id; AZ.toast(r.team ? 'Assigned to ' + r.team + '. Noah emailed them the job.' : 'Crew removed'); })
+      .then(function (r) { if (s.delivery_team_id !== r.team_id) s.crew_accepted_at = null; s.delivery_team_id = r.team_id; s.crew = r.team || ''; rerenderDeliv(card, s); AZ.toast(r.team ? 'Assigned to ' + r.team + '. Noah emailed them the job.' : 'Crew removed'); })
       .catch(function (err) { AZ.toast(err.message); sel.value = s.delivery_team_id || ''; })
       .finally(function () { sel.disabled = false; });
   });

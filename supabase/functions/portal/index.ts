@@ -439,9 +439,10 @@ async function route_sale_progress(req: Request): Promise<Response> {
       const day = String(b.date ?? "").slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return jsonAuth(req, { error: "Choose the delivery day." }, 400);
       patch = { status: sale.status === "delivered" ? "delivered" : "delivery_scheduled", delivery_date: day };
+      if (day !== sale.delivery_date) patch.crew_accepted_at = null; // the crew confirms the new day
       break;
     }
-    case "undo_scheduled": patch = { status: sale.deposit_paid_at ? "deposit_paid" : "signed", delivery_date: null }; break;
+    case "undo_scheduled": patch = { status: sale.deposit_paid_at ? "deposit_paid" : "signed", delivery_date: null, crew_accepted_at: null }; break;
     default: return jsonAuth(req, { error: "Unknown action." }, 400);
   }
   const { error } = await db.from("sales").update(patch).eq("id", sale.id);
@@ -488,6 +489,9 @@ async function route_customer_delete(req: Request): Promise<Response> {
     const { data: files } = await db.storage.from("agreements").list(s.id, { limit: 100 });
     if (files?.length) await db.storage.from("agreements").remove(files.map((f) => `${s.id}/${f.name}`));
   }
+  // Access photos from the in-home consultation live in the customer's own folder.
+  const { data: af } = await db.storage.from("agreements").list(`cust-${c.id}`, { limit: 100 });
+  if (af?.length) await db.storage.from("agreements").remove(af.map((f) => `cust-${c.id}/${f.name}`));
   if (sales?.length) {
     // Signed sales are locked against edits, so this runs with the server's own key.
     const del = await db.from("sales").delete().in("id", sales.map((s) => s.id));
@@ -1181,7 +1185,7 @@ async function route_deliveries(req: Request): Promise<Response> {
   const me = await deliveryCaller(req);
   if (!me) return jsonAuth(req, { error: "Please sign in as staff." }, 401);
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
-  let q = admin().from("sales").select("id, number, status, salesperson_id, rep_name, est_delivery, other, access_notes, access_wiring, access_crane, access_photo_paths, delivery_team_id, product_type, tub_make, tub_model, shell_colour, siding, spa_cover, steps, lifter, extras, delivery_window, delivery_date, delivered_at, serial_number, delivery_notes, delivery_photo_paths, balance, balance_paid_at, customers(name, address, city_pc, cell)")
+  let q = admin().from("sales").select("id, number, status, salesperson_id, rep_name, est_delivery, other, crew_accepted_at, delivery_team_id, product_type, tub_make, tub_model, shell_colour, siding, spa_cover, steps, lifter, extras, delivery_window, delivery_date, delivered_at, serial_number, delivery_notes, delivery_photo_paths, balance, balance_paid_at, customers(name, address, city_pc, cell, access_notes, access_wiring, access_crane, access_photo_paths)")
     .or(`status.in.(signed,deposit_paid,delivery_scheduled),and(status.eq.delivered,delivered_at.gte.${since})`)
     .order("delivery_date", { ascending: true, nullsFirst: false }).limit(200);
   if (me.profile.role === "staff") q = q.eq("salesperson_id", me.user.id);
@@ -1193,7 +1197,7 @@ async function route_deliveries(req: Request): Promise<Response> {
   const names = await salespeopleNames(mine.map((s) => s.salesperson_id));
   const addons = await addonNames();
   for (const s of mine) {
-    const row: Record<string, unknown> = { ...s, photos: await photoItems(s.delivery_photo_paths ?? []), job: jobFor(s, names, addons), access: await accessOf(s) };
+    const row: Record<string, unknown> = { ...s, photos: await photoItems(s.delivery_photo_paths ?? []), job: jobFor(s, names, addons), access: await accessOf(s.customers ?? {}), crew: s.delivery_team_id ? await teamName(s.delivery_team_id) : "" };
     // A crew gets the customer's name and phone once the day is booked (Shaun, Dec 9, 2026). Until then, the address only.
     if (me.profile.role === "delivery" && !s.delivery_date && s.status !== "delivered") {
       // deno-lint-ignore no-explicit-any
@@ -1254,6 +1258,20 @@ async function route_delivery_record(req: Request): Promise<Response> {
     // The thank-you and rating request goes out ten minutes later (route review-requests); the rating belongs to the crew.
     const team = sale.delivery_team_id ?? (me.profile.role === "delivery" ? me.user.id : null);
     await db.from("delivery_reviews").upsert({ sale_id: sale.id, team_id: team, send_after: new Date(Date.now() + 10 * 60e3).toISOString() }, { onConflict: "sale_id", ignoreDuplicates: true });
+    // The salesperson and admins hear it's in (Dec 10, 2026, Shaun).
+    try {
+      const to = await teamTo(sale.salesperson_id);
+      const crew = team ? await teamName(team) : "The delivery team";
+      const serial = String(("serial_number" in patch ? patch.serial_number : sale.serial_number) ?? "");
+      if (to.length) await sendEmail({
+        from: FROM, to, reply_to: REPLY_TO, subject: `Delivered: ${productWhat(sale)} for ${firstNameOf(sale.customers?.name ?? "") || "the customer"} (#${sale.number})`,
+        html: emailShell({ preheader: `${crew} marked it delivered.`, body:
+          `<p><b>${escapeHtml(crew)}</b> marked agreement #${sale.number} delivered: ${escapeHtml(productWhat(sale))} for ${escapeHtml(sale.customers?.name ?? "the customer")}${sale.customers?.city_pc ? ` in ${escapeHtml(sale.customers.city_pc)}` : ""}.</p>
+<p>Serial number: <b>${escapeHtml(serial || "not recorded")}</b><br>Photos: <b>${paths.length}</b></p>
+<p>The customer has their Welcome to Zen Time email, and the rating request goes out in ten minutes.${Number(sale.balance) > 0 && !sale.balance_paid_at ? ` <b>Note: the balance of ${money(sale.balance)} is still showing as owing.</b>` : ""}</p>
+${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the sale")}` }),
+      });
+    } catch (e) { console.error("delivered staff email", e); }
   }
   await logEvent(sale.id, delivering ? "delivered" : "delivery_updated", me.user.id, { serial: patch.serial_number ?? sale.serial_number ?? null, photos: photos.length });
   // Welcome to Zen Time: tell the customer their warranty details are safely on file, and where to find help.
@@ -2458,10 +2476,10 @@ function jobFor(s: any, names: Record<string, string>, addons: Record<string, { 
 }
 const dayLong = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-CA", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
 
-async function crewEmail(saleId: string, kind: "new" | "moved" | "booked" | "changed" | "unbooked" | "access", teamId: string) {
+async function crewEmail(saleId: string, kind: "new" | "moved" | "booked" | "changed" | "unbooked" | "access" | "tomorrow", teamId: string) {
   try {
     const db = admin();
-    const { data: s } = await db.from("sales").select("*, customers(name, cell, address, city_pc)").eq("id", saleId).maybeSingle();
+    const { data: s } = await db.from("sales").select("*, customers(name, cell, address, city_pc, access_notes, access_wiring, access_crane, access_photo_paths)").eq("id", saleId).maybeSingle();
     const { data: t } = await db.from("profiles").select("full_name, email").eq("id", teamId).maybeSingle();
     if (!s || !t?.email) return;
     const job = jobFor(s, await salespeopleNames([s.salesperson_id]), await addonNames());
@@ -2475,12 +2493,14 @@ ${row("Size", [job.size, job.size_mm && `(${job.size_mm})`].filter(Boolean).join
 ${row("Comes with", job.accessories.join(", ") || "Nothing extra")}
 ${row(day ? "Delivery day" : "Time frame", day || job.timeframe || "To be confirmed")}
 ${row("Deliver to", addr || "Address to come")}
-${row("Electrical", s.access_wiring ? WIRING[s.access_wiring] ?? "" : "")}${row("Crane", s.access_crane ? "Yes, a crane is needed" : "")}</table>`;
+${row("Electrical", c.access_wiring ? WIRING[c.access_wiring] ?? "" : "")}${row("Crane", c.access_crane ? "Yes, a crane is needed" : "")}</table>`;
     // Access notes and photos from the in-home consultation (signed links last a week; the portal always has them).
-    const shots = await accessItems(s.access_photo_paths ?? [], 7 * 86400);
-    const access = (s.access_notes || shots.length) ? `${h("Access")}${s.access_notes ? `<p style="white-space:pre-line">${escapeHtml(s.access_notes)}</p>` : ""}${shots.length ? `<p>${shots.map((p) => `<a href="${p.url}" style="display:inline-block;margin:0 6px 6px 0;text-decoration:none;color:#1d1d1f;font-size:12px;vertical-align:top"><img src="${p.url}" width="160" style="display:block;width:160px;height:120px;object-fit:cover;border-radius:8px" alt="${escapeHtml(ACCESS_SLOTS[p.slot] ?? "Access photo")}">${escapeHtml(ACCESS_SLOTS[p.slot] ?? "")}</a>`).join("")}</p>` : ""}` : "";
+    const shots = await accessItems(c.access_photo_paths ?? [], 7 * 86400);
+    const access = (c.access_notes || shots.length) ? `${h("Access")}${c.access_notes ? `<p style="white-space:pre-line">${escapeHtml(c.access_notes)}</p>` : ""}${shots.length ? `<p>${shots.map((p) => `<a href="${p.url}" style="display:inline-block;margin:0 6px 6px 0;text-decoration:none;color:#1d1d1f;font-size:12px;vertical-align:top"><img src="${p.url}" width="160" style="display:block;width:160px;height:120px;object-fit:cover;border-radius:8px" alt="${escapeHtml(ACCESS_SLOTS[p.slot] ?? "Access photo")}">${escapeHtml(ACCESS_SLOTS[p.slot] ?? "")}</a>`).join("")}</p>` : ""}` : "";
     const who = day && c.name ? `${h("The customer")}<p><b>${escapeHtml(c.name)}</b>${c.cell ? ` &nbsp; <a href="tel:${escapeHtml(String(c.cell).replace(/[^\d+]/g, ""))}">${escapeHtml(c.cell)}</a>` : ""}</p><p>Please call them the day before to confirm the time.</p>` : "";
-    const link = button("Open it in your portal", `${SITE_URL}/staff/#deliveries`);
+    const link = (kind === "new" || kind === "booked" || kind === "changed")
+      ? `<p><b>Please tap Accept${day ? ` (confirming ${escapeHtml(day)})` : ""} in your portal</b>, so we know you've got it.</p>${button("Open it and accept", `${SITE_URL}/staff/#deliveries`)}`
+      : button("Open it in your portal", `${SITE_URL}/staff/#deliveries`);
     let subject = "", pre = "", body = "";
     if (kind === "new") {
       subject = "AquaZen has a delivery for you";
@@ -2490,6 +2510,10 @@ ${row("Electrical", s.access_wiring ? WIRING[s.access_wiring] ?? "" : "")}${row(
       subject = kind === "booked" ? `Delivery booked: ${day}` : `Delivery moved to ${day}`;
       pre = `${job.tub} on ${day}`;
       body = `<p>Hi ${escapeHtml(first)},</p><p>The ${escapeHtml(job.tub)} ${kind === "booked" ? "is booked for" : "has moved to"} <b>${escapeHtml(day)}</b>.</p>${table}${access}${who}${link}`;
+    } else if (kind === "tomorrow") {
+      subject = `Tomorrow: ${job.tub} delivery${c.city_pc ? ` in ${c.city_pc}` : ""}`;
+      pre = `${day}. Everything you need.`;
+      body = `<p>Hi ${escapeHtml(first)},</p><p>A reminder that the ${escapeHtml(job.tub)} goes out tomorrow, <b>${escapeHtml(day)}</b>.${s.crew_accepted_at ? "" : " <b>You haven't accepted this one yet</b>: please tap Accept in your portal."}</p>${table}${access}${who}${button("Open it in your portal", `${SITE_URL}/staff/#deliveries`)}`;
     } else if (kind === "access") {
       subject = `Access notes updated: ${job.tub}`;
       pre = "What to expect when you get there.";
@@ -2524,25 +2548,45 @@ const accessItems = async (paths: string[], secs = 3600) => {
 // deno-lint-ignore no-explicit-any
 const accessOf = async (s: any) => ({ notes: s.access_notes ?? "", wiring: s.access_wiring ?? "", crane: !!s.access_crane, photos: await accessItems(s.access_photo_paths ?? []) });
 
-// POST {sale_id, notes?, wiring?, crane?, photos?: [dataUrl], slot?, remove?: [path], notify?: boolean}
-// With only sale_id it reads. Staff on their own sales, admins on all, and the crew on tubs assigned to them.
+// POST {sale_id | customer_id, notes?, wiring?, crane?, photos?: [dataUrl], slot?, remove?: [path], notify?: boolean}
+// Access lives on the customer (Dec 10, 2026, Shaun): it can be filled in at the in-home consultation before
+// there's a sale, and every sale of theirs reads it. With only an id it reads. Staff on their own customers and
+// sales, admins on all, the crew (read only) on tubs assigned to them.
 async function route_access_record(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
   const me = await deliveryCaller(req);
   if (!me) return jsonAuth(req, { error: "Please sign in as staff." }, 401);
   const b = await req.json().catch(() => ({}));
   const db = admin();
-  const { data: sale } = await db.from("sales").select("id, salesperson_id, status, delivery_team_id, access_notes, access_wiring, access_crane, access_photo_paths").eq("id", String(b.sale_id ?? "")).maybeSingle();
-  if (!sale) return jsonAuth(req, { error: "Sale not found." }, 404);
-  if (!canDeliver(me, sale)) return jsonAuth(req, { error: "This isn't your sale." }, 403);
-  if (me.profile.role === "delivery" && sale.delivery_team_id && sale.delivery_team_id !== me.user.id) return jsonAuth(req, { error: "This delivery is assigned to another crew." }, 403);
+  // deno-lint-ignore no-explicit-any
+  let sale: any = null, custId = String(b.customer_id ?? "");
+  if (b.sale_id) {
+    const { data } = await db.from("sales").select("id, salesperson_id, status, delivery_team_id, customer_id").eq("id", String(b.sale_id)).maybeSingle();
+    if (!data) return jsonAuth(req, { error: "Sale not found." }, 404);
+    if (!canDeliver(me, data)) return jsonAuth(req, { error: "This isn't your sale." }, 403);
+    if (me.profile.role === "delivery" && data.delivery_team_id && data.delivery_team_id !== me.user.id) return jsonAuth(req, { error: "This delivery is assigned to another crew." }, 403);
+    sale = data; custId = data.customer_id;
+  }
+  const { data: cust } = await db.from("customers").select("id, created_by, " + "access_notes, access_wiring, access_crane, access_photo_paths").eq("id", custId).maybeSingle();
+  if (!cust) return jsonAuth(req, { error: "Customer not found." }, 404);
+  // deno-lint-ignore no-explicit-any
+  const c: any = cust;
+  const writing = b.notes !== undefined || b.wiring !== undefined || b.crane !== undefined || b.photos || b.remove || b.notify;
+  if (writing && me.profile.role === "delivery") return jsonAuth(req, { error: "The sales team keeps the access notes." }, 403);
+  if (!sale && me.profile.role !== "admin") {
+    if (me.profile.role !== "staff") return jsonAuth(req, { error: "This isn't your customer." }, 403);
+    if (c.created_by !== me.user.id) {
+      const { count } = await db.from("sales").select("id", { count: "exact", head: true }).eq("customer_id", c.id).eq("salesperson_id", me.user.id);
+      if (!count) return jsonAuth(req, { error: "This isn't your customer." }, 403);
+    }
+  }
   const patch: Record<string, unknown> = {};
   if (b.notes !== undefined) patch.access_notes = String(b.notes ?? "").trim().slice(0, 3000) || null;
   if (b.wiring !== undefined) patch.access_wiring = WIRING[String(b.wiring)] ? String(b.wiring) : null;
   if (b.crane !== undefined) patch.access_crane = b.crane === true;
   const photos = readPhotos(b.photos, 8);
   if (typeof photos === "string") return jsonAuth(req, { error: photos }, 400);
-  let paths: string[] = [...(sale.access_photo_paths ?? [])];
+  let paths: string[] = [...(c.access_photo_paths ?? [])];
   const slot = ACCESS_SLOTS[String(b.slot ?? "")] ? String(b.slot) : "extra";
   if (photos.length && slot !== "extra") {
     const old = paths.filter((p) => accessSlotOf(p) === slot);
@@ -2555,19 +2599,232 @@ async function route_access_record(req: Request): Promise<Response> {
   if (paths.length + photos.length > 16) return jsonAuth(req, { error: "That's plenty of access photos (16 at most)." }, 400);
   const stamp = Date.now();
   for (let i = 0; i < photos.length; i++) {
-    const path = `${sale.id}/access-${stamp}-${slot}-${i + 1}.${photos[i].type === "image/png" ? "png" : "jpg"}`;
+    const path = `cust-${c.id}/access-${stamp}-${slot}-${i + 1}.${photos[i].type === "image/png" ? "png" : "jpg"}`;
     const up = await db.storage.from("agreements").upload(path, photos[i].bytes, { contentType: photos[i].type, upsert: true });
     if (up.error) return jsonAuth(req, { error: "A photo didn't upload. Please try again." }, 500);
     paths.push(path);
   }
   if (photos.length || Array.isArray(b.remove)) patch.access_photo_paths = paths;
   if (Object.keys(patch).length) {
-    const { error } = await db.from("sales").update(patch).eq("id", sale.id);
+    const { error } = await db.from("customers").update(patch).eq("id", c.id);
     if (error) return jsonAuth(req, { error: "Couldn't save the access notes." }, 500);
   }
+  // "Save and email the crew": every open delivery of theirs that has a crew (or just this sale's).
+  let emailed = 0;
+  if (b.notify === true) {
+    let q = db.from("sales").select("id, delivery_team_id").eq("customer_id", c.id).not("delivery_team_id", "is", null).not("status", "in", "(draft,cancelled,delivered)");
+    if (sale) q = q.eq("id", sale.id);
+    for (const x of (await q).data ?? []) { await crewEmail(x.id, "access", x.delivery_team_id); emailed++; }
+  }
+  // Does any open sale of theirs have a crew? (so the page can offer "Save and email the crew")
+  const { count: crewed } = await db.from("sales").select("id", { count: "exact", head: true }).eq("customer_id", c.id).not("delivery_team_id", "is", null).not("status", "in", "(draft,cancelled,delivered)");
+  return jsonAuth(req, { ok: true, emailed: emailed > 0, crewed: (crewed ?? 0) > 0, access: await accessOf({ ...c, ...patch }) });
+}
+
+// ---- Vancouver time helpers ----
+const TZ = "America/Vancouver";
+const vanDate = (addDays = 0) => new Date(Date.now() + addDays * 864e5).toLocaleDateString("en-CA", { timeZone: TZ });
+const vanHour = () => Number(new Date().toLocaleString("en-US", { timeZone: TZ, hour: "numeric", hour12: false })) % 24;
+function vanToUtc(d: string, t: string): string {
+  const guess = new Date(`${d}T${t}:00Z`);
+  const wall = new Date(guess.toLocaleString("en-US", { timeZone: TZ }));
+  const utc = new Date(guess.toLocaleString("en-US", { timeZone: "UTC" }));
+  return new Date(guess.getTime() + (utc.getTime() - wall.getTime())).toISOString();
+}
+const vanLabel = (iso: string) => new Date(iso).toLocaleString("en-CA", { timeZone: TZ, weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(",", "").replace(/ (\d{1,2}:\d{2})/, " at $1");
+const vanTime = (iso: string) => new Date(iso).toLocaleTimeString("en-CA", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+
+// The salesperson plus every active admin.
+async function teamTo(salespersonId?: string | null): Promise<string[]> {
+  const db = admin();
+  const { data: rep } = salespersonId ? await db.from("profiles").select("email, active").eq("id", salespersonId).maybeSingle() : { data: null };
+  const { data: admins } = await db.from("profiles").select("email").eq("role", "admin").eq("active", true);
+  return [...new Set([rep?.active ? rep.email : null, ...(admins ?? []).map((a) => a.email)].filter(Boolean))] as string[];
+}
+
+// ---- In-home consultation (Dec 10, 2026, Shaun) ----
+const CONSULT_WHAT = `<ul style="padding-left:20px;margin:8px 0 16px">
+<li style="margin-bottom:6px"><b>Find the hot tub that fits exactly how you want to use it</b>, which means every seat is one you'll love.</li>
+<li style="margin-bottom:6px"><b>Plan how we'll get it there</b>: the path from the street, gates and steps, which means delivery day goes smoothly.</li>
+<li><b>Make sure you're ready for delivery day</b>: the spot, the base and the electrical, which means no surprises.</li></ul>`;
+const CONSULT_READY = `<p>It helps to have an idea of where you picture it, a way into the backyard, and access to your electrical panel so we can look at it together.</p>`;
+
+// POST {customer_id, date: YYYY-MM-DD, time: HH:MM, email_customer?: boolean} or {customer_id, cancel: true}
+async function route_visit_book(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me || !["admin", "staff"].includes(me.profile.role)) return jsonAuth(req, { error: "Please sign in as staff." }, 401);
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  const { data: c } = await db.from("customers").select("*").eq("id", String(b.customer_id ?? "")).maybeSingle();
+  if (!c) return jsonAuth(req, { error: "Customer not found." }, 404);
+  if (me.profile.role !== "admin" && c.created_by !== me.user.id) return jsonAuth(req, { error: "This isn't your customer." }, 403);
+  if (b.cancel === true) {
+    await db.from("customers").update({ visit_at: null, visit_booked_at: null, visit_reminded_for: null, updated_at: new Date().toISOString() }).eq("id", c.id);
+    return jsonAuth(req, { ok: true, visit_at: null, visit_booked_at: null });
+  }
+  const d = String(b.date ?? ""), t = String(b.time ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d{2}:\d{2}$/.test(t)) return jsonAuth(req, { error: "Choose the day and the time." }, 400);
+  const at = vanToUtc(d, t);
+  if (new Date(at).getTime() < Date.now() - 36e5) return jsonAuth(req, { error: "That time has already passed." }, 400);
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = { visit_at: at, visit_booked_at: c.visit_booked_at ?? now, qualified_at: c.qualified_at ?? now, visit_reminded_for: null, updated_at: now };
+  const { error } = await db.from("customers").update(patch).eq("id", c.id);
+  if (error) return jsonAuth(req, { error: "Couldn't book the consultation." }, 500);
   let emailed = false;
-  if (b.notify === true && sale.delivery_team_id && me.profile.role !== "delivery") { await crewEmail(sale.id, "access", sale.delivery_team_id); emailed = true; }
-  return jsonAuth(req, { ok: true, emailed, access: await accessOf({ ...sale, ...patch }) });
+  if (b.email_customer && c.email) {
+    const who = firstNameOf(me.profile.full_name || "") || "Shaun", when = vanLabel(at);
+    try {
+      await sendEmail({
+        from: FROM, to: c.email, reply_to: me.profile.email || REPLY_TO, subject: `Your Zen starts at home: ${when}`,
+        html: emailShell({ preheader: `Your in-home consultation is booked for ${when}.`, body:
+          `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>You're booked for your in-home consultation on <b>${escapeHtml(when)}</b>${c.address ? ` at ${escapeHtml([c.address, c.city_pc].filter(Boolean).join(", "))}` : ""}. I'll come to you.</p>
+${h("What we'll do together")}${CONSULT_WHAT}${CONSULT_READY}
+<p style="color:${MUTED}">Need a different time? Call or text 236-304-4424, or just reply to this email.</p><p>${escapeHtml(who)}</p>` }),
+      });
+      emailed = true;
+    } catch (e) { console.error("consult email", e); }
+  }
+  return jsonAuth(req, { ok: true, emailed, ...patch });
+}
+
+// POST {sale_id}  The crew accepts the job (and, once it's booked, the day). An unassigned job becomes theirs.
+async function route_delivery_accept(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await deliveryCaller(req);
+  if (!me || me.profile.role !== "delivery") return jsonAuth(req, { error: "Only a delivery crew can accept a delivery." }, 403);
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  const { data: sale } = await db.from("sales").select("*, customers(name, city_pc)").eq("id", String(b.sale_id ?? "")).maybeSingle();
+  if (!sale) return jsonAuth(req, { error: "Sale not found." }, 404);
+  if (sale.delivery_team_id && sale.delivery_team_id !== me.user.id) return jsonAuth(req, { error: "This delivery is assigned to another crew." }, 403);
+  if (["draft", "awaiting_customer", "cancelled", "delivered"].includes(sale.status)) return jsonAuth(req, { error: "There's nothing to accept on this one." }, 409);
+  const at = new Date().toISOString();
+  await db.from("sales").update({ delivery_team_id: me.user.id, crew_accepted_at: at }).eq("id", sale.id);
+  await db.from("delivery_reviews").update({ team_id: me.user.id }).eq("sale_id", sale.id).is("submitted_at", null);
+  await logEvent(sale.id, "crew_accepted", me.user.id, { day: sale.delivery_date ?? null });
+  try {
+    const crew = me.profile.full_name || me.profile.email, to = await teamTo(sale.salesperson_id);
+    const what = `${productWhat(sale)}${sale.customers?.city_pc ? ` going to ${sale.customers.city_pc}` : ""}`;
+    if (to.length) await sendEmail({
+      from: FROM, to, reply_to: REPLY_TO, subject: `${crew} accepted delivery #${sale.number}${sale.delivery_date ? ` for ${dayLong(sale.delivery_date)}` : ""}`,
+      html: emailShell({ preheader: "The crew has the job.", body: `<p><b>${escapeHtml(crew)}</b> accepted the ${escapeHtml(what)} (agreement #${sale.number})${sale.delivery_date ? ` and confirmed <b>${escapeHtml(dayLong(sale.delivery_date))}</b>` : ""}.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the sale")}` }),
+    });
+  } catch (e) { console.error("accept email", e); }
+  return jsonAuth(req, { ok: true, crew_accepted_at: at, delivery_team_id: me.user.id });
+}
+
+// ---- Balance reminder email (shared by the pay-link button and the daily run) ----
+// deno-lint-ignore no-explicit-any
+async function sendBalanceEmail(sale: any, second = false) {
+  const c = sale.customers, link = await payLinkFor(sale);
+  const day = sale.delivery_date ? dayLong(sale.delivery_date) : "";
+  await sendEmail({
+    from: FROM, to: c.email, reply_to: REPLY_TO,
+    subject: second ? `A friendly reminder: your balance, then your Zen is on its way (agreement #${sale.number})` : `Your balance, then your Zen is on its way (agreement #${sale.number})`,
+    html: emailShell({ preheader: "Pay your balance securely online before delivery.", body:
+      `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>${second ? "Just a friendly reminder: your" : "Your"} ${escapeHtml(productWhat(sale))} is getting close${day ? `, with delivery booked for <b>${escapeHtml(day)}</b>` : ""}. Your remaining balance is <b>${money(sale.balance)}</b>. Paying it before delivery means delivery day is only about getting you soaking, with nothing to sort out at the door.</p>
+<p>You can pay securely online by card, right from your phone or computer:</p>${button(link, "Pay my balance")}
+<p style="color:${MUTED}">Questions? Call or text me at 236-304-4424.</p><p>Shaun</p>` }),
+  });
+}
+
+// ---- Daily reminders (pg_cron hourly at :07; sends from 8 am Vancouver time, once per item per day) ----
+// Day before a consultation: the customer. Day before a delivery: the customer and the crew.
+// Balance: two weeks before delivery, then five days before if still owing. Every morning: one "Today and tomorrow"
+// email to each salesperson and admin with what to confirm (Dec 10, 2026, Shaun).
+async function route_daily_reminders(req: Request): Promise<Response> {
+  const db = admin();
+  const { data: ok } = await db.rpc("check_cron_secret", { s: req.headers.get("x-cron-secret") ?? "" });
+  if (!ok) return new Response("Forbidden", { status: 403 });
+  const force = new URL(req.url).searchParams.get("force") === "1";
+  if (!force && vanHour() < 8) return new Response(JSON.stringify({ skipped: "before 8 am" }));
+  const today = vanDate(0), tomorrow = vanDate(1), done: Record<string, number> = { consult: 0, crew: 0, customer: 0, balance: 0, digest: 0 };
+  // deno-lint-ignore no-explicit-any
+  const digest: Record<string, { lines: string[]; owing: string[] }> = {};
+  const add = (to: string[], line: string, owing = false) => { for (const e of to) { (digest[e] ??= { lines: [], owing: [] })[owing ? "owing" : "lines"].push(line); } };
+
+  // Consultations tomorrow (and today, for the digest).
+  const startT = vanToUtc(today, "00:00"), endTm = vanToUtc(vanDate(2), "00:00");
+  const { data: visits } = await db.from("customers").select("id, name, email, cell, address, city_pc, created_by, visit_at, visit_reminded_for").gte("visit_at", startT).lt("visit_at", endTm);
+  for (const c of visits ?? []) {
+    const d = new Date(c.visit_at).toLocaleDateString("en-CA", { timeZone: TZ });
+    add(await teamTo(c.created_by), `<b>${d === today ? "Today" : "Tomorrow"} ${escapeHtml(vanTime(c.visit_at))}</b>: in-home consultation with ${escapeHtml(c.name)}${c.cell ? `, ${escapeHtml(c.cell)}` : ""}${c.city_pc ? `, ${escapeHtml(c.city_pc)}` : ""}`);
+    if (d === tomorrow && c.email && c.visit_reminded_for !== tomorrow) {
+      try {
+        await sendEmail({
+          from: FROM, to: c.email, reply_to: REPLY_TO, subject: `See you tomorrow at ${vanTime(c.visit_at)}`,
+          html: emailShell({ preheader: "Your in-home consultation is tomorrow.", body: `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Just a reminder: your in-home consultation is tomorrow, <b>${escapeHtml(vanLabel(c.visit_at))}</b>. I'm looking forward to it.</p>${CONSULT_WHAT}${CONSULT_READY}<p style="color:${MUTED}">Need a different time? Call or text 236-304-4424.</p><p>Shaun</p>` }),
+        });
+        done.consult++;
+      } catch (e) { console.error("consult reminder", e); }
+      await db.from("customers").update({ visit_reminded_for: tomorrow }).eq("id", c.id);
+    }
+  }
+
+  // Deliveries today and tomorrow.
+  const { data: dels } = await db.from("sales").select("*, customers(name, email, cell, address, city_pc)").in("delivery_date", [today, tomorrow]).neq("status", "delivered").neq("status", "cancelled");
+  for (const s of dels ?? []) {
+    const c = s.customers ?? {}, crew = s.delivery_team_id ? await teamName(s.delivery_team_id) : "";
+    const flags = [!crew ? "no crew assigned yet" : !s.crew_accepted_at ? `${crew} hasn't accepted yet` : `${crew}, accepted`];
+    add(await teamTo(s.salesperson_id), `<b>${s.delivery_date === today ? "Today" : "Tomorrow"}</b>: deliver the ${escapeHtml(productWhat(s))} to ${escapeHtml(c.name ?? "")}${c.cell ? `, ${escapeHtml(c.cell)}` : ""}${c.city_pc ? `, ${escapeHtml(c.city_pc)}` : ""} (${escapeHtml(flags.join(", "))}). ${s.delivery_date === tomorrow ? "Call them today to confirm the time." : ""}`);
+    if (s.delivery_date !== tomorrow) continue;
+    if (s.delivery_team_id && s.crew_reminded_for !== tomorrow) {
+      await crewEmail(s.id, "tomorrow", s.delivery_team_id);
+      await db.from("sales").update({ crew_reminded_for: tomorrow }).eq("id", s.id); done.crew++;
+    }
+    if (c.email && s.customer_reminded_for !== tomorrow) {
+      try {
+        await sendEmail({
+          from: FROM, to: c.email, reply_to: REPLY_TO, subject: "Your Zen arrives tomorrow",
+          html: emailShell({ preheader: "Delivery is tomorrow. Here's how to get ready.", body: `<p>Hi ${escapeHtml(firstNameOf(c.name))},</p><p>Your ${escapeHtml(productWhat(s))} arrives tomorrow, <b>${escapeHtml(dayLong(s.delivery_date))}</b>. We'll call you today to confirm the time.</p>
+${h("Before we arrive")}<ul style="padding-left:20px;margin:8px 0 16px"><li style="margin-bottom:6px">Clear the path from the street to the spot, which means we can set it in place without a hitch.</li><li style="margin-bottom:6px">Make sure the base is finished and level.</li><li style="margin-bottom:6px">Unlock the gate and keep pets inside while we work.</li><li>Have someone home so we can show you where everything is.</li></ul>
+<p>The checklist in your <a href="${SITE_URL}/assets/docs/aquazen-pre-delivery-guide.pdf">pre-delivery guide</a> covers everything.</p>${Number(s.balance) > 0 && !s.balance_paid_at ? `<p>Your balance of ${money(s.balance)} is still showing as owing. Please pay it before we arrive: ${button(await payLinkFor(s), "Pay my balance")}</p>` : ""}
+<p style="color:${MUTED}">Anything at all, call or text 236-304-4424.</p><p>Shaun</p>` }),
+        });
+        done.customer++;
+      } catch (e) { console.error("customer delivery reminder", e); }
+      await db.from("sales").update({ customer_reminded_for: tomorrow }).eq("id", s.id);
+    }
+  }
+
+  // Balances owing before a booked delivery.
+  const in14 = vanDate(14), in5 = vanDate(5);
+  const { data: owe } = await db.from("sales").select("*, customers(name, email, cell)").gt("balance", 0).is("balance_paid_at", null).not("deposit_paid_at", "is", null)
+    .eq("balance_method", "before_delivery").not("delivery_date", "is", null).gte("delivery_date", today).lte("delivery_date", in14).neq("status", "delivered").neq("status", "cancelled");
+  for (const s of owe ?? []) {
+    if (amountDue(s)?.kind !== "balance") continue;
+    add(await teamTo(s.salesperson_id), `${escapeHtml(s.customers?.name ?? "")}: balance of ${money(s.balance)} still owing, delivery ${escapeHtml(dayLong(s.delivery_date))} (agreement #${s.number})`, true);
+    if (!s.customers?.email) continue;
+    const second = s.delivery_date <= in5 && s.balance_reminded_1_at && !s.balance_reminded_2_at;
+    if (!s.balance_reminded_1_at || second) {
+      try {
+        await sendBalanceEmail(s, !!second);
+        await db.from("sales").update(second ? { balance_reminded_2_at: new Date().toISOString() } : { balance_reminded_1_at: new Date().toISOString() }).eq("id", s.id);
+        await logEvent(s.id, second ? "balance_reminder_2" : "balance_reminder_1", null, { to: s.customers.email });
+        done.balance++;
+      } catch (e) { console.error("balance reminder", e); }
+    }
+  }
+
+  // One morning email per person, once a day, only when there's something on.
+  const { data: last } = await db.from("settings").select("v").eq("k", "digest_last").maybeSingle();
+  if (last?.v !== today && Object.keys(digest).length) {
+    for (const [to, d] of Object.entries(digest)) {
+      try {
+        await sendEmail({
+          from: FROM, to, reply_to: REPLY_TO, subject: `Today and tomorrow at AquaZen (${new Date().toLocaleDateString("en-CA", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" })})`,
+          html: emailShell({ preheader: "Consultations, deliveries and balances to confirm.", body:
+            (d.lines.length ? `${h("On the calendar")}<ul style="padding-left:20px">${d.lines.map((l) => `<li style="margin-bottom:8px">${l}</li>`).join("")}</ul>` : "") +
+            (d.owing.length ? `${h("Balances owing before delivery")}<p style="color:${MUTED}">The customer gets an automatic reminder two weeks out and again five days out.</p><ul style="padding-left:20px">${d.owing.map((l) => `<li style="margin-bottom:8px">${l}</li>`).join("")}</ul>` : "") +
+            button(`${SITE_URL}/staff/`, "Open the back office") }),
+        });
+        done.digest++;
+      } catch (e) { console.error("digest", e); }
+    }
+    await db.from("settings").upsert({ k: "digest_last", v: today });
+  }
+  return new Response(JSON.stringify({ ok: true, today, ...done }), { headers: { "Content-Type": "application/json" } });
 }
 
 // POST {}  Delivery crews the sales team can assign (active delivery logins).
@@ -2596,7 +2853,7 @@ async function route_delivery_assign(req: Request): Promise<Response> {
     team = t.id;
   }
   const before = (sale as { delivery_team_id?: string | null }).delivery_team_id ?? null;
-  await db.from("sales").update({ delivery_team_id: team }).eq("id", sale.id);
+  await db.from("sales").update(team !== before ? { delivery_team_id: team, crew_accepted_at: null } : { delivery_team_id: team }).eq("id", sale.id);
   // Noah lets the crew know (Shaun, Dec 9, 2026): the new crew gets the job, the old crew hears it moved.
   if (team !== before && sale.status !== "delivered") {
     if (before) await crewEmail(sale.id, "moved", before);
@@ -4184,7 +4441,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "team-menus": route_team_menus, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
