@@ -1,5 +1,6 @@
 // One edge function for the customer and staff portals. Route = last path segment, e.g. /functions/v1/portal/signing
 import { admin, button, FUNCTIONS_URL, payTerms, caller, cors, corsAuth, dataUrlToBytes, emailShell, ensureUser, escapeHtml, firstNameOf, FROM, json, jsonAuth, logEvent, loginLink, money, REPLY_TO, sendEmail, SITE_URL, productNoun, productMaker, productWhat, balanceHow, h, MUTED, windowLabel, windowChoices, validWindow, noonVancouver } from "../_shared/common.ts";
+import { TUB_SPECS } from "../_shared/tubspecs.ts";
 import { buildAgreementPdf, sha256Hex, toBase64 } from "../_shared/pdf.ts";
 import { startCheckout, getSession, verifyWebhook, setupWebhook, cents } from "../_shared/stripe.ts";
 import { createDepositInvoice, createBalanceInvoice, ensureSaleItem, invoiceBalance, qbAuthUrl, qbConfigured, qbDisconnect, qbExchange, qbLists, qbStatus } from "../_shared/qb.ts";
@@ -446,6 +447,11 @@ async function route_sale_progress(req: Request): Promise<Response> {
   const { error } = await db.from("sales").update(patch).eq("id", sale.id);
   if (error) return jsonAuth(req, { error: "Couldn't update the sale." }, 500);
   await logEvent(sale.id, String(b.action), me!.user.id, b.serial_number ? { serial: String(b.serial_number) } : null);
+  // The crew hears about the day, with the customer's name and phone, once it's booked; and if it's taken off.
+  if (sale.delivery_team_id && sale.status !== "delivered") {
+    if (b.action === "scheduled" && patch.delivery_date !== sale.delivery_date) await crewEmail(sale.id, sale.delivery_date ? "changed" : "booked", sale.delivery_team_id);
+    if (b.action === "undo_scheduled" && sale.delivery_date) await crewEmail(sale.id, "unbooked", sale.delivery_team_id);
+  }
   // Let the customer know their delivery day, and why getting ready matters.
   if (b.action === "scheduled" && b.email_customer && sale.customers?.email) {
     const c = sale.customers, day = new Date(`${patch.delivery_date}T12:00:00Z`).toLocaleDateString("en-CA", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
@@ -1175,7 +1181,7 @@ async function route_deliveries(req: Request): Promise<Response> {
   const me = await deliveryCaller(req);
   if (!me) return jsonAuth(req, { error: "Please sign in as staff." }, 401);
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
-  let q = admin().from("sales").select("id, number, status, salesperson_id, delivery_team_id, product_type, tub_make, tub_model, shell_colour, siding, spa_cover, steps, lifter, extras, delivery_window, delivery_date, delivered_at, serial_number, delivery_notes, delivery_photo_paths, balance, balance_paid_at, customers(name, address, city_pc, cell)")
+  let q = admin().from("sales").select("id, number, status, salesperson_id, rep_name, est_delivery, other, delivery_team_id, product_type, tub_make, tub_model, shell_colour, siding, spa_cover, steps, lifter, extras, delivery_window, delivery_date, delivered_at, serial_number, delivery_notes, delivery_photo_paths, balance, balance_paid_at, customers(name, address, city_pc, cell)")
     .or(`status.in.(signed,deposit_paid,delivery_scheduled),and(status.eq.delivered,delivered_at.gte.${since})`)
     .order("delivery_date", { ascending: true, nullsFirst: false }).limit(200);
   if (me.profile.role === "staff") q = q.eq("salesperson_id", me.user.id);
@@ -1184,7 +1190,19 @@ async function route_deliveries(req: Request): Promise<Response> {
   const rows = [];
   // A delivery crew sees the tubs assigned to them, plus any not assigned to a crew yet.
   const mine = (data ?? []).filter((s) => me.profile.role !== "delivery" || !s.delivery_team_id || s.delivery_team_id === me.user.id);
-  for (const s of mine) rows.push({ ...s, photos: await photoItems(s.delivery_photo_paths ?? []) });
+  const names = await salespeopleNames(mine.map((s) => s.salesperson_id));
+  const addons = await addonNames();
+  for (const s of mine) {
+    const row: Record<string, unknown> = { ...s, photos: await photoItems(s.delivery_photo_paths ?? []), job: jobFor(s, names, addons) };
+    // A crew gets the customer's name and phone once the day is booked (Shaun, Dec 9, 2026). Until then, the address only.
+    if (me.profile.role === "delivery" && !s.delivery_date && s.status !== "delivered") {
+      // deno-lint-ignore no-explicit-any
+      const c: any = s.customers ?? {};
+      row.customers = { address: c.address, city_pc: c.city_pc };
+      row.held = true;
+    }
+    rows.push(row);
+  }
   return jsonAuth(req, { deliveries: rows, role: me.profile.role });
 }
 
@@ -2401,6 +2419,90 @@ async function teamName(id: string | null): Promise<string> {
   return data?.full_name || data?.email || "";
 }
 
+// ---- Delivery crew emails (Shaun, Dec 9, 2026) ----
+// When a crew is assigned, Noah sends them the job: who sold it, the hot tub with its size and weight,
+// what comes with it, the time frame and the address. No customer details until a day is booked.
+// deno-lint-ignore no-explicit-any
+async function salespeopleNames(ids: any[]): Promise<Record<string, string>> {
+  const u = [...new Set(ids.filter(Boolean).map(String))];
+  if (!u.length) return {};
+  const { data } = await admin().from("profiles").select("id, full_name, email").in("id", u);
+  return Object.fromEntries((data ?? []).map((p) => [p.id, p.full_name || p.email]));
+}
+async function addonNames(): Promise<Record<string, { name: string; kind: string }>> {
+  const { data } = await admin().from("addons").select("id, name, kind");
+  return Object.fromEntries((data ?? []).map((a) => [a.id, { name: a.name, kind: a.kind }]));
+}
+const isNo = (v: unknown) => !String(v ?? "").trim() || /^(no|none|n\/?a|-|not included)$/i.test(String(v).trim());
+// deno-lint-ignore no-explicit-any
+function jobFor(s: any, names: Record<string, string>, addons: Record<string, { name: string; kind: string }>) {
+  const spec = TUB_SPECS[String(s.tub_model ?? "").toLowerCase().trim()];
+  const kinds = new Set<string>(), acc: string[] = [];
+  for (const x of s.extras ?? []) {
+    const a = addons[x.id], kind = a?.kind ?? "";
+    if (kind === "delivery" || /^delivery$/i.test(String(x.name))) continue;
+    kinds.add(kind);
+    acc.push(a?.name || x.name);
+  }
+  if (!kinds.has("cover_lifter") && !isNo(s.lifter)) acc.push(/lift/i.test(s.lifter) ? s.lifter : `Cover lifter (${s.lifter})`);
+  if (!kinds.has("steps") && !isNo(s.steps)) acc.push(/step/i.test(s.steps) ? s.steps : `Steps (${s.steps})`);
+  if (!isNo(s.spa_cover)) acc.push(`Cover: ${s.spa_cover}`);
+  const timeframe = [String(s.est_delivery ?? "").trim(), s.delivery_window ? `Customer asked for ${windowLabel(s.delivery_window)}` : ""].filter(Boolean).join(". ");
+  return {
+    salesperson: names[s.salesperson_id] || s.rep_name || "AquaZen",
+    tub: [s.tub_make, s.tub_model].filter(Boolean).join(" ") || productNoun(s),
+    shell: s.shell_colour || "", cabinet: s.siding || "",
+    size: spec?.size || "", size_mm: spec?.mm || "", dry: spec?.dry || "", full: spec?.full || "", gal: spec?.gal || "", power: spec?.power || "",
+    accessories: acc, upgrades: s.other || "", timeframe,
+  };
+}
+const dayLong = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-CA", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" });
+
+async function crewEmail(saleId: string, kind: "new" | "moved" | "booked" | "changed" | "unbooked", teamId: string) {
+  try {
+    const db = admin();
+    const { data: s } = await db.from("sales").select("*, customers(name, cell, address, city_pc)").eq("id", saleId).maybeSingle();
+    const { data: t } = await db.from("profiles").select("full_name, email").eq("id", teamId).maybeSingle();
+    if (!s || !t?.email) return;
+    const job = jobFor(s, await salespeopleNames([s.salesperson_id]), await addonNames());
+    const c = s.customers ?? {}, addr = [c.address, c.city_pc].filter(Boolean).join(", ");
+    const first = firstNameOf(t.full_name || "") || "there";
+    const day = s.delivery_date ? dayLong(s.delivery_date) : "";
+    const row = (k: string, v: string) => v ? `<tr><td style="padding:6px 12px 6px 0;color:${MUTED};vertical-align:top;white-space:nowrap">${k}</td><td style="padding:6px 0"><b>${escapeHtml(v)}</b></td></tr>` : "";
+    const table = `<table style="border-collapse:collapse;font-size:15px;margin:8px 0 16px">
+${row("Sold by", job.salesperson)}${row("Hot tub", job.tub)}${row("Shell", job.shell)}${row("Cabinet", job.cabinet)}
+${row("Size", [job.size, job.size_mm && `(${job.size_mm})`].filter(Boolean).join(" "))}${row("Weight dry", job.dry)}${row("Weight full", job.full)}${row("Water", job.gal && `${job.gal} US gallons`)}
+${row("Comes with", job.accessories.join(", ") || "Nothing extra")}
+${row(day ? "Delivery day" : "Time frame", day || job.timeframe || "To be confirmed")}
+${row("Deliver to", addr || "Address to come")}</table>`;
+    const who = day && c.name ? `${h("The customer")}<p><b>${escapeHtml(c.name)}</b>${c.cell ? ` &nbsp; <a href="tel:${escapeHtml(String(c.cell).replace(/[^\d+]/g, ""))}">${escapeHtml(c.cell)}</a>` : ""}</p><p>Please call them the day before to confirm the time.</p>` : "";
+    const link = button("Open it in your portal", `${SITE_URL}/staff/#deliveries`);
+    let subject = "", pre = "", body = "";
+    if (kind === "new") {
+      subject = "AquaZen has a delivery for you";
+      pre = `${job.tub}${c.city_pc ? ` to ${c.city_pc}` : ""}`;
+      body = `<p>Hi ${escapeHtml(first)},</p><p>Good news: ${escapeHtml(job.salesperson)} just sold ${/^[aeiou]/i.test(job.tub) ? "an" : "a"} ${escapeHtml(job.tub)}, and it's yours to deliver. Here's the job.</p>${table}${who || `<p>We'll send the customer's name and phone number as soon as the delivery day is booked.</p>`}${link}`;
+    } else if (kind === "booked" || kind === "changed") {
+      subject = kind === "booked" ? `Delivery booked: ${day}` : `Delivery moved to ${day}`;
+      pre = `${job.tub} on ${day}`;
+      body = `<p>Hi ${escapeHtml(first)},</p><p>The ${escapeHtml(job.tub)} ${kind === "booked" ? "is booked for" : "has moved to"} <b>${escapeHtml(day)}</b>.</p>${table}${who}${link}`;
+    } else if (kind === "unbooked") {
+      subject = `Delivery day taken off: ${job.tub}`;
+      pre = "The day is off for now. We'll send the new one.";
+      body = `<p>Hi ${escapeHtml(first)},</p><p>The delivery day for the ${escapeHtml(job.tub)}${addr ? ` going to ${escapeHtml(c.city_pc || addr)}` : ""} has been taken off for now. It stays on your list, and we'll send the new day as soon as it's booked.</p>${link}`;
+    } else {
+      subject = `Delivery moved to another crew: ${job.tub}`;
+      pre = "No need to deliver this one.";
+      body = `<p>Hi ${escapeHtml(first)},</p><p>The ${escapeHtml(job.tub)}${addr ? ` going to ${escapeHtml(c.city_pc || addr)}` : ""} has moved to another crew, so there's nothing for you to do on this one. Thanks for being ready.</p>`;
+    }
+    await sendEmail({
+      from: "Noah at AquaZen <noah@mail.aquazen.ca>", to: t.email, reply_to: REPLY_TO, subject,
+      html: emailShell({ preheader: pre, body: body + `<p>Noah<br><span style="color:${MUTED}">AquaZen's Internet Manager. Noah is an AI; reply and it goes to Shaun.</span></p>` }),
+    });
+    await logEvent(saleId, `crew_${kind}`, null, { to: t.email });
+  } catch (e) { console.error("crew email", e); }
+}
+
 // POST {}  Delivery crews the sales team can assign (active delivery logins).
 async function route_delivery_teams(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
@@ -2417,7 +2519,7 @@ async function route_delivery_assign(req: Request): Promise<Response> {
   if (!me || me.profile.role === "delivery") return jsonAuth(req, { error: "Please sign in as staff." }, 401);
   const b = await req.json().catch(() => ({}));
   const db = admin();
-  const { data: sale } = await db.from("sales").select("id, salesperson_id, status").eq("id", String(b.sale_id ?? "")).maybeSingle();
+  const { data: sale } = await db.from("sales").select("id, salesperson_id, status, delivery_team_id").eq("id", String(b.sale_id ?? "")).maybeSingle();
   if (!sale) return jsonAuth(req, { error: "Sale not found." }, 404);
   if (!canDeliver(me, sale)) return jsonAuth(req, { error: "This isn't your sale." }, 403);
   let team: string | null = null;
@@ -2426,7 +2528,13 @@ async function route_delivery_assign(req: Request): Promise<Response> {
     if (!t || t.role !== "delivery" || !t.active) return jsonAuth(req, { error: "That delivery crew wasn't found." }, 400);
     team = t.id;
   }
+  const before = (sale as { delivery_team_id?: string | null }).delivery_team_id ?? null;
   await db.from("sales").update({ delivery_team_id: team }).eq("id", sale.id);
+  // Noah lets the crew know (Shaun, Dec 9, 2026): the new crew gets the job, the old crew hears it moved.
+  if (team !== before && sale.status !== "delivered") {
+    if (before) await crewEmail(sale.id, "moved", before);
+    if (team) await crewEmail(sale.id, "new", team);
+  }
   // If it's already delivered and the customer hasn't rated yet, the rating follows the new crew.
   await db.from("delivery_reviews").update({ team_id: team }).eq("sale_id", sale.id).is("submitted_at", null);
   await logEvent(sale.id, "delivery_team", me.user.id, { team });

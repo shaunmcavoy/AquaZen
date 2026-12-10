@@ -836,10 +836,22 @@
         ? '<p>' + AZ.pill('delivery_scheduled') + ' ' + AZ.esc(AZ.dayLabel(s.delivery_date)) + '. <button class="textbtn" type="button" data-prog="undo_scheduled">Undo</button></p>'
         : '<div class="progrow"><label>Delivery day<input type="date" id="schedDate" min="' + today + '"></label><label class="inline"><input type="checkbox" id="schedEmail" checked> Email the customer</label><button class="btn btn-line btn-sm" type="button" data-prog="scheduled">Book delivery</button></div>';
     }
+    if (s.status !== 'delivered' && me.profile.role !== 'delivery') {
+      if (!crews) AZ.api('delivery-teams', {}).then(function (r) { crews = r.teams || []; if (current === s) renderProgress(); }).catch(function () { crews = []; });
+      h += '<div class="progrow">' + crewPicker(s).replace('data-dcrew', 'id="saleCrew"') + '</div>' +
+        '<p class="muted small">Noah emails the crew the job (no customer details). Once the day is booked they get the customer\'s name and phone.</p>';
+    }
     h += s.status === 'delivered'
       ? '<p>' + AZ.pill('delivered') + ' ' + AZ.date(s.delivered_at) + (s.serial_number ? ' · Serial ' + AZ.esc(s.serial_number) : '') + '. <button class="textbtn" type="button" data-prog="undo_delivered">Undo</button></p>'
       : '<div class="progrow"><label>Delivered on<input type="date" id="delDate" value="' + today + '"></label><label>Serial number<input id="delSerial" value="' + AZ.esc(s.serial_number || '') + '" placeholder="From the tub"></label><button class="btn btn-gold btn-sm" type="button" data-prog="delivered">Mark delivered</button></div>';
     box.innerHTML = h + '<p class="formmsg" id="progMsg" role="status" aria-live="polite"></p>';
+    var sc = $('#saleCrew'); if (sc) sc.onchange = function () {
+      sc.disabled = true;
+      AZ.api('delivery-assign', { sale_id: s.id, team_id: sc.value || null })
+        .then(function (r) { s.delivery_team_id = r.team_id; AZ.toast(r.team ? 'Assigned to ' + r.team + '. Noah emailed them the job.' : 'Crew removed'); })
+        .catch(function (err) { AZ.toast(err.message); sc.value = s.delivery_team_id || ''; })
+        .finally(function () { sc.disabled = false; });
+    };
     var cb = $('#copyBal'); if (cb) cb.onclick = function () { AZ.api('pay-link', { sale_id: s.id }).then(function (r) { AZ.copy(r.link); }).catch(function (err) { $('#progMsg').textContent = err.message; }); };
     var sbal = $('#sendBal'); if (sbal) sbal.onclick = function () {
       sbal.disabled = true; $('#progMsg').textContent = 'Emailing the pay link...';
@@ -1713,15 +1725,23 @@
     var specs = [s.shell_colour && 'Shell ' + s.shell_colour, s.siding && 'Siding ' + s.siding, s.spa_cover && 'Cover ' + s.spa_cover].filter(Boolean).concat(ex.length ? ['With ' + ex.join(', ')] : []);
     return '<article class="card deliv' + (done ? ' done' : '') + '" data-deliv="' + s.id + '">' +
       '<div class="deliv-head"><div><p class="eyebrow">#' + s.number + ' &middot; ' + (s.delivery_date ? AZ.dayLabel(s.delivery_date) : (s.delivery_window ? 'Asked for ' + AZ.windowLabel(s.delivery_window) : 'Not booked')) + '</p>' +
-      '<h3>' + AZ.esc(c.name || '') + '</h3><p class="deliv-what">' + AZ.esc([s.tub_make, s.tub_model, AZ.noun(s)].filter(Boolean).join(' ')) + '</p>' + (specs.length ? '<p class="muted small">' + AZ.esc(specs.join(' · ')) + '</p>' : '') + '</div>' +
+      '<h3>' + AZ.esc(c.name || ('Delivery #' + s.number)) + '</h3><p class="deliv-what">' + AZ.esc([s.tub_make, s.tub_model, AZ.noun(s)].filter(Boolean).join(' ')) + '</p>' + (specs.length ? '<p class="muted small">' + AZ.esc(specs.join(' · ')) + '</p>' : '') + jobHtml(s) + '</div>' +
       (done ? AZ.pill('delivered') : (Number(s.balance) > 0 && !s.balance_paid_at ? '<span class="pill pill-gold">Balance owing</span>' : '')) + '</div>' +
       '<p class="deliv-contact">' + (addr ? '<a href="https://maps.google.com/?q=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">' + AZ.esc(addr) + '</a>' : '') + (c.cell ? ' &nbsp; <a href="tel:' + AZ.esc(c.cell.replace(/[^\d+]/g, '')) + '">' + AZ.esc(c.cell) + '</a>' : '') + '</p>' +
+      (s.held ? '<p class="muted small">The customer\'s name and phone come once the day is booked.</p>' : '') +
       crewPicker(s) +
       '<div class="form"><div class="grid2"><label>Serial number<input data-dserial value="' + AZ.esc(s.serial_number || '') + '" placeholder="On the label in the equipment bay" autocomplete="off"></label>' +
       '<label>Delivery notes<input data-dnotes value="' + AZ.esc(s.delivery_notes || '') + '" placeholder="Anything worth remembering" autocomplete="off"></label></div></div>' +
       photoBlock(s) +
       '<div class="formactions"><button class="btn btn-line" type="button" data-dsave>Save</button>' + (done ? '' : '<button class="btn btn-gold" type="button" data-ddeliver>Mark delivered</button>') + '<p class="formmsg" data-dmsg role="status" aria-live="polite"></p></div>' +
       '</article>';
+  }
+  // The job at a glance (Dec 9, 2026): who sold it, size and weight, what comes with it, the time frame.
+  function jobHtml(s) {
+    var j = s.job; if (!j) return '';
+    var bits = [j.salesperson && 'Sold by ' + j.salesperson, j.size, j.dry && 'Dry ' + j.dry, j.full && 'Full ' + j.full].filter(Boolean);
+    var more = [j.accessories && j.accessories.length && 'Comes with ' + j.accessories.join(', '), !s.delivery_date && j.timeframe && 'Time frame: ' + j.timeframe].filter(Boolean);
+    return '<p class="muted small">' + AZ.esc(bits.join(' · ')) + '</p>' + (more.length ? '<p class="muted small">' + AZ.esc(more.join(' · ')) + '</p>' : '');
   }
   // Delivery photos (Dec 9, 2026, Shaun): a full install has Side 1 to Side 4; a drop-off needs one photo.
   // Each photo is taken with the camera or picked from the album, and uploads straight away.
@@ -1796,7 +1816,7 @@
     var sel = e.target, card = sel.closest('[data-deliv]'), s = delivById(card.dataset.deliv);
     sel.disabled = true;
     AZ.api('delivery-assign', { sale_id: s.id, team_id: sel.value || null })
-      .then(function (r) { s.delivery_team_id = r.team_id; AZ.toast(r.team ? 'Assigned to ' + r.team : 'Crew removed'); })
+      .then(function (r) { s.delivery_team_id = r.team_id; AZ.toast(r.team ? 'Assigned to ' + r.team + '. Noah emailed them the job.' : 'Crew removed'); })
       .catch(function (err) { AZ.toast(err.message); sel.value = s.delivery_team_id || ''; })
       .finally(function () { sel.disabled = false; });
   });
