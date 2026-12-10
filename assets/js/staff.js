@@ -241,7 +241,7 @@
     { key: 'service', label: 'Service', img: 'hand-jets', say: 'Owner service requests' },
     { key: 'adsroom', label: 'Ads', img: 'lit-dusk', say: 'Results, the studio and Marketplace', doors: ['adresults', 'ads', 'marketplace'] },
     { key: 'noah', label: 'Noah', img: 'noah-room', say: 'Our AI salesperson and assistant' },
-    { key: 'money', label: 'Money', img: 'golden-field', say: 'Profit, commissions, what is owed' },
+    { key: 'money', label: 'Financials', img: 'golden-field', say: 'Profit, commissions, what is owed' },
     { key: 'products', label: 'Products', img: 'above-patio', say: 'Costs, prices and add-ons' },
     { key: 'team', label: 'Team', img: 'patio-towels', say: 'Who works here and what they see' },
     { key: 'resources', label: 'Documents', img: 'handmade', say: 'The AquaSolus book and guides' }
@@ -320,7 +320,7 @@
     var t = $('.tabs a[data-tab="' + tab + '"]'); if (t) t.setAttribute('aria-current', 'page');
     $$('.menu-group').forEach(function (g) { g.classList.toggle('is-current', !!g.querySelector('[data-tab="' + tab + '"]')); });
     closeMenus();
-    $('#staffTitle').textContent = { home: 'Where to?', adsroom: 'Ads', sales: 'Sales', sale: current && current.id ? 'Sale #' + current.number : 'New sale', team: 'Team', products: 'Products', deliveries: 'Deliveries', service: 'Service', resources: 'Documents', money: 'Money', ads: 'Ad studio', adresults: 'Ad results', noah: 'Noah', marketplace: 'Marketplace kit', customers: 'Customers', customer: 'Customer', none: 'Nothing here yet' }[view] || 'Sales';
+    $('#staffTitle').textContent = { home: 'Where to?', adsroom: 'Ads', sales: 'Sales', sale: current && current.id ? 'Sale #' + current.number : 'New sale', team: 'Team', products: 'Products', deliveries: 'Deliveries', service: 'Service', resources: 'Documents', money: 'Financials', ads: 'Ad studio', adresults: 'Ad results', noah: 'Noah', marketplace: 'Marketplace kit', customers: 'Customers', customer: 'Customer', none: 'Nothing here yet' }[view] || 'Sales';
     var room = roomOf(view);
     var hb = $('#homeBtn');
     hb.hidden = view === 'home' || view === 'none' || myRooms().length < 2;
