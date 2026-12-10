@@ -235,16 +235,16 @@
   // The front hall shows one big tile per room. Inside a room you only see that room, with "All rooms" to go back.
   var STRIPE = ['#c93533', '#f78800', '#f0bf33', '#6eaa8f', '#347c6e'];
   var ROOMS = [
-    { key: 'customers', label: 'Customers', img: 'couple-sunset', say: 'Leads and customers' },
-    { key: 'sales', label: 'Sales', img: 'golden-deck', say: 'Every deal, draft to delivered', also: ['new'] },
-    { key: 'deliveries', label: 'Deliveries', img: 'cover-lift', say: 'What is going out' },
-    { key: 'service', label: 'Service', img: 'hand-jets', say: 'Owner service requests' },
-    { key: 'adsroom', label: 'Ads', img: 'lit-dusk', say: 'Results, the studio and Marketplace', doors: ['adresults', 'ads', 'marketplace'] },
-    { key: 'noah', label: 'Noah', img: 'noah-room', say: 'Our AI salesperson and assistant' },
-    { key: 'money', label: 'Financials', img: 'golden-field', say: 'Profit, commissions, what is owed' },
-    { key: 'products', label: 'Products', img: 'above-patio', say: 'Costs, prices and add-ons' },
-    { key: 'team', label: 'Team', img: 'patio-towels', say: 'Who works here and what they see' },
-    { key: 'resources', label: 'Documents', img: 'handmade', say: 'The AquaSolus book and guides' }
+    { key: 'customers', label: 'Customers', img: 'rooms/customers', say: 'Leads and customers' },
+    { key: 'sales', label: 'Sales', img: 'rooms/sales', say: 'Every deal, draft to delivered', also: ['new'] },
+    { key: 'deliveries', label: 'Deliveries', img: 'rooms/deliveries', say: 'What is going out' },
+    { key: 'service', label: 'Service', img: 'rooms/service', say: 'Owner service requests' },
+    { key: 'adsroom', label: 'Ads', img: 'rooms/ads', say: 'Results, the studio and Marketplace', doors: ['adresults', 'ads', 'marketplace'] },
+    { key: 'noah', label: 'Noah', img: 'rooms/noah', say: 'Our AI salesperson and assistant' },
+    { key: 'money', label: 'Financials', img: 'rooms/money', say: 'Profit, commissions, what is owed' },
+    { key: 'products', label: 'Products', img: 'rooms/products', say: 'Costs, prices and add-ons' },
+    { key: 'team', label: 'Team', img: 'rooms/team', say: 'Who works here and what they see' },
+    { key: 'resources', label: 'Documents', img: 'rooms/documents', say: 'The AquaSolus book and guides' }
   ];
   var DOORS = {
     adresults: { label: 'Ad results', img: 'sunset-lawn', say: 'What the ads spent, who came and who bought. Pause or change budgets.' },
@@ -259,7 +259,7 @@
     if (DOORS[view]) return 'adsroom';
     return view;
   }
-  function imgUrl(k) { return '/assets/img/ads/lib/t/' + k + '.jpg'; }
+  function imgUrl(k) { return k.indexOf('/') >= 0 ? '/assets/img/' + k + '.jpg' : '/assets/img/ads/lib/t/' + k + '.jpg'; }
   function buildRooms() {
     var rs = myRooms();
     $('#roomGrid').innerHTML = rs.map(function (r, i) {
