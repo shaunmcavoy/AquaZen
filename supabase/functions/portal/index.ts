@@ -3749,6 +3749,61 @@ async function route_meta_ad(req: Request): Promise<Response> {
   }
 }
 
+// POST {from_adset, conversion_id, ig_media, link, url_tags, budget, end, name, start?}  (admin)
+// A website campaign that tells Meta to find people who finish something on the site (a custom conversion, e.g.
+// "Saw their hot tubs" = the SawMatches pixel event), not just people who tap. Copies the audience of an existing
+// ad set and runs an Instagram post we already published. Built paused; start: true switches it on.
+async function route_meta_conv_ad(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await menuOnly(req, "ads");
+  if (!me || me.profile.role !== "admin") return jsonAuth(req, { error: "Admins only." }, 403);
+  const token = Deno.env.get("META_TOKEN");
+  const s = await metaSettings();
+  if (!token || !s.adAccount || !s.page) return jsonAuth(req, { error: "Meta isn't connected yet." }, 400);
+  const b = await req.json().catch(() => ({}));
+  const num = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+  const fromSet = num(b.from_adset), conv = num(b.conversion_id), media = num(b.ig_media), pixel = num(b.pixel_id) || "1808425697108610";
+  const link = /^https:\/\/aquazen\.ca\/[\w\/-]*$/.test(String(b.link)) ? String(b.link) : "";
+  const tags = String(b.url_tags ?? "").replace(/[^\w=&-]/g, "").slice(0, 100);
+  const budget = Math.max(5, Math.min(200, Math.round(Number(b.budget) || 0)));
+  const end = /^\d{4}-\d{2}-\d{2}$/.test(String(b.end)) ? `${b.end}T23:59:00-0800` : undefined;
+  const name = String(b.name ?? "AquaZen conversions").replace(/[^\w ,.'()-]/g, "").slice(0, 120);
+  if (!fromSet || !conv || !media || !link) return jsonAuth(req, { error: "Missing from_adset, conversion_id, ig_media or link." }, 400);
+  const act = s.adAccount.startsWith("act_") ? s.adAccount : `act_${s.adAccount}`;
+  const steps: Record<string, string> = {};
+  try {
+    const src = await graph(fromSet, token, { fields: "targeting" });
+    const camp = await graph(`${act}/campaigns`, token, { name, objective: "OUTCOME_LEADS", status: "PAUSED", special_ad_categories: [], is_adset_budget_sharing_enabled: false }, "POST");
+    steps.campaign = camp.id;
+    const setBase = {
+      name: `${name}, saw their hot tubs`, campaign_id: camp.id, status: "PAUSED", daily_budget: budget * 100, end_time: end,
+      billing_event: "IMPRESSIONS", bid_strategy: "LOWEST_COST_WITHOUT_CAP", optimization_goal: "OFFSITE_CONVERSIONS",
+      destination_type: "WEBSITE", targeting: src.targeting,
+    };
+    let set;
+    try { set = await graph(`${act}/adsets`, token, { ...setBase, promoted_object: { pixel_id: pixel, custom_conversion_id: conv, custom_event_type: "OTHER" } }, "POST"); }
+    catch (e) { steps.first_try = (e as Error).message; set = await graph(`${act}/adsets`, token, { ...setBase, promoted_object: { pixel_id: pixel, custom_event_type: "OTHER", custom_event_str: "SawMatches" } }, "POST"); }
+    steps.adset = set.id;
+    const cr = await graph(`${act}/adcreatives`, token, {
+      name, object_id: s.page, instagram_user_id: s.ig, source_instagram_media_id: media,
+      call_to_action: { type: "LEARN_MORE", value: { link } }, url_tags: tags || undefined,
+    }, "POST");
+    steps.creative = cr.id;
+    const ad = await graph(`${act}/ads`, token, { name, adset_id: set.id, creative: { creative_id: cr.id }, status: "PAUSED" }, "POST");
+    steps.ad = ad.id;
+    let started = false, startError = "";
+    if (b.start === true) {
+      try { for (const id of [ad.id, set.id, camp.id]) await graph(id, token, { status: "ACTIVE" }, "POST"); started = true; }
+      catch (e) { startError = (e as Error).message; }
+    }
+    await admin().from("meta_sends").insert({ created_by: me.user.id, kind: started ? "ad_started" : "ad", headline: name, media_path: `ig:${media}`, result: { ...steps, started, startError } });
+    return jsonAuth(req, { ok: true, started, startError, ...steps });
+  } catch (e) {
+    if (steps.campaign) { try { await graph(steps.campaign, token, {}, "DELETE"); steps.removed = "campaign"; } catch { /* paused anyway */ } }
+    return jsonAuth(req, { error: `Meta said: ${(e as Error).message}`, steps }, 502);
+  }
+}
+
 // ---- Noah: AquaZen's social media salesperson on Messenger and Instagram DMs ----
 // Meta sends each message to meta-webhook. Noah answers with the SCP conversation method, aims for the
 // Find your Zen quiz (or a phone call with the team), hands buyers to a person, and sends one pattern-interrupt
@@ -4927,7 +4982,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-conv-ad": route_meta_conv_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "drip": route_drip, "drip-unsub": route_drip_unsub, "drip-emails": route_drip_emails, "drip-test": route_drip_test, "invite-accept": route_invite_accept, "password-set": route_password_set, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
