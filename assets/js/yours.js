@@ -312,8 +312,9 @@
     var coupon = couponOk() ? 500 : 0;
     if (coupon) h += '<div class="yh-row coupon"><span>Your AquaZen coupon <small>' + esc(M.coupon) + '</small></span><span>&minus;$500</span></div>';
     var total = p.price - coupon, value = p.msrp + upTotal + incTotal;
-    h += '<div class="yh-row total"><span>Your total before taxes</span><span>' + money(total) + '</span></div>' +
-      '<div class="yh-row save"><span>You save</span><span>' + money(value - total) + '</span></div>' +
+    h += '<div class="yh-row retail"><span>Full retail value</span><span>' + money(value) + '</span></div>' +
+      '<div class="yh-row save"><span>You save</span><span>&minus;' + money(value - total) + '</span></div>' +
+      '<div class="yh-row total"><span>Your total before taxes</span><span>' + money(total) + '</span></div>' +
       '<p class="yh-note">Plus GST and PST, about ' + money(total * 1.12) + ' in total.</p></div>';
     if (!coupon && !isSeries1(chosen)) {
       h += '<div class="yh-reg"><div class="yh-reg-l"><b>Register for $500 off</b><span>' + (/^presentation/.test((M.answers || {}).source || '') ? 'A thank-you for watching.' : 'Our thank-you for finding your Zen.') + ' Noah registers it to you and emails you the code, and Shaun gives you a call to answer your questions. It never expires.</span></div>' +

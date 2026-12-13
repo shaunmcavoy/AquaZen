@@ -1277,8 +1277,9 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .yh-row.coupon{color:#f0bf33;font-weight:700}
 .yh-row.coupon small{display:block;font-size:12px;color:#a1a1a6;letter-spacing:.05em;font-weight:600}
 .yh-row.coupon.new{animation:hzIn .6s ease both}
-.yh-row.total{font-size:20px;font-weight:800;border-bottom:0;padding-top:16px}
+.yh-row.retail{border-bottom:0;padding-top:16px;color:#d2d2d7;font-weight:600}
 .yh-row.save{color:#6eaa8f;font-weight:700;border-bottom:0;padding-top:0}
+.yh-row.total{font-size:20px;font-weight:800;border-top:1px solid #2b2b2d;border-bottom:0;padding-top:14px;margin-top:6px}
 .yh-note{color:#86868b;font-size:13px;margin:4px 0 0}
 .yh-reg{margin-top:18px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#0b0b0c;border:1px dashed #f0bf33;border-radius:18px;padding:16px 18px}
 .yh-reg-l{display:flex;flex-direction:column;gap:4px;max-width:460px}
