@@ -533,11 +533,11 @@
     sec.hidden = false;
     if (M.coupon) {
       box.innerHTML = '<div class="yh-cp done">' + cpArt(M.coupon) + '<div class="yh-cp-r"><h2>It’s yours' + (first ? ', ' + esc(first) : '') + '.</h2>' +
-        '<p>Your hot tubs are saved and your $500 coupon is registered to you. It’s applied when you customize either one below, and the link in your email brings you straight back. Shaun will give you a call to answer your questions.</p>' +
+        '<p>Your hot tubs are saved and your $500 coupon is registered to you. It’s applied when you customize either one below, and the link in your email brings you straight back.</p>' +
         '<a class="link" href="#yhTwo" data-cp-go>See your hot tubs</a></div></div>';
     } else {
       box.innerHTML = '<div class="yh-cp">' + cpArt('') + '<form class="yh-cp-r" novalidate><p class="yh-cp-tag"><span>$500 off</span> AquaZen coupon \u00b7 Series Two or Three \u00b7 never expires</p><h2>Save your hot tubs and get $500 off.</h2>' +
-        '<p>We’ll save ' + (picks.length > 1 ? 'your two' : 'your hot tub') + ' to your AquaZen profile, email you a link straight back to them, and register your $500 coupon. Shaun will give you a call to answer your questions, no pressure.</p>' +
+        '<p>We’ll save ' + (picks.length > 1 ? 'your two' : 'your hot tub') + ' to your AquaZen profile, email you a link straight back to them, and register your $500 coupon.</p>' +
         '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +
         '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
         '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone" aria-label="Phone"></div>' +
@@ -575,7 +575,7 @@
         M.coupon = j.coupon; M.first = fn.split(/\s+/)[0]; first = M.first; save();
         try { if (window.fbq) fbq('track', 'Lead', { content_name: 'Coupon box' }); } catch (e) {}
         cpBox(); build(); tell();
-        try { if (window.AZNoah && window.AZNoah.back) window.AZNoah.back('You got your $500 coupon, ' + first + ', perfect! It’s on its way to your inbox, and Shaun will give you a call.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
+        try { if (window.AZNoah && window.AZNoah.back) window.AZNoah.back('You got your $500 coupon, ' + first + ', perfect! It’s on its way to your inbox.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
       })
       .catch(function (e) { btn.disabled = false; btn.textContent = 'Save my hot tubs and get $500 off'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + 'It didn’t go through. Try again, or call or text 236-304-4424.'; });
   }
