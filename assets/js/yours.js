@@ -815,7 +815,17 @@
       })
       .then(function () { return window.AZ.sb.auth.signInWithPassword({ email: em, password: pw }); })
       .then(function () {
-        try { if (window.fbq) { fbq('track', 'Lead', { content_name: 'Save to my profile', v: saveV }); fbq('track', 'CompleteRegistration', { content_name: 'AquaZen profile' }); } } catch (e) {}
+        // The thank-you page (/profile-created/) fires CompleteRegistration, the event Meta optimizes for. From the builder's
+        // pop-up they stay on their build, so it fires here instead (once either way).
+        try { if (window.fbq) fbq('track', 'Lead', { content_name: 'Save to my profile', v: saveV }); } catch (e) {}
+        if (SAVE_PAGE) {
+          signedIn = true; M.account = true; M.first = nm; save();
+          var go = function () { location.href = '/profile-created/' + location.search; };
+          window.AZ.api('shopper', { action: 'save', saved: profileData(), cart: cartNow() }).then(go, go);
+          setTimeout(go, 2500);
+          return;
+        }
+        try { if (window.fbq) fbq('track', 'CompleteRegistration', { content_name: 'AquaZen profile', where: 'builder' }); sessionStorage.setItem('az-reg', '1'); } catch (e) {}
         afterAccount(nm);
         try { if (!SAVE_PAGE && window.AZNoah && window.AZNoah.back) window.AZNoah.back('Your profile is set up, ' + first + '. Everything’s saved, and your $500 coupon is on its way to your inbox.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
       })

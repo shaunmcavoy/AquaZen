@@ -875,7 +875,7 @@ def seo():
         if path.strip("/").split("/")[0] in APP_DIRS or path.endswith("/preview/"):
             tags = '<!-- seo --><meta name="robots" content="noindex, nofollow"><!-- /seo -->'
         else:
-            if path not in ("/your-hot-tub/", "/your-matches/"):
+            if path not in ("/your-hot-tub/", "/your-matches/", "/profile-created/"):
                 urls.append(path)
             title = re.search(r"<title>(.*?)</title>", txt, re.S).group(1)
             dm = re.search(r'<meta name="description" content="([^"]*)"', txt)
@@ -942,7 +942,7 @@ def seo():
                     s_, k_, m_ = kind[1]
                     tags.append("<script>window.AZ_NOAH=" + json.dumps({"page": "model", "model": m_["name"], "series": s_["name"]}) + ";</script>")
                 tags.append(f'<script src="/assets/js/noahchat.js?v={v}" defer></script>')
-            if path in ("/your-hot-tub/", "/your-matches/", "/zen/"):
+            if path in ("/your-hot-tub/", "/your-matches/", "/profile-created/", "/zen/"):
                 tags.insert(0, '<meta name="robots" content="noindex">')
             tags += [f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in lds]
             tags = "\n".join(tags) + "<!-- /seo -->"
@@ -1112,6 +1112,55 @@ def build_yours():
     page += foot
     write("your-hot-tub/index.html", page)
 
+def build_profile_created():
+    """Thank-you page after someone creates their AquaZen profile (Dec 14, 2026, Shaun): a clean conversion for Meta.
+    It fires CompleteRegistration once (the event the ads optimize for), then sends them straight on to build their hot tub."""
+    page = head("Your AquaZen profile is ready | AquaZen", "Your AquaZen profile is ready. Your $500 off and today's package are locked in.")
+    page += """<main class="pc">
+<section class="pc-hero"><div class="wrap center">
+<img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
+<p class="pc-eye">Your AquaZen profile is ready</p>
+<h1 class="display" id="pcTitle">You&rsquo;re in.</h1>
+<p class="lede">Your $500 off and today&rsquo;s package are locked in. Now let&rsquo;s build your hot tub.</p>
+<div class="pc-coupon" id="pcCoupon" hidden><span>Your $500 coupon</span><b id="pcCode"></b><em>Already applied when you build your Series Two or Series Three hot tub.</em></div>
+<div class="hero-ctas pc-go"><a class="pill pc-build" id="pcBuild" href="/your-hot-tub/">Build my hot tub</a></div>
+<p class="pc-two" id="pcTwo"></p>
+<ul class="pc-list">
+<li><b>Check your email.</b> Shaun just sent your two hot tubs with your price and your coupon.</li>
+<li><b>Lock in today&rsquo;s package.</b> Every available upgrade, steps, a cover lifter and delivery at $0, for a limited time.</li>
+<li><b>Shaun and Tovi are in your corner.</b> Questions? Call or text <a href="tel:+12363044424">236-304-4424</a>.</li>
+</ul>
+<p class="pc-more"><a class="link" href="/how-we-deliver-zen/?from=pc">Or watch the 5-minute presentation first</a></p>
+</div></section>
+</main>
+<script>
+(function () {
+  var M = {}; try { M = JSON.parse(localStorage.getItem('az-match') || '{}') || {}; } catch (e) {}
+  var NAMES = """ + json.dumps({k: MODELS[k]["name"] for se in SERIES for k in se["models"]}) + """;
+  var q = new URLSearchParams(location.search), picks = (q.get('m') ? q.get('m').split(',') : (M.picks || [])).filter(function (k) { return NAMES[k]; }).slice(0, 2);
+  var first = (M.first || '').trim(), pick = M.chosen && NAMES[M.chosen] ? M.chosen : picks[0];
+  if (first) document.getElementById('pcTitle').textContent = 'You\u2019re in, ' + first + '.';
+  if (M.coupon) { document.getElementById('pcCode').textContent = M.coupon; document.getElementById('pcCoupon').hidden = false; }
+  if (pick) {
+    var b = document.getElementById('pcBuild');
+    b.textContent = 'Build my ' + NAMES[pick];
+    b.href = '/your-hot-tub/?m=' + [pick].concat(picks.filter(function (k) { return k !== pick; })).join(',') + '&build=1' + (M.coupon ? '&c=' + encodeURIComponent(M.coupon) : '');
+    if (picks.length > 1) document.getElementById('pcTwo').textContent = 'Your two: the ' + NAMES[picks[0]] + ' and the ' + NAMES[picks[1]] + '.';
+  }
+  // CompleteRegistration once per browser session: the event the Meta ads optimize for.
+  var fire = function () {
+    try { if (sessionStorage.getItem('az-reg')) return; if (!window.fbq) return setTimeout(fire, 400); fbq('track', 'CompleteRegistration', { content_name: 'AquaZen profile', where: 'thank-you' }); fbq('trackCustom', 'ProfileCreated'); sessionStorage.setItem('az-reg', '1'); } catch (e) {}
+  };
+  fire();
+  document.getElementById('pcBuild').addEventListener('click', function () { try { if (window.fbq) fbq('trackCustom', 'BuildFromThankYou'); } catch (e) {} });
+})();
+</script>
+"""
+    foot = FOOT.format(fz="/find-your-zen/")
+    foot = re.sub(r'<section class="find find-sm".*?</section>\n', "", foot, count=1, flags=re.S)
+    page += foot
+    write("profile-created/index.html", page)
+
 def build_assess():
     """Free delivery assessment (Save my two, Dec 14, 2026): a lead opens /assess/?t=<token> from their
     "Your two hot tubs are saved" email and sends photos of their spot and the way in. No account needed."""
@@ -1276,6 +1325,7 @@ if __name__ == "__main__":
     build_mini()  # Mini pools are off the website for now (Dec 10, 2026): this writes a redirect home
     build_yours()
     build_assess()
+    build_profile_created()
     build_zen()
     build_app()
     build_tubspecs()
