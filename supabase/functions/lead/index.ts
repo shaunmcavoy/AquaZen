@@ -121,7 +121,7 @@ Deno.serve(async (req) => {
   const lead = {
     first_name: first || "(no name)", last_name: last || null, email: email || null, phone: phone || null, city: city || null,
     best_time: bestTime || null, answers, recommendation: rec || null,
-    email_ok: !!b.email_ok, newsletter: !!b.newsletter,
+    email_ok: !!b.email_ok, newsletter: !!b.newsletter, sms_ok: !!b.sms_ok && !!phone,
   };
   let coupon = "";
   let row: { id: string } | null = null, error: unknown = null;
@@ -222,7 +222,7 @@ ${pk.length === 2 ? `<p style="margin:0 0 10px;font-weight:700">The two hot tubs
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr>${pickCard(pk[0], "Best fit")}${pickCard(pk[1], TUBS[pk[0]][1] === "series-three" ? "Also worth a look" : "One series up")}</tr></table>` : ""}
 <p style="margin:0 0 6px;font-weight:700">Their answers</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px">${rows}</table>
-<p style="margin:20px 0 0;font-size:13px;color:#6e6e73">Emails about their search: ${b.email_ok ? "yes" : "no"}. AquaZen notes: ${b.newsletter ? "yes" : "no"}.</p>`);
+<p style="margin:20px 0 0;font-size:13px;color:#6e6e73">Emails about their search: ${b.email_ok ? "yes" : "no"}. Texts: ${b.sms_ok && phone ? "yes" : "no"}. AquaZen notes: ${b.newsletter ? "yes" : "no"}.</p>`);
 
   const picksHtml = pk.length === 2 ? `
 <p style="margin:0 0 12px">From your answers, these are the two I'd recommend:</p>

@@ -998,6 +998,8 @@
       var sv = c.saved || {}, ct = c.cart;
       var prof = c.user_id && segOf(c) === 'shopper' ? '<p class="muted" style="margin:8px 0 0">AquaZen profile' + (c.account_at ? ' since ' + AZ.date(c.account_at) : '') + (sv.picks && sv.picks.length ? '. Saved: ' + AZ.esc(sv.picks.map(function (k) { return k.charAt(0).toUpperCase() + k.slice(1); }).join(' and ')) : '') +
         (ct && ct.model ? '. In their cart: the ' + AZ.esc(ct.model) + (ct.colour ? ' in ' + AZ.esc(ct.colour) : '') + (ct.price ? ' at ' + AZ.money(ct.price - (ct.coupon ? 500 : 0)) : '') : '') + '.</p>' : '';
+      // Permission to email and text (Dec 14, 2026), from when they made their profile.
+      if (c.email_ok != null || c.sms_ok != null) prof += '<p class="muted" style="margin:6px 0 0">' + (c.email_ok ? '✓ OK to email' : '✗ No marketing emails') + ' · ' + (c.sms_ok ? '✓ OK to text' : '✗ No texts') + (c.consent_at ? ' (agreed ' + AZ.date(c.consent_at) + ')' : '') + '</p>';
       $('#custHeading').textContent = c.name; $('#custStage').innerHTML = stagePill(st.key) + ' ' + segPill(segOf(c)) + prof + (c.coupon ? ' <span class="pill coupon-pill" title="$500 off any Series Two or Series Three hot tub">$500 coupon ' + AZ.esc(c.coupon) + '</span>' : '');
       $('#custNewSale').href = '#new-c-' + c.id; $('#custNewSale').hidden = false;
       renderSteps(c);

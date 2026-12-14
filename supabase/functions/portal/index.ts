@@ -3288,7 +3288,10 @@ async function route_shopper(req: Request): Promise<Response> {
     await db.from("profiles").update({ full_name: first, password_set_at: new Date().toISOString() }).eq("id", u.user.id).then(() => {}, () => {});
     // Their customer record (made by the lead function a moment ago), linked to the login.
     const { data: c } = await db.from("customers").select("id, saved").ilike("email", email).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    const patch = { user_id: u.user.id, account_at: new Date().toISOString(), saved: { ...(c?.saved ?? {}), ...cleanSaved(b.saved) }, cart: b.cart && typeof b.cart === "object" ? cleanSaved(b.cart) : null };
+    // Permission to email and text, with the exact words they agreed to (CASL needs the record).
+    const okE = !!b.email_ok, okS = !!b.sms_ok && !!phone;
+    const consent = { email_ok: okE, sms_ok: okS, consent_at: okE || okS ? new Date().toISOString() : null, consent_text: okE || okS ? String(b.consent_text ?? "").slice(0, 400) : null };
+    const patch = { ...consent, user_id: u.user.id, account_at: new Date().toISOString(), saved: { ...(c?.saved ?? {}), ...cleanSaved(b.saved) }, cart: b.cart && typeof b.cart === "object" ? cleanSaved(b.cart) : null };
     if (c) await db.from("customers").update(patch).eq("id", c.id);
     else await db.from("customers").insert({ name: first, email, cell: phone || null, heard_about: "Website: saved to their profile", ...patch });
     return jsonAuth(req, { ok: true });

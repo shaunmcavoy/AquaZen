@@ -689,9 +689,14 @@
       '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
       '<input name="password" type="password" autocomplete="new-password" placeholder="Choose a password (8+)" aria-label="Choose a password">' +
       '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone (optional)" aria-label="Phone, optional"></div>' +
+      '<div class="yh-ok"><p class="yh-ok-h">So we can help you, may we stay in touch?</p><p class="yh-ok-p">In order for Shaun, Tovi and Noah to assist you, we need your permission to email you and text you.</p>' +
+      '<label><input type="checkbox" name="ok"> <span>' + CONSENT + '</span></label></div>' +
       '<button class="pill" type="submit">Save to my profile</button><p class="yh-cp-err" role="alert"></p>' +
-      '<p class="yh-sv-small">Free, no spam. One email from Shaun with your two, and we only write again if your stock runs low or you ask us to. <button type="button" class="link-btn" data-signin>Already have a profile? Sign in</button></p></form>';
+      '<p class="yh-sv-small">Free, no spam. One email from Shaun with your two, then only what helps you choose. <button type="button" class="link-btn" data-signin>Already have a profile? Sign in</button></p></form>';
   }
+  // Permission to email and text (Dec 14, 2026, Shaun). Unticked to start, never pre-ticked: Canada's anti-spam law
+  // (CASL) needs a clear yes. The exact words they agreed to are saved with the date.
+  var CONSENT = 'Yes, AquaZen can email and text me about my hot tub search: my two, my cart, stock updates and offers. I can stop any time.';
   var onSaved = null;
   function wireForm(f, done) {
     onSaved = done || null;
@@ -731,6 +736,11 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = 'Add your email, so we can send you your two.');
     if (pw.length < 8) return (er.textContent = 'Choose a password of at least 8 characters, so only you can open your profile.');
     if (ph && ph.replace(/\D/g, '').length < 10) return (er.textContent = 'Add your phone number with the area code, or leave it blank.');
+    var ok = !!(f.ok && f.ok.checked);
+    if (!ok && !f.dataset.asked) {
+      f.dataset.asked = '1'; f.querySelector('.yh-ok').classList.add('ask');
+      return (er.textContent = 'In order for us to assist you, please tick the box so we can email and text you. Or tap Save again to continue without it.');
+    }
     if (!window.AZ) return (er.textContent = 'Saving isn’t available right now. Please try again in a moment.');
     btn.disabled = true; btn.textContent = 'Saving…';
     var a = JSON.parse(JSON.stringify(M.answers || {}));
@@ -748,11 +758,11 @@
     // 1. The lead (Shaun's email, the coupon, the delivery assessment link). 2. The account. 3. Sign them in.
     fetch(LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       first_name: nm, last_name: fn.split(/\s+/).slice(1).join(' ').slice(0, 60), email: em.slice(0, 160), phone: ph.slice(0, 40),
-      email_ok: true, answers: a, readable: rd, picks: picks.slice(0, 2), recommendation: String(M.recommendation || '').slice(0, 500), meet: '', visit: '' }) })
+      email_ok: ok, sms_ok: ok && !!ph, consent_text: ok ? CONSENT : '', answers: a, readable: rd, picks: picks.slice(0, 2), recommendation: String(M.recommendation || '').slice(0, 500), meet: '', visit: '' }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.coupon) throw new Error(j.error || 'failed'); return j; }); })
       .then(function (j) {
         M.coupon = j.coupon; M.assess = j.assess || ''; M.first = nm; first = nm; save();
-        return window.AZ.api('shopper', { action: 'signup', email: em, password: pw, first: nm, phone: ph, saved: profileData(), cart: cartNow() })
+        return window.AZ.api('shopper', { action: 'signup', email: em, password: pw, first: nm, phone: ph, email_ok: ok, sms_ok: ok && !!ph, consent_text: ok ? CONSENT : '', saved: profileData(), cart: cartNow() })
           .catch(function (e) { if (/already have/.test(e.message || '')) { signInMode(f); f.email.value = em; f.password.value = ''; throw new Error('You already have an AquaZen profile with this email. Sign in with your password and we’ll save this to it'); } throw e; });
       })
       .then(function () { return window.AZ.sb.auth.signInWithPassword({ email: em, password: pw }); })

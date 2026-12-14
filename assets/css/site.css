@@ -1597,3 +1597,9 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .yh-vid-in{position:relative;display:flex;justify-content:center}
 .yh-vid-snd{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:11px 20px;font-size:16px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
 .yh-vid-snd[hidden]{display:none}
+.yh-ok{margin:4px 0 14px;padding:14px 14px 12px;border-radius:14px;background:#f5f5f7;border:1px solid #d2d2d7}
+.yh-ok.ask{border-color:#c8501f;background:#fff4ec}
+.yh-ok-h{font-weight:800;color:#1d1d1f;margin:0 0 4px;font-size:15px}
+.yh-ok-p{color:#48484a;font-size:14px;line-height:1.4;margin:0 0 10px}
+.yh-ok label{display:flex;gap:10px;align-items:flex-start;color:#1d1d1f;font-size:14px;line-height:1.4;cursor:pointer}
+.yh-ok input{width:22px;height:22px;flex:0 0 22px;margin:1px 0 0;accent-color:#2f8277}
