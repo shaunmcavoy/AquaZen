@@ -1065,8 +1065,9 @@ def build_yours():
                        "photos_od": m.get("photos_od", [])[:10]}
     # Noah's video (Dec 14, 2026, Shaun): on /your-matches/, right after the questions, above Save to my profile.
     vid = os.path.join(ROOT, "assets/video/noah-save.mp4")
-    noah_vid = ('<section class="yh-vid"><div class="wrap"><video id="yhNoahVid" src="/assets/video/noah-save.mp4?v=' + str(int(os.path.getmtime(vid))) +
-                '" playsinline controls preload="metadata" poster="/assets/video/noah-save.jpg" aria-label="Noah on your free AquaZen profile"></video></div></section>\n') if os.path.exists(vid) else ""
+    noah_vid = ('<section class="yh-vid"><div class="wrap yh-vid-in"><video id="yhNoahVid" src="/assets/video/noah-save.mp4?v=' + str(int(os.path.getmtime(vid))) +
+                '" autoplay muted playsinline preload="auto" poster="/assets/video/noah-save.jpg" aria-label="Noah on your free AquaZen profile"></video>'
+                '<button type="button" class="yh-vid-snd" id="yhVidSnd">&#128266; Tap for sound</button></div></section>\n') if os.path.exists(vid) else ""
     sb = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>\n<script src="/assets/js/app.js"></script>\n'
     none = """<section class="yh-none" id="yhNone" hidden><div class="wrap center">
 <h1 class="display">Let&rsquo;s find yours first.</h1>

@@ -781,6 +781,14 @@
     }).catch(function () {});
   }
 
+  // Noah's video plays by itself, muted (browsers only allow that); one tap starts it again from the top with sound.
+  (function () {
+    var v = $('#yhNoahVid'), b = $('#yhVidSnd'); if (!v || !b) return;
+    var p = v.play(); if (p && p.catch) p.catch(function () { v.controls = true; b.hidden = true; });
+    var sound = function () { v.muted = false; v.currentTime = 0; v.controls = true; v.play().catch(function () {}); b.hidden = true; track('NoahVideoSound'); };
+    b.addEventListener('click', sound);
+    v.addEventListener('click', function () { if (v.muted) sound(); });
+  })();
   hero(); cpBox(); profileStart();
   if (SAVE_PAGE) return;
   two(); build(); noah();
