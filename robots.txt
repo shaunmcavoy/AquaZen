@@ -6,5 +6,6 @@ Disallow: /sign/
 Disallow: /portal/
 Disallow: /review/
 Disallow: /unsubscribe/
+Disallow: /assess/
 
 Sitemap: https://aquazen.ca/sitemap.xml

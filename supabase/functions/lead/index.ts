@@ -113,7 +113,9 @@ Deno.serve(async (req) => {
   // The coupon: everyone who sends it at the end of the presentation, and anyone Noah registers in the builder (Find your Zen page too).
   const regBy = String(b.readable?.["Registered by"] ?? "");
   // ...and anyone who registers it in the coupon box on Your hot tub (Shaun, Dec 6, 2026).
-  const wantsCoupon = src.startsWith("presentation") || regBy.startsWith("Noah") || regBy.startsWith("The coupon box");
+  // ...and anyone who saves their two on Your hot tub (Save my two, Dec 14, 2026).
+  const saveTwo = regBy.startsWith("Save my two");
+  const wantsCoupon = src.startsWith("presentation") || regBy.startsWith("Noah") || regBy.startsWith("The coupon box") || saveTwo;
   const base = (first.normalize("NFD").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 8)) ||
     Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
   const lead = {
@@ -135,6 +137,7 @@ Deno.serve(async (req) => {
   }
 
   // Also put them on the staff portal's Customers tab as an unassigned lead, so a sale can be written up from it.
+  let assess = "";
   try {
     const stamp = new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver", year: "numeric", month: "short", day: "numeric" });
     const notes = [`Find your Zen (${stamp}), from the website:`,
@@ -148,9 +151,11 @@ Deno.serve(async (req) => {
       ? await db.from("customers").select("id, notes").ilike("email", email).limit(1).maybeSingle()
       : await db.from("customers").select("id, notes").eq("cell", phone).limit(1).maybeSingle();
     if (existing) {
-      await db.from("customers").update({ cell: phone || undefined, city_pc: city || undefined, coupon: coupon || undefined, notes: [notes, existing.notes].filter(Boolean).join("\n\n").slice(0, 8000) }).eq("id", existing.id);
+      const u = await db.from("customers").update({ cell: phone || undefined, city_pc: city || undefined, coupon: coupon || undefined, notes: [notes, existing.notes].filter(Boolean).join("\n\n").slice(0, 8000) }).eq("id", existing.id).select("assess_token").single();
+      assess = String(u.data?.assess_token ?? "");
     } else {
-      await db.from("customers").insert({ name: [first, last].filter(Boolean).join(" ") || "Website lead (no name)", email: email || null, cell: phone || null, city_pc: city || null, heard_about: "Website: Find your Zen", coupon: coupon || null, notes });
+      const ins = await db.from("customers").insert({ name: [first, last].filter(Boolean).join(" ") || "Website lead (no name)", email: email || null, cell: phone || null, city_pc: city || null, heard_about: "Website: Find your Zen", coupon: coupon || null, notes }).select("assess_token").single();
+      assess = String(ins.data?.assess_token ?? "");
     }
   } catch (e) { console.error("customer from lead", e); }
 
@@ -158,7 +163,7 @@ Deno.serve(async (req) => {
   const key = Deno.env.get("RESEND_API_KEY") || Deno.env.get("RESENC_API_KEY");
   if (!key) {
     console.error("RESEND_API_KEY not set; lead saved without emails", row.id);
-    return json({ ok: true, emailed: false, coupon: coupon || undefined });
+    return json({ ok: true, emailed: false, coupon: coupon || undefined, assess: assess || undefined });
   }
 
   // Everyone on the team with "New leads" ticked on the Team page (Dec 10, 2026); Shaun if nobody has it on.
@@ -176,6 +181,7 @@ Deno.serve(async (req) => {
   const wants = phoneFirst ? "A phone call first"
     : emailFirst ? "An email first"
     : meet === "home" ? (visit ? `In-home consultation on ${visit}` : "In-home consultation, call to pick a day")
+    : saveTwo ? (phone ? "Saved their two hot tubs on Your hot tub and left a phone number" : "Saved their two hot tubs on Your hot tub (email only)")
     : regBy.startsWith("Noah") ? "Coupon registered by Noah in the builder" : regBy.startsWith("The coupon box") ? (phone ? "Registered the $500 coupon on Your hot tub and wants a call" : "Registered the $500 coupon on Your hot tub (email only)") : "Not asked yet: on the call, offer an in-home consultation or a call first";
   const todo = emailFirst
     ? (emailOk ? `Email ${who} their two matches and answer their questions.` : `They asked for email but gave only a phone number. Call ${who}.`)
@@ -234,6 +240,46 @@ ${picksHtml}
 <p style="margin:0 0 24px">Can't wait for my call? Call or text me any time at <a href="tel:+12363044424" style="color:#347c6e">${PHONE}</a>, or just reply to this email.</p>
 <p style="margin:0">Talk soon,<br><strong>Shaun McAvoy</strong><br>AquaZen, Burnaby, BC</p>`);
 
+  // Save my two (Dec 14, 2026, Shaun: give 5 to 10 times more than we ask): their two saved, with prices and
+  // everything included, today's package kept, a free delivery assessment, a stock heads-up, the presentation and the coupon.
+  let saveMail = "";
+  if (saveTwo && pk.length) {
+    const { data: pc } = await db.from("product_costs").select("model, msrp, sale_price").eq("product_type", "hot_tub");
+    const money = (n: unknown) => Number(n) ? "$" + Math.round(Number(n)).toLocaleString("en-CA") : "";
+    const priceOf = (k: string) => (pc ?? []).find((r) => String(r.model).toLowerCase() === TUBS[k][0].toLowerCase());
+    const build = String((answers as Record<string, unknown>).build_model ?? "");
+    const back = `${SITE}/your-hot-tub/?m=${pk.join(",")}${coupon ? `&c=${encodeURIComponent(coupon)}` : ""}`;
+    const tubCell = (k: string, label: string) => {
+      const [nm, series, seriesName] = TUBS[k], pr = priceOf(k);
+      return `<td width="50%" valign="top" style="padding:0 6px">
+<a href="${back}" style="text-decoration:none;color:#1d1d1f"><img src="${SITE}/assets/img/email/${k}.jpg" alt="The ${nm}" width="230" style="display:block;width:100%;max-width:230px;height:auto;border-radius:12px;background:#f5f5f7">
+<p style="margin:10px 0 2px;font-size:12px;font-weight:600;color:#347c6e">${label}</p>
+<p style="margin:0;font-size:18px;font-weight:700">The ${nm}</p>
+<p style="margin:2px 0 0;font-size:13px;color:#6e6e73">${seriesName}</p>
+${pr?.sale_price ? `<p style="margin:6px 0 0;font-size:16px;font-weight:700">${money(pr.sale_price)}${pr.msrp && Number(pr.msrp) > Number(pr.sale_price) ? ` <span style="font-weight:400;font-size:13px;color:#86868b;text-decoration:line-through">${money(pr.msrp)}</span>` : ""}</p>` : ""}</a>
+<p style="margin:4px 0 0"><a href="${SITE}/hot-tubs/${series}/${k}/" style="font-size:13px;color:#347c6e">See every detail</a></p></td>`;
+    };
+    const li = (t: string, d: string) => `<tr><td style="vertical-align:top;padding:0 12px 14px 0;font-size:18px;color:#347c6e;font-weight:700">&#10003;</td><td style="padding:0 0 14px;font-size:15px;line-height:1.5"><strong>${t}</strong><br>${d}</td></tr>`;
+    saveMail = shell(`
+<h1 style="font-size:24px;margin:0 0 12px">Your two are saved${first ? `, ${esc(first)}` : ""}.</h1>
+<p style="margin:0 0 18px">Here they are, with your price and everything that comes with them, so you can come back whenever you're ready${build ? `. You were customizing the ${esc(build)}` : ""}.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr>${tubCell(pk[0], "Our pick for you")}${pk[1] ? tubCell(pk[1], "If you want more") : ""}</tr></table>
+<p style="margin:0 0 22px"><a href="${back}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Back to your two</a></p>
+<p style="margin:0 0 12px;font-weight:700;font-size:17px">Everything that's saved for you</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 8px">
+${li("Today's package, kept for you", "It's the season of giving back: every available upgrade for your model, steps, a cover lifter and delivery are included. When you're ready, that package is still yours. Delivery timing depends on stock at the time.")}
+${li("A free delivery assessment", `Send us a few photos of where it's going and the way in, which means we can tell you which hot tub fits and how we'll get it there, so there are no surprises. <a href="${SITE}/assess/?t=${assess}" style="color:#347c6e;font-weight:700">Send my photos</a>`)}
+${li("A heads-up on stock", "Hot tubs are shared by every AquaSolus dealer in North America. If the one you're looking at starts running low, we'll let you know.")}
+${li("Easy to share", "Forward this email to whoever you'd be soaking with, so you can decide together.")}
+${li("The 5-minute presentation", `What makes a great hot tub, and how ours give back to your Zen. <a href="${SITE}/how-we-deliver-zen/" style="color:#347c6e;font-weight:700">Watch it when you have a quiet moment</a>`)}
+${coupon ? li("And $500 off, on top", "Your own AquaZen coupon for any Series Two or Series Three hot tub. It never expires.") : ""}
+</table>
+${coupon ? couponHtml(coupon) : ""}
+<p style="margin:0 0 14px">Here's what I believe: a hot tub should be a place of peace at home, the part of the day where the phones stay inside and you actually breathe and talk. My job is to help you find yours, whenever the time is right.</p>
+<p style="margin:0 0 24px">Questions? Reply to this email, or call or text me at <a href="tel:+12363044424" style="color:#347c6e">${PHONE}</a>.</p>
+<p style="margin:0">Talk soon,<br><strong>Shaun McAvoy</strong><br>AquaZen, Burnaby, BC</p>`);
+  }
+
   const byNoah = !!coupon && String(b.readable?.["Registered by"] ?? "").startsWith("Noah");
   const noahMail = shell(`
 <h1 style="font-size:24px;margin:0 0 16px">Here's your $500 coupon${first ? `, ${esc(first)}` : ""}.</h1>
@@ -246,10 +292,12 @@ ${pk.length ? `<p style="margin:0 0 18px"><a href="${SITE}/your-hot-tub/?m=${pk.
 <p style="margin:14px 0 0;font-size:12px;color:#6e6e73">Noah is an AI. A person on our team reads every reply.</p>`);
   await Promise.all([
     sendEmail(key, { from: NOAH_FROM, to, reply_to: emailOk ? email : NOAH_REPLY_TO, subject: `New lead: ${name}${city ? `, ${city}` : ""} · ${wants}${pk.length ? ` · ${TUBS[pk[0]][0]}` : ""}`, html: staff }),
-    emailOk ? (byNoah
+    emailOk ? (saveMail
+      ? sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: `Your two hot tubs are saved${first ? `, ${first}` : ""}`, html: saveMail })
+      : byNoah
       ? sendEmail(key, { from: NOAH_FROM, to: [email], reply_to: NOAH_REPLY_TO, subject: "Your $500 coupon is registered. Here's your Zen code.", html: noahMail })
       : sendEmail(key, { from: FROM, to: [email], reply_to: REPLY_TO, subject: coupon ? "Thanks for finding your Zen. Your $500 coupon is inside." : "Thanks for finding your Zen with AquaZen", html: customer })) : Promise.resolve(),
   ]);
 
-  return json({ ok: true, coupon: coupon || undefined });
+  return json({ ok: true, coupon: coupon || undefined, assess: assess || undefined });
 });

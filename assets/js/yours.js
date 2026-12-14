@@ -529,33 +529,67 @@
       '<span class="fzc-thanks">' + cpThanks() + ' On top of the season of giving back, and it never expires.</span></div>' +
       '<div class="fzc-stub"><span class="fzc-eye">' + (code ? 'Your code' : 'Code') + '</span><b>' + (code ? esc(code) : 'ZEN-•••-500') + '</b></div></div>';
   }
+  // ---------- Save my two (Dec 14, 2026, Shaun): give far more than we ask, and never hold back the hot tubs or the price.
+  // Under their two hot tubs (so it adds to them instead of getting in the way): for a first name and email they get
+  // their two emailed with prices, today's package kept, a free delivery assessment, a stock heads-up, the presentation
+  // and the $500 coupon. Everything is offered to everyone; only the headline rotates (sticky per browser), so we learn
+  // which value people care about most. ----------
+  var SAVE_HEADS = {
+    package: { h: 'Not ready today? Save your two, and today’s package with them.', p: 'Take your time. Everything below is saved for you, by email, for whenever you’re ready.' },
+    assess: { h: 'Save your two, with a free delivery assessment.', p: 'Send a few photos of your spot and we’ll tell you which one fits and how we’ll get it there.' },
+    all: { h: 'Save your two. We’ll send you everything that comes with them.', p: 'One email with your two, your price and all of this, so you can come back whenever you’re ready.' }
+  };
+  var saveV = (function () {
+    try { var v = localStorage.getItem('az-save-v'); if (SAVE_HEADS[v]) return v; v = Object.keys(SAVE_HEADS)[Math.floor(Math.random() * 3)]; localStorage.setItem('az-save-v', v); return v; } catch (e) { return 'all'; }
+  })();
+  function saveList() {
+    var two = picks.length > 1 ? 'your two' : 'your hot tub';
+    var items = [
+      ['Your ' + (picks.length > 1 ? 'two' : 'hot tub') + ', saved and emailed', 'Photos, side by side, your price and everything included, with a link straight back. No account, no password.'],
+      ['Today’s package, kept for you', 'Every available upgrade, steps, a cover lifter and delivery, honoured when you’re ready. Delivery timing depends on stock at the time.'],
+      ['A free delivery assessment', 'Send photos of your spot and the way in, which means we can tell you which one fits and how we’ll get it there. No surprises.'],
+      ['A heads-up on stock', 'These are shared by every AquaSolus dealer in North America. If ' + two + ' start running low, we’ll let you know.'],
+      ['Easy to share', 'It’s all in one email, so you can decide together with whoever you’d be soaking with.'],
+      ['The 5-minute presentation', 'What makes a great hot tub, for when you have a quiet moment.'],
+      ['$500 off, on top', 'Your own AquaZen coupon for any Series Two or Series Three hot tub. It never expires.']
+    ];
+    return '<ul class="yh-sv-list">' + items.map(function (x) { return '<li><b>' + x[0] + '</b><span>' + x[1] + '</span></li>'; }).join('') + '</ul>';
+  }
   function cpBox() {
     var sec = $('#yhCp'), box = $('#yhCpIn'); if (!sec || !box) return;
     sec.hidden = false;
+    var hl = $('#yhSaveLink');
     if (M.coupon) {
-      box.innerHTML = '<div class="yh-cp done">' + cpArt(M.coupon) + '<div class="yh-cp-r"><h2>It’s yours' + (first ? ', ' + esc(first) : '') + '.</h2>' +
-        '<p>Your hot tubs are saved and your $500 coupon is registered to you. It’s applied when you customize either one below, and the link in your email brings you straight back.</p>' +
-        '<a class="link" href="#yhTwo" data-cp-go>See your hot tubs</a></div></div>';
-    } else {
-      box.innerHTML = '<div class="yh-cp">' + cpArt('') + '<form class="yh-cp-r" novalidate><p class="yh-cp-tag"><span>$500 off</span> AquaZen coupon \u00b7 Series Two or Three \u00b7 never expires</p><h2>Save your hot tubs and get $500 off.</h2>' +
-        '<p>We’ll save ' + (picks.length > 1 ? 'your two' : 'your hot tub') + ' to your AquaZen profile, email you a link straight back to them, and register your $500 coupon.</p>' +
-        '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +
-        '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
-        '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone" aria-label="Phone"></div>' +
-        '<button class="pill" type="submit">Save my hot tubs and get $500 off</button><p class="yh-cp-err" role="alert"></p>' +
-        '<a class="link yh-cp-skip" href="#yhTwo" data-cp-go>Or see your hot tubs first</a></form></div>';
-      var f = $('.yh-cp form');
-      f.addEventListener('submit', function (e) { e.preventDefault(); cpSend(f); });
+      if (hl) hl.hidden = true;
+      box.innerHTML = '<div class="yh-sv done"><div class="yh-sv-l"><p class="yh-sv-eye">Saved</p><h2>It’s in your inbox' + (first ? ', ' + esc(first) : '') + '.</h2>' +
+        '<p>Your two, your price and today’s package are saved, and your $500 coupon is applied when you customize either one below.</p>' +
+        (M.assess ? '<p><a class="pill" href="/assess/?t=' + encodeURIComponent(M.assess) + '" data-assess>Send photos for my free delivery assessment</a></p>' : '') +
+        '<p class="yh-sv-small">Take your time. When you’re ready, the link in your email brings you straight back.</p></div>' +
+        '<div class="yh-sv-r">' + cpArt(M.coupon) + '</div></div>';
+      var ab = $('[data-assess]'); if (ab) ab.addEventListener('click', function () { try { if (window.fbq) fbq('trackCustom', 'AssessOpened'); } catch (e) {} });
+      return;
     }
-    Array.prototype.forEach.call(document.querySelectorAll('[data-cp-go]'), function (a) {
-      a.addEventListener('click', function (e) { e.preventDefault(); $('.yh-pick').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-    });
+    if (hl) { hl.hidden = false; hl.onclick = function (e) { e.preventDefault(); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); try { if (window.fbq) fbq('trackCustom', 'SaveLinkTapped', { v: saveV }); } catch (er) {} }; }
+    var H = SAVE_HEADS[saveV];
+    box.innerHTML = '<div class="yh-sv"><div class="yh-sv-l"><p class="yh-sv-eye">Save my two</p><h2>' + H.h + '</h2><p>' + H.p + '</p>' + saveList() + '</div>' +
+      '<form class="yh-sv-r" novalidate><p class="yh-sv-for">All of this, for your first name and email.</p>' +
+      '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +
+      '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
+      '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone (optional)" aria-label="Phone, optional"></div>' +
+      '<button class="pill" type="submit">Save my two</button><p class="yh-cp-err" role="alert"></p>' +
+      '<p class="yh-sv-small">One email from Shaun with everything above. We only write again if your stock runs low or you ask us to.</p></form></div>';
+    var f = $('.yh-sv form');
+    f.addEventListener('submit', function (e) { e.preventDefault(); cpSend(f); });
+    try {
+      var seen = false, io = new IntersectionObserver(function (es) { if (!seen && es.some(function (x) { return x.isIntersecting; })) { seen = true; io.disconnect(); if (window.fbq) fbq('trackCustom', 'SaveShown', { v: saveV }); } }, { threshold: 0.4 });
+      io.observe(sec);
+    } catch (e) {}
   }
   function cpSend(f) {
     var fn = f.first.value.trim(), em = f.email.value.trim(), ph = f.phone.value.trim(), er = $('.yh-cp-err'), btn = f.querySelector('button');
     er.textContent = '';
-    if (!fn) return (er.textContent = 'Add your first name so the coupon is registered to you.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = 'Add your email so we can send you your code.');
+    if (!fn) return (er.textContent = 'Add your first name, so we know who it’s for.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = 'Add your email, so we can send you your two.');
     if (ph && ph.replace(/\D/g, '').length < 10) return (er.textContent = 'Add your phone number with the area code, or leave it blank.');
     btn.disabled = true; btn.textContent = 'Saving…';
     var a = JSON.parse(JSON.stringify(M.answers || {}));
@@ -563,22 +597,23 @@
     if (chosen) a.build_model = T[chosen].name;
     if (colour) a.build_colour = colour;
     a.picks = picks.slice(0, 2);
+    a.save_v = saveV;
     if ((M.looked || []).length) a.also_looked = M.looked.slice(0, 6);
     var rd = JSON.parse(JSON.stringify(M.readable || {}));
     if (chosen) rd['Customizing'] = T[chosen].name + (colour ? ' in ' + colour : '');
     if ((M.looked || []).length) rd['Also looked at'] = M.looked.join(', ');
-    rd['Registered by'] = 'The coupon box on Your hot tub (Save my hot tubs)' + (ph ? ', wants a call' : '');
+    rd['Registered by'] = 'Save my two on Your hot tub (headline: ' + saveV + ')' + (ph ? ', left a phone number' : '');
     fetch(LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       first_name: fn.split(/\s+/)[0].slice(0, 60), last_name: fn.split(/\s+/).slice(1).join(' ').slice(0, 60), email: em.slice(0, 160), phone: ph.slice(0, 40),
       email_ok: true, answers: a, readable: rd, picks: picks.slice(0, 2), recommendation: String(M.recommendation || '').slice(0, 500), meet: '', visit: '' }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.coupon) throw new Error(j.error || 'failed'); return j; }); })
       .then(function (j) {
-        M.coupon = j.coupon; M.first = fn.split(/\s+/)[0]; first = M.first; save();
-        try { if (window.fbq) fbq('track', 'Lead', { content_name: 'Coupon box' }); } catch (e) {}
+        M.coupon = j.coupon; M.assess = j.assess || ''; M.first = fn.split(/\s+/)[0]; first = M.first; save();
+        try { if (window.fbq) fbq('track', 'Lead', { content_name: 'Save my two', v: saveV }); } catch (e) {}
         cpBox(); build(); tell();
-        try { if (window.AZNoah && window.AZNoah.back) window.AZNoah.back('You got your $500 coupon, ' + first + ', perfect! It’s on its way to your inbox.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
+        try { if (window.AZNoah && window.AZNoah.back) window.AZNoah.back('Your two are saved, ' + first + '. Everything’s on its way to your inbox, including your $500 coupon.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
       })
-      .catch(function (e) { btn.disabled = false; btn.textContent = 'Save my hot tubs and get $500 off'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + 'It didn’t go through. Try again, or call or text 236-304-4424.'; });
+      .catch(function (e) { btn.disabled = false; btn.textContent = 'Save my two'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + 'It didn’t go through. Try again, or call or text 236-304-4424.'; });
   }
 
   hero(); cpBox(); two(); build(); noah();

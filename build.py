@@ -829,7 +829,7 @@ STORE = {
     "areaServed": [{"@type": "City", "name": c} for c in DELIVERY_AREA],
     "knowsAbout": ["hot tubs", "swim spas", "hot tub water care", "hot tub installation in BC"],
 }
-APP_DIRS = ("login", "staff", "sign", "portal", "review", "unsubscribe")
+APP_DIRS = ("login", "staff", "sign", "portal", "review", "unsubscribe", "assess")
 
 
 def build_faq():
@@ -1070,9 +1070,10 @@ def build_yours():
 <h1 class="display" id="yhTitle">Your hot tub.</h1>
 <p class="lede" id="yhLede">Two hot tubs picked from your answers. Choose the one you see in your backyard, then build it.</p>
 <div id="yhCoupon"></div>
+<a class="link yh-save-link" id="yhSaveLink" href="#yhCp" hidden>Not ready today? Save your two for later</a>
 </div></section>
-<section class="yh-cp-sec" id="yhCp" hidden><div class="wrap" id="yhCpIn"></div></section>
 <section class="yh-pick"><div class="wrap"><div class="yh-pair" id="yhPair" hidden></div><div class="yh-two" id="yhTwo"></div><div id="yhDiff"></div></div></section>
+<section class="yh-cp-sec" id="yhCp" hidden><div class="wrap" id="yhCpIn"></div></section>
 <section class="yh-build" id="build" hidden><div class="wrap" id="yhBuild"></div></section>
 <section class="yh-none" id="yhNone" hidden><div class="wrap center">
 <h1 class="display">Let&rsquo;s find yours first.</h1>
@@ -1086,6 +1087,24 @@ def build_yours():
     foot = re.sub(r'<section class="find find-sm".*?</section>\n', "", foot, count=1, flags=re.S)
     page += foot
     write("your-hot-tub/index.html", page)
+
+def build_assess():
+    """Free delivery assessment (Save my two, Dec 14, 2026): a lead opens /assess/?t=<token> from their
+    "Your two hot tubs are saved" email and sends photos of their spot and the way in. No account needed."""
+    page = head("Your free delivery assessment | AquaZen", "Send us photos of your spot and the way in, and we'll tell you which hot tub fits and how we'll get it there.")
+    page += """<main class="as">
+<section class="as-hero"><div class="wrap center">
+<img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
+<h1 class="display" id="asTitle">Your free delivery assessment.</h1>
+<p class="lede">A few photos of where it's going and the way in, which means we can tell you which hot tub fits and exactly how we'll get it there. No surprises on delivery day.</p>
+</div></section>
+<section class="as-body"><div class="wrap" id="asBox"><p class="center muted">Loading&hellip;</p></div></section>
+<script src="/assets/js/assess.js" defer></script>
+"""
+    foot = FOOT.format(fz="/find-your-zen/")
+    foot = re.sub(r'<section class="find find-sm".*?</section>\n', "", foot, count=1, flags=re.S)
+    page += foot
+    write("assess/index.html", page)
 
 def build_zen():
     """/zen/ (Dec 6, 2026, Shaun): the ad landing page. It picks up the video's message (your phone can have the night off,
@@ -1232,6 +1251,7 @@ if __name__ == "__main__":
     build_story()
     build_mini()  # Mini pools are off the website for now (Dec 10, 2026): this writes a redirect home
     build_yours()
+    build_assess()
     build_zen()
     build_app()
     build_tubspecs()

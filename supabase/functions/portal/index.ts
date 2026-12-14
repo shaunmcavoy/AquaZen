@@ -2473,7 +2473,10 @@ async function funnelSection(section: (t: string) => string, day?: string, dayWo
   // /zen/ landing page visits are their own rows (src zl-...): count them separately so they don't pad "Opened it".
   // deno-lint-ignore no-explicit-any
   const isLp = (r: any) => String(r.src ?? "").startsWith("zl-");
-  const lp = all.filter(isLp), rows = all.filter((r) => !isLp(r));
+  // The Find your Zen page (src fz-..., Dec 14, 2026) has its own table too: fz_step is the question number reached, 9 = saw their hot tubs.
+  // deno-lint-ignore no-explicit-any
+  const isFz = (r: any) => String(r.src ?? "").startsWith("fz-");
+  const lp = all.filter(isLp), fzp = all.filter(isFz), rows = all.filter((r) => !isLp(r) && !isFz(r));
   let lph = "";
   if (lp.length) {
     // deno-lint-ignore no-explicit-any
@@ -2484,6 +2487,30 @@ async function funnelSection(section: (t: string) => string, day?: string, dayWo
 <tr style="color:#6e6e73;font-size:12px;text-transform:uppercase;letter-spacing:.05em"><td style="padding:6px 0">Step</td><td align="right">${dayWord === "today" ? "Today" : "Yesterday"}</td><td align="right" style="padding-left:14px">7 days</td></tr>` +
       [["Landed on it", lt.length, lp.length], ["Started the questions", q(lt, 1), q(lp, 1)], ["Saw their hot tubs", q(lt, 6), q(lp, 6)], ["Pressed play on the presentation", pl(lt), pl(lp)]]
         .map(([n, a, b]) => `<tr style="border-top:1px solid #e8e8ed"><td style="padding:6px 0">${n}</td><td align="right">${a}</td><td align="right" style="padding-left:14px">${b}</td></tr>`).join("") + `</table>`;
+  }
+  if (fzp.length) {
+    // deno-lint-ignore no-explicit-any
+    const ft = fzp.filter((r: any) => r.day === today);
+    // deno-lint-ignore no-explicit-any
+    const q = (l: any[], n: number) => l.filter((r) => (r.fz_step ?? 0) >= n).length;
+    // Save my two: leads saved on Your hot tub, by the headline they saw.
+    const since = new Date(from + "T00:00:00-08:00").toISOString();
+    const { data: sv } = await admin().from("leads").select("created_at, answers").gte("created_at", since);
+    // deno-lint-ignore no-explicit-any
+    const saves = (sv ?? []).filter((l: any) => l.answers?.save_v);
+    // deno-lint-ignore no-explicit-any
+    const sToday = saves.filter((l: any) => new Date(l.created_at).toLocaleDateString("en-CA", { timeZone: "America/Vancouver" }) === today);
+    lph += section("The Find your Zen page") + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;border-collapse:collapse">
+<tr style="color:#6e6e73;font-size:12px;text-transform:uppercase;letter-spacing:.05em"><td style="padding:6px 0">Step</td><td align="right">${dayWord === "today" ? "Today" : "Yesterday"}</td><td align="right" style="padding-left:14px">7 days</td></tr>` +
+      [["Landed on it", ft.length, fzp.length], ["Answered a question", q(ft, 2), q(fzp, 2)], ["Saw their hot tubs", q(ft, 9), q(fzp, 9)], ["Saved their two (a lead)", sToday.length, saves.length]]
+        .map(([n, a, b]) => `<tr style="border-top:1px solid #e8e8ed"><td style="padding:6px 0">${n}</td><td align="right">${a}</td><td align="right" style="padding-left:14px">${b}</td></tr>`).join("") + `</table>`;
+    if (saves.length) {
+      const HEAD: Record<string, string> = { package: "Keep today's package", assess: "Free delivery assessment", all: "Everything that comes with them" };
+      const by: Record<string, number> = {};
+      // deno-lint-ignore no-explicit-any
+      saves.forEach((l: any) => { by[l.answers.save_v] = (by[l.answers.save_v] ?? 0) + 1; });
+      lph += `<p style="margin:8px 0 0;font-size:15px">Saves by headline this week: ${Object.entries(by).map(([k, n]) => `<b>${escapeHtml(HEAD[k] ?? k)}</b> ${n}`).join(", ")}.</p>`;
+    }
   }
   if (!rows.length) return lph + section("The presentation") + `<p style="margin:0;color:#6e6e73">No one has opened the presentation yet this week.</p>`;
   const STEPS = ["Opened it", "Your Zen", "Peace of mind", "Massage", "Clear water", "Warm every night", "Why AquaZen", "Reached Find my hot tub"];
@@ -3230,6 +3257,56 @@ ${now.access_customer_notes ? `<p style="white-space:pre-line"><b>Their notes:</
     } catch (e) { console.error("ready send", e); }
   }
   return jsonAuth(req, { ok: true, sent: b.send === true, access: await accessOf(now), needed: ACCESS_NEEDED });
+}
+
+// ---- Free delivery assessment (Save my two, Dec 14, 2026) ----
+// A lead (no account) opens /assess/?t=<customers.assess_token> from their "Your two hot tubs are saved" email and adds
+// access photos to their own customer record, the same slots as Get ready for delivery. Send tells the leads team.
+// GET ?t= -> {first, photos, needed, sent_at, notes}; POST {t, photos?: [dataUrl], slot?, remove?: [path], notes?, send?}
+async function route_assess(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  const db = admin();
+  const fields = "id, name, email, cell, city_pc, coupon, access_photo_paths, access_customer_notes, access_sent_at";
+  const load = async (t: string) => {
+    if (!/^[0-9a-f-]{36}$/.test(t)) return null;
+    const { data } = await db.from("customers").select(fields).eq("assess_token", t).maybeSingle();
+    return data;
+  };
+  const bad = () => json(req, { error: "This link isn't valid. Call or text Shaun at 236-304-4424." }, 404);
+  const out = async (c: any) => ({ first: firstNameOf(c.name ?? ""), photos: (await accessItems(c.access_photo_paths ?? [])).map((x) => ({ path: x.path, url: x.url, slot: x.slot })), needed: ACCESS_NEEDED, notes: c.access_customer_notes ?? "", sent_at: c.access_sent_at ?? null });
+  if (req.method === "GET") {
+    const c = await load(new URL(req.url).searchParams.get("t") ?? "");
+    return c ? json(req, await out(c)) : bad();
+  }
+  const b = await req.json().catch(() => ({}));
+  // deno-lint-ignore no-explicit-any
+  const c: any = await load(String(b.t ?? ""));
+  if (!c) return bad();
+  const patch: Record<string, unknown> = {};
+  if (b.notes !== undefined) patch.access_customer_notes = String(b.notes ?? "").trim().slice(0, 3000) || null;
+  const saved = await saveAccessPhotos(c, b);
+  if (saved.error) return json(req, { error: saved.error }, saved.code ?? 400);
+  if (saved.changed) patch.access_photo_paths = saved.paths;
+  if (b.send === true) patch.access_sent_at = new Date().toISOString();
+  if (Object.keys(patch).length) {
+    const { error } = await db.from("customers").update(patch).eq("id", c.id);
+    if (error) return json(req, { error: "Couldn't save that. Please try again." }, 500);
+  }
+  const now = { ...c, ...patch };
+  if (b.send === true) {
+    try {
+      const to = await leadsTo();
+      const n = (now.access_photo_paths ?? []).length;
+      await sendEmail({
+        from: NOAH_FROM, to, reply_to: c.email || REPLY_TO, subject: `${c.name} sent photos for a free delivery assessment`,
+        html: emailShell({ team: true, preheader: "Photos of their spot and the way in, from Save my two.", body:
+          `<p><b>${escapeHtml(c.name)}</b>${c.city_pc ? ` in ${escapeHtml(c.city_pc)}` : ""} saved their two hot tubs and sent <b>${n}</b> photo${n === 1 ? "" : "s"} of their spot and the way in for a free delivery assessment.</p>
+${now.access_customer_notes ? `<p style="white-space:pre-line"><b>Their notes:</b> ${escapeHtml(now.access_customer_notes)}</p>` : ""}
+<p>Look them over, then call${c.cell ? ` (${escapeHtml(c.cell)})` : ""} or email them which hot tub fits and how we'd get it there. It's a warm lead: they've done the work.</p>${button(`${SITE_URL}/staff/#cust-${c.id}`, "Open the customer")}` }),
+      });
+    } catch (e) { console.error("assess send", e); }
+  }
+  return json(req, { ok: true, sent: b.send === true, ...(await out(now)) });
 }
 
 // ---- Documents room uploads (Dec 10, 2026, Shaun) ----
@@ -4604,7 +4681,7 @@ Also: short on time means efficient, not pushy. Never ask for the sale before st
     t.handed_off_at ? "The team already has their details and will call. Keep helping warmly, and don't ask for their details again." : "",
     start && !register ? `THEY HAVEN'T WRITTEN YET. Write your FIRST message; it pops up on their screen right as their results appear. It's your pattern interrupt, so make it about them, not about us:
 - Open with "Hi ${clip(c.first, 30) || "there"}, I'm Noah, AquaZen's Internet Manager." and a genuine thank you for taking the time.
-${c.build ? "- Their two matches are right in front of them to compare. Say which one you'd pick for them and why. They're exploring, not buying today: never assume they're ready to buy, never push them to order, and never call it 'your coupon' or say it's registered.\n- Then show them the $500 coupon as something they can have: as a thank-you for finding their Zen, there's a $500 coupon toward a Series Two or Series Three hot tub waiting for them, on top of the season of giving back, and it never expires, so it's there whenever they're ready. It's waiting for them in the coupon box at the top of this page (first name, email and phone), or they can just give you those here and you'll register it and email it straight to them." : `- Be honest about what happens next: Shaun will call them${c.best_time ? ` (${clip(c.best_time, 30).toLowerCase()})` : ""} to talk it through or set up their in-home consultation (whichever they chose), so nothing is a surprise.`}
+${c.build ? "- Their two matches are right in front of them to compare. Say which one you'd pick for them and why. They're exploring, not buying today: never assume they're ready to buy, never push them to order, and never call it 'your coupon' or say it's registered.\n- Then show them the $500 coupon as something they can have: as a thank-you for finding their Zen, there's a $500 coupon toward a Series Two or Series Three hot tub waiting for them, on top of the season of giving back, and it never expires, so it's there whenever they're ready. It comes with 'Save my two', the card right under their two hot tubs (first name and email, phone optional): we email them their two with prices, keep today's package for when they're ready, give them a free delivery assessment from photos of their spot, a heads-up if stock runs low, and the coupon. Or they can just give you their first name and email here and you'll register it and email it straight to them." : `- Be honest about what happens next: Shaun will call them${c.best_time ? ` (${clip(c.best_time, 30).toLowerCase()})` : ""} to talk it through or set up their in-home consultation (whichever they chose), so nothing is a surprise.`}
 - Reflect one or two things they told you in the form, in their own words (who soaks, what they want most, the space), and say in one line why their best fit, the first of the two, suits exactly that. Mention the second only briefly, as the step up.
 - End with one question on its own line, after a blank line${c.build ? (c.coupon ? ": on this page, which one they're leaning towards (they already have their $500 coupon, so don't offer it again; just say it's applied to either one)" : ": on this page, whether they'd like you to register their $500 coupon so you can email it to them (first name, email and phone)") : " that invites them to talk (which one caught their eye, or whether that sounds like them)"}.
 Keep it to about four short sentences plus the question. No prices unless they ask. Set stage to "product" and handoff to false.` : "",
@@ -4982,7 +5059,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-conv-ad": route_meta_conv_ad, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-conv-ad": route_meta_conv_ad, "assess": route_assess, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "drip": route_drip, "drip-unsub": route_drip_unsub, "drip-emails": route_drip_emails, "drip-test": route_drip_test, "invite-accept": route_invite_accept, "password-set": route_password_set, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,

@@ -183,9 +183,9 @@
 
   // On the presentation: tell Shaun's numbers how far into Find your Zen they got
   // (the screen number they reached: 1 = tapped Find mine and saw question 1, 2 = question 2, ...).
-  var fzBest = 0;
+  var fzBest = 0, pageTrack = false;
   window.AZfzStep = function (n, force) {
-    if (!embedded || (n <= fzBest && !force)) return;
+    if ((!embedded && !pageTrack) || (n <= fzBest && !force)) return;
     fzBest = Math.max(fzBest, n);
     try {
       var vid = localStorage.getItem('azVid');
@@ -629,7 +629,8 @@
     var m = { answers: a, readable: readable, picks: pk ? [pk.fit, pk.up] : [], recommendation: recommend(a), at: Date.now() };
     try { var old = JSON.parse(localStorage.getItem('az-match') || '{}'); if (old.coupon) { m.coupon = old.coupon; m.first = old.first; } localStorage.setItem('az-match', JSON.stringify(m)); } catch (e) {}
     try { if (window.fbq) fbq('trackCustom', 'SawMatches'); } catch (e) {}
-    if (window.AZfzStep) window.AZfzStep(6, true);
+    // 6 = saw their hot tubs on the presentation and /zen/; 9 on the Find your Zen page (its question numbers run higher).
+    if (window.AZfzStep) window.AZfzStep(embedded ? 6 : 9, true);
     next.disabled = true; next.textContent = 'One moment…';
     setTimeout(function () { location.href = '/your-hot-tub/' + (cameFrom ? '?from=' + cameFrom : ''); }, 250);
   }
@@ -704,6 +705,12 @@
       fetch('https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/track_visit', { method: 'POST', keepalive: true,
         headers: { apikey: 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz', 'Content-Type': 'application/json' },
         body: JSON.stringify({ p_vid: fv, p_src: 'fzpage', p_page: '/find-your-zen/' + (cameFrom ? cameFrom.slice(0, 40) + '/' : ''), p_seconds: 0 }) }).catch(function () {});
+      // The Find your Zen page's own funnel (Save my two, Dec 14, 2026): a pres_runs row with src fz-<from>, then every
+      // question they reach (fz_step = the question number, 9 = saw their hot tubs) and their answers, anonymously.
+      fetch('https://zfqzajshbjfmflbttabq.supabase.co/rest/v1/rpc/track_pres', { method: 'POST', keepalive: true,
+        headers: { apikey: 'sb_publishable_Eao54p2Rys-aF9nmwptL1Q_w8vkQsLz', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_vid: fv, p_src: ('fz-' + (cameFrom || 'direct')).slice(0, 30), p_furthest: 0, p_chapter: 'finder' }) })
+        .then(function () { pageTrack = true; fzOpened = true; window.AZfzStep(idx + 1); }).catch(function () {});
     } catch (e) {}
   }
   // Landing page: count the visit (src zl-<from>) so it can be compared with the presentation,
