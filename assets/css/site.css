@@ -1603,3 +1603,22 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .yh-ok-p{color:#48484a;font-size:14px;line-height:1.4;margin:0 0 10px}
 .yh-ok label{display:flex;gap:10px;align-items:flex-start;color:#1d1d1f;font-size:14px;line-height:1.4;cursor:pointer}
 .yh-ok input{width:22px;height:22px;flex:0 0 22px;margin:1px 0 0;accent-color:#2f8277}
+/* Your hot tub price bar (Dec 14, 2026) */
+.yh-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;padding:10px max(14px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px));background:rgba(18,18,20,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid #2c2c2e;transition:transform .3s ease}
+.yh-bar.away{transform:translateY(110%)}
+.yh-bar[hidden]{display:none}
+.yh-bar-in{max-width:980px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.yh-bar-l b{display:block;color:#f5f5f7;font-size:15px}
+.yh-bar-l b small{color:#a1a1a6;font-weight:600;font-size:13px}
+.yh-bar-l span{color:#f5f5f7;font-size:20px;font-weight:800;letter-spacing:-.01em}
+.yh-bar-l em{font-style:normal;font-size:13px;font-weight:700;color:#6fd3a8;margin-left:6px}
+.yh-bar .pill{border:0;cursor:pointer;background:linear-gradient(90deg,#f28a17,#d33b35);color:#fff;font-weight:800;font-size:16px;padding:13px 20px;white-space:nowrap}
+body.has-yhbar{padding-bottom:84px}
+body.has-yhbar .noahw{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+@media (max-width:420px){.yh-bar-l span{font-size:18px}.yh-bar-l em{display:block;margin:0}.yh-bar .pill{padding:12px 16px;font-size:15px}}
+/* Romance and delivery line before the order step */
+.yh-rom{margin:22px 0 4px;padding:26px 24px;border-radius:22px;background:linear-gradient(160deg,#1c1530,#2a1a1a 60%,#3a2412);color:#f5f5f7}
+.yh-rom-t{font-size:22px;line-height:1.35;font-weight:700;margin:8px 0 10px;letter-spacing:-.01em}
+.yh-rom-s{color:#f2c230;font-weight:700;margin:0}
+.yh-eta{background:#0f2a24;border:1px solid #2f8277;border-radius:14px;padding:12px 14px;color:#e8f5f0;font-size:15px;line-height:1.45;margin:0 0 16px}
+.yh-eta span{display:block;color:#a8c9bf;font-size:13px;margin-top:4px}

@@ -337,7 +337,7 @@
   function build() {
     var sec = $('#build');
     if (!sec) return;
-    if (!chosen) { sec.hidden = true; return; }
+    if (!chosen) { sec.hidden = true; bar(); return; }
     sec.hidden = false;
     var t = T[chosen], p = priceOf(chosen), ups = P && P.upgrades[t.series] || [], inc = P ? P.included : [];
     var odd = colour === 'Odyssey' && t.photos_od && t.photos_od.length;
@@ -393,12 +393,13 @@
     // The deposit: 50% or $10,000, whichever is more (Shaun, Dec 6, 2026).
     var withTax = Math.round(total * 112) / 100, dep = Math.min(withTax, Math.max(Math.ceil(withTax * 50) / 100, 10000));
     h += '<div class="yh-step"><h3>3. Delivery</h3><p class="yh-deliv ' + (out ? 'out' : 'in') + '">' +
-      (out ? '<b>On order.</b> Series One arrives for delivery in about three months.' : '<b>In stock' + (colour ? ' in ' + esc(colour) : '') + '.</b> Delivered and set up in about 3 weeks.' + (colour && stockLine(chosen, colour) ? '<br><span class="yh-left">' + esc(stockLine(chosen, colour)) + ' as of ' + STOCK_AS_OF + '. These units are shared by every AquaSolus dealer, so they go first come, first served.</span>' : '')) +
+      (out ? '<b>On order.</b> Series One arrives for delivery in about three months. Your delivery date is confirmed by the AquaZen delivery team.' : '<b>In stock' + (colour ? ' in ' + esc(colour) : '') + '.</b> Delivered and set up in about 3 weeks. Your delivery date is confirmed by the AquaZen delivery team.' + (colour && stockLine(chosen, colour) ? '<br><span class="yh-left">' + esc(stockLine(chosen, colour)) + ' as of ' + STOCK_AS_OF + '. These units are shared by every AquaSolus dealer, so they go first come, first served.</span>' : '')) +
       '</p><p class="yh-sub">Delivery includes setting it in place and installing your cover and cover lifter where you&rsquo;d like it. A crane, if your yard needs one, is extra.</p>' +
       '<p class="yh-sub" style="margin:4px 0 10px">Any questions about this order, or want to confirm your delivery time? Shaun&rsquo;s happy to help.</p>' +
       '<div class="yh-shaun"><a class="pill" href="tel:+12363044424">Call Shaun</a><a class="pill yh-text" href="sms:+12363044424?&body=' + encodeURIComponent('Hi Shaun, I have a question about the ' + t.name + (colour ? ' in ' + colour : '') + ' I\u2019m building on the website.') + '">Text Shaun</a></div></div>';
     // Buy
-    h += '<div class="yh-step yh-buy"><h3>4. Make it yours</h3>' +
+    h += romance(t) + '<div class="yh-step yh-buy"><h3>4. Make it yours</h3>' +
+      '<p class="yh-eta">' + (out ? 'On order: delivered in about three months.' : 'In stock' + (colour ? ' in ' + esc(colour) : '') + ': delivered in about 3 weeks.') + (colour && !out && STOCK[chosen] && STOCK[chosen][colour] != null && STOCK[chosen][colour] <= 9 ? ' <b>' + esc(stockLine(chosen, colour)) + '.</b>' : '') + ' <span>Delivery dates are confirmed by the AquaZen delivery team.</span></p>' +
       '<div class="yh-pay" role="radiogroup" aria-label="How would you like to pay?">' +
       '<label class="yh-opt' + (pay === 'full' ? ' on' : '') + '"><input type="radio" name="pay" value="full"' + (pay === 'full' ? ' checked' : '') + '><b>Pay in full</b><span>' + money(withTax) + ' today, and nothing left on delivery day.</span></label>' +
       '<label class="yh-opt' + (pay === 'deposit' ? ' on' : '') + '"><input type="radio" name="pay" value="deposit"' + (pay === 'deposit' ? ' checked' : '') + '><b>Deposit</b><span>' + money(dep) + ' today, the rest (' + money(withTax - dep) + ') two weeks before delivery.</span></label></div>' +
@@ -413,6 +414,7 @@
       '<p class="yh-sub">Next you&rsquo;ll read and sign your agreement online, then pay securely by card. Rather talk first? <button type="button" class="link-btn yh-noah">Ask Noah</button> or call <a href="tel:+12363044424">236-304-4424</a>.</p></div>';
     $('#yhBuild').innerHTML = h;
     wire();
+    bar();
   }
   // ---------- Save it, or learn about it (Dec 14, 2026, Shaun): no profile yet, the button saves their hot tub to a new
   // AquaZen profile (and the $500 coupon comes off right here); with a profile, it sends them to the 5-minute
@@ -442,6 +444,51 @@
     wireForm(d.querySelector('form'), close);
     d.querySelector('input').focus();
     track('SaveModalOpened', { model: chosen ? T[chosen].name : '' });
+  }
+
+  // ---------- Romance the purchase (Dec 14, 2026, Shaun): right before they order, trade an old habit for a better one,
+  // in their own answers. Date night, a few laughs, phones inside. ----------
+  function romance(t) {
+    var n = 'the ' + t.name, line;
+    if (A.people === '3-4') line = 'Trade screen time for family time. Everyone in ' + n + ', the kids laughing, the day’s stories finally coming out. Every night.';
+    else if (A.people === '5+') line = 'Trade nights out for nights in. Friends over, ' + n + ' warm and glowing, laughs that go late, and nobody has to call a cab.';
+    else line = 'Trade another night on the couch for date night in ' + n + '. Phones inside, something warm to drink, a few good laughs under the stars. Every night, no reservation needed.';
+    return '<div class="yh-rom"><p class="yh-k">Picture your first evening</p><p class="yh-rom-t">' + esc(line) + '</p><p class="yh-rom-s">That’s Zen Time. It starts the day your ' + esc(t.name) + ' arrives.</p></div>';
+  }
+  // Their price for a hot tub, the same sums as the cart: the chosen one with their ticks, the others with everything included.
+  function totalsFor(k) {
+    var p = priceOf(k); if (!p || !P) return null;
+    var it = k === chosen ? items() : { up: {}, add: {} };
+    var ups = P.upgrades[T[k].series] || [], inc = P.included || [], ex = P.extras || [];
+    var up = 0, incT = 0, exT = 0;
+    ups.forEach(function (u) { if (it.up[u.name] !== false) up += u.price; });
+    inc.forEach(function (a) { if (a.kind === 'delivery' || it.add[a.id] !== false) incT += a.price; });
+    ex.forEach(function (a) { if (it.add[a.id] === true) exT += a.price; });
+    var coupon = M.coupon && /^ZEN-[A-Z0-9]+-500$/.test(M.coupon) && !isSeries1(k) ? 500 : 0;
+    var total = p.price - coupon + exT, value = p.msrp + up + incT + exT;
+    return { total: total, save: value - total };
+  }
+  // ---------- The price bar (Dec 14, 2026, Shaun): always on screen, their price and savings, one tap to build it.
+  // Before they've picked: 'Build my <pick>' opens the builder. In the builder: 'Make it mine' goes to the order step.
+  // It hides while the order step is on screen, so there's never two of the same button. ----------
+  var barOnBuy = false;
+  function bar() {
+    var b = $('#yhBar');
+    if (!b) { b = document.createElement('div'); b.id = 'yhBar'; b.className = 'yh-bar'; b.setAttribute('aria-label', 'Your price'); document.body.appendChild(b); document.body.classList.add('has-yhbar');
+      b.addEventListener('click', function (e) {
+        var go = e.target.closest('[data-bar]'); if (!go) return;
+        if (go.dataset.bar === 'build') { track('BarBuild', { model: T[go.dataset.k].name }); choose(go.dataset.k, true); }
+        else { track('BarMakeItMine', { model: T[chosen].name }); var by = $('.yh-buy'); if (by) by.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      });
+      try { var io = new IntersectionObserver(function (es) { es.forEach(function (x) { barOnBuy = x.isIntersecting; }); b.classList.toggle('away', barOnBuy); }, { threshold: 0.15 });
+        var watch = function () { var by = $('.yh-buy'); if (by && by !== watch.el) { if (watch.el) io.unobserve(watch.el); watch.el = by; io.observe(by); } }; bar.watch = watch; } catch (e) {}
+    }
+    var k = chosen || picks[0], t = T[k], tt = k && totalsFor(k);
+    if (!k || !tt) { b.hidden = true; return; }
+    b.hidden = false;
+    b.innerHTML = '<div class="yh-bar-in"><div class="yh-bar-l"><b>The ' + esc(t.name) + (chosen && colour ? ' <small>' + esc(colour) + '</small>' : '') + '</b><span>' + money(tt.total) + ' <em>You save ' + money(tt.save) + '</em></span></div>' +
+      (chosen ? '<button type="button" class="pill" data-bar="buy">Make it mine</button>' : '<button type="button" class="pill" data-bar="build" data-k="' + k + '">Build my ' + esc(t.name) + '</button>') + '</div>';
+    if (bar.watch) bar.watch();
   }
 
   // ---------- Moving up or down a series (Shaun, Dec 7, 2026: offer the best of everything, never push it; and help
