@@ -204,8 +204,8 @@
   function cap(k) { return String(k || '').charAt(0).toUpperCase() + String(k || '').slice(1); }
   function shopperHtml(g) {
     var sv = g.saved || {}, picks = (sv.picks || []).slice(0, 2), cart = g.cart;
-    var h = '<article class="card shop"><p class="eyebrow teal">Your AquaZen profile</p><h2>Everything you’ve found, saved for when you’re ready</h2>' +
-      '<p class="muted">Take your time. Your answers, your hot tubs, your cart and today’s package all stay right here, on any device.</p>';
+    var h = '<article class="card shop"><p class="eyebrow teal">Your AquaZen profile</p><h2>Your hot tub, at today’s price, ready to order</h2>' +
+      '<p class="muted">Your $500 off and today’s package are locked in here with your two and your cart. Build it, then order online or with Shaun.</p>';
     if (cart && cart.slug) {
       var cp = AZ.productFor('hot_tub', cart.model);
       h += '<h3>Your cart</h3><div class="shop-cart">' + (cp ? '<img src="/assets/img/' + (cp.top || cp.img) + '.webp" alt="The ' + AZ.esc(cart.model) + '" width="160" height="160">' : '') +

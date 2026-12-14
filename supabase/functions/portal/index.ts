@@ -1085,7 +1085,7 @@ async function nudgeIfStuck(sale: any, invoiceId: string, link: string | null, a
 <p>It looks like your ${noun} of ${money(amount)} hasn't come through yet.</p>
 <p>If your card was declined, that's very common with a purchase this size. Card companies often hold a larger payment than usual to protect you from fraud. A quick call to the number on the back of your card to approve it sorts it out, and then you can pay with the same button below.</p>
 ${button(link, `Pay my ${noun}`)}
-<p style="color:${MUTED}">If you just haven't got to it yet, no worries at all. The button is ready whenever you are. Questions? Call or text me at 236-304-4424.</p><p>Shaun</p>` }),
+<p style="color:${MUTED}">If you just haven't got to it yet, it takes about a minute, and it locks in your delivery. Questions? Call or text me at 236-304-4424.</p><p>Shaun</p>` }),
     });
   } catch (e) { console.error("nudge customer", sale.number, e); }
   try {
@@ -2505,7 +2505,7 @@ async function funnelSection(section: (t: string) => string, day?: string, dayWo
       [["Landed on it", ft.length, fzp.length], ["Answered a question", q(ft, 2), q(fzp, 2)], ["Saw their hot tubs", q(ft, 9), q(fzp, 9)], ["Saved their two (a lead)", sToday.length, saves.length]]
         .map(([n, a, b]) => `<tr style="border-top:1px solid #e8e8ed"><td style="padding:6px 0">${n}</td><td align="right">${a}</td><td align="right" style="padding-left:14px">${b}</td></tr>`).join("") + `</table>`;
     if (saves.length) {
-      const HEAD: Record<string, string> = { package: "Keep today's package", assess: "Free delivery assessment", all: "Everything that comes with them" };
+      const HEAD: Record<string, string> = { coupon: "Take $500 off your hot tub", lock: "Lock in today's price and package", guide: "The right hot tub, with Shaun and Tovi", package: "Keep today's package (old)", assess: "Free delivery assessment (old)", all: "Everything that comes with them (old)", time: "Your time is valuable (old)" };
       const by: Record<string, number> = {};
       // deno-lint-ignore no-explicit-any
       saves.forEach((l: any) => { by[l.answers.save_v] = (by[l.answers.save_v] ?? 0) + 1; });

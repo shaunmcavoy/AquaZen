@@ -88,7 +88,7 @@
   function hero() {
     if (SAVE_PAGE) {
       $('#yhTitle').textContent = (first ? first + ', your' : 'Your') + (picks.length > 1 ? ' two are ready.' : ' hot tub is ready.');
-      $('#yhLede').textContent = 'Before you see them, here’s how to keep everything you find today.';
+      $('#yhLede').textContent = 'Before you see them, claim your $500 off and lock in today’s package.';
       return;
     }
     if (hasAnswers) {
@@ -425,14 +425,14 @@
         '<span>' + (watched ? 'Want to see again what makes it worth it? Five minutes, narrated.' : 'Five minutes, narrated: the pumps, the massage, the water and the heat, which means you&rsquo;ll know exactly why this one feels so good.') + '</span></div>' +
         '<a class="pill" href="/how-we-deliver-zen/?from=yh" data-pres>' + (watched ? 'Watch the 5-minute presentation again' : 'Learn about your hot tub in the 5-minute presentation') + '</a></div>';
     }
-    return '<div class="yh-pcta"><div><b>Save your ' + esc(t.name) + ' to your AquaZen profile</b>' +
-      '<span>Your cart and today&rsquo;s package are kept for when you&rsquo;re ready' + (isSeries1(chosen) ? '' : ', and $500 comes off your price right here') + '.</span></div>' +
+    return '<div class="yh-pcta"><div><b>' + (isSeries1(chosen) ? 'Lock in your ' + esc(t.name) + ' at today&rsquo;s price' : 'Take $500 off your ' + esc(t.name)) + '</b>' +
+      '<span>' + (isSeries1(chosen) ? 'Create your free profile and today&rsquo;s price and package are locked in.' : 'Create your free profile and $500 comes off this price right now. Today&rsquo;s price and package are locked in with it.') + '</span></div>' +
       '<button type="button" class="pill" data-save>Create and save your hot tub to your profile</button></div>';
   }
   function saveModal() {
     var d = document.createElement('div'); d.className = 'yh-mv yh-svm'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Save your hot tub to your profile');
-    d.innerHTML = '<div class="yh-sv yh-sv-one"><button type="button" class="yh-mv-x" aria-label="Close">&times;</button><div class="yh-sv-l"><p class="yh-sv-eye">Save to my profile</p><h2>' + esc('Save your ' + (chosen ? T[chosen].name : 'hot tub') + ' for when you’re ready.') + '</h2>' +
-      '<ul class="yh-sv-list"><li><b>Your cart and today’s package, kept</b><span>Every upgrade, steps, a cover lifter and delivery, on any device.</span></li><li><b>$500 off, applied right here</b><span>Your own AquaZen coupon, on top of the season of giving back. It never expires.</span></li><li><b>A free delivery assessment</b><span>Send photos of your spot and we’ll plan how we get it there. No surprises.</span></li></ul></div>' + formHtml() + '</div>';
+    d.innerHTML = '<div class="yh-sv yh-sv-one"><button type="button" class="yh-mv-x" aria-label="Close">&times;</button><div class="yh-sv-l"><p class="yh-sv-eye">Save to my profile</p><h2>' + esc('Take $500 off your ' + (chosen ? T[chosen].name : 'hot tub') + '.') + '</h2>' +
+      '<ul class="yh-sv-list"><li><b>$500 off, applied right now</b><span>Your own AquaZen coupon, on top of every free upgrade.</span></li><li><b>Today’s price and package, locked in</b><span>Every upgrade, steps, a cover lifter and delivery at $0, held in your profile.</span></li><li><b>First in line for stock</b><span>If yours starts selling out, you hear first.</span></li></ul></div>' + formHtml() + '</div>';
     document.body.appendChild(d); document.body.style.overflow = 'hidden';
     var close = function () { d.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', k1); };
     var k1 = function (e) { if (e.key === 'Escape') close(); };
@@ -640,23 +640,24 @@
   // email and password they get a real account: their two saved and emailed with prices, their cart, today's package
   // kept, a free delivery assessment, a stock heads-up, everything to learn about hot tubs, and the $500 coupon.
   // Only the headline rotates (sticky per browser), so we learn which value people care about most. ----------
+  // Every line moves them toward the sale (Shaun, Dec 14, 2026: never hand them a reason to wait).
   var SAVE_HEADS = {
-    time: { h: 'Your time is valuable. Save your progress for when you’re ready.', p: 'Everything you’ve found today stays in your AquaZen profile, on any device, whenever you come back.' },
-    package: { h: 'Not ready today? Keep your two, your cart and today’s package.', p: 'Take your time. Your profile holds all of it, ready whenever you are.' },
-    guide: { h: 'We have so much to give you. Start with your own AquaZen profile.', p: 'Everything you need to learn about hot tubs, and an AquaZen experience that keeps giving long after delivery day.' }
+    coupon: { h: 'Take $500 off your hot tub.', p: 'Create your free AquaZen profile and $500 comes off, on top of every upgrade we’re including this season.' },
+    lock: { h: 'Lock in today’s price and package.', p: 'Every available upgrade, steps, a cover lifter and delivery at $0, plus $500 off. It’s the season of giving back, for a limited time. Lock it into your profile now.' },
+    guide: { h: 'Get the right hot tub, at the best price, with Shaun and Tovi.', p: 'Your profile holds your two, your cart and your $500 off, and puts Shaun and Tovi in your corner from choosing to delivery day.' }
   };
   var saveV = (function () {
-    try { var v = localStorage.getItem('az-save-v2'); if (SAVE_HEADS[v]) return v; v = Object.keys(SAVE_HEADS)[Math.floor(Math.random() * 3)]; localStorage.setItem('az-save-v2', v); return v; } catch (e) { return 'time'; }
+    try { var v = localStorage.getItem('az-save-v3'); if (SAVE_HEADS[v]) return v; v = Object.keys(SAVE_HEADS)[Math.floor(Math.random() * 3)]; localStorage.setItem('az-save-v3', v); return v; } catch (e) { return 'coupon'; }
   })();
   function saveList() {
     var two = picks.length > 1 ? 'your two' : 'your hot tub';
     var items = [
-      ['Your research, saved', 'Your answers, ' + two + ', everything you compared and your cart, on any device. Pick up right where you left off.'],
-      ['Today’s package, kept for you', 'Every available upgrade, steps, a cover lifter and delivery, honoured when you’re ready. Delivery timing depends on stock at the time.'],
-      ['A free delivery assessment', 'Send photos of your spot and the way in, which means we can tell you which one fits and how we’ll get it there. No surprises.'],
-      ['A heads-up on stock', 'These are shared by every AquaSolus dealer in North America. If ' + two + ' start running low, we’ll let you know.'],
-      ['Guided by people who’ve done this for years', 'Shaun and Tovi help you choose, and look after you long after your hot tub is in your backyard.'],
-      ['$500 off, on top', 'Your own AquaZen coupon for any Series Two or Series Three hot tub. It never expires.']
+      ['$500 off your hot tub', 'Your own AquaZen coupon, on top of every free upgrade. It comes off the moment your profile is made.'],
+      ['Today’s price and package, locked in', 'Every available upgrade, steps, a cover lifter and delivery at $0, held in your profile. Delivery timing depends on stock.'],
+      ['First in line for stock', 'These are shared by every AquaSolus dealer in North America. If ' + two + ' start selling out, you hear first, so you don’t miss yours.'],
+      ['A free delivery assessment', 'Send photos of your spot and Shaun plans exactly how your hot tub gets there, which means delivery day goes smoothly.'],
+      ['Your cart, ready to order', 'Build it, save it, and order online or with Shaun the moment you say go, from any device.'],
+      ['Shaun and Tovi in your corner', 'Help choosing the right one, help ordering it, and looked after long after it’s in your backyard.']
     ];
     return '<ul class="yh-sv-list">' + items.map(function (x) { return '<li><b>' + x[0] + '</b><span>' + x[1] + '</span></li>'; }).join('') + '</ul>';
   }
@@ -665,9 +666,9 @@
     sec.hidden = false;
     if (signedIn || M.coupon && M.account) {
       box.innerHTML = '<div class="yh-sv done"><div class="yh-sv-l"><p class="yh-sv-eye">Your AquaZen profile</p><h2>It’s all saved' + (first ? ', ' + esc(first) : '') + '.</h2>' +
-        '<p>Your answers, your two, your cart and today’s package are in your profile, and your $500 coupon comes off when you build either one.</p>' +
-        '<p class="yh-sv-btns">' + (SAVE_PAGE ? '<a class="pill" href="' + twoUrl() + '">See my two hot tubs</a><a class="pill pill-ghost" href="/portal/">Open my profile</a>' : '<a class="pill" href="/portal/">Open my profile</a>') + (M.assess ? '<a class="pill pill-ghost" href="/assess/?t=' + encodeURIComponent(M.assess) + '" data-assess>Free delivery assessment</a>' : '') + '</p>' +
-        '<p class="yh-sv-small">Take your time. Sign in at aquazen.ca any time and everything is right where you left it.</p></div>' +
+        '<p>Your $500 off and today’s package are locked in. Pick your hot tub and build it: the $500 comes off your price right there.</p>' +
+        '<p class="yh-sv-btns">' + (SAVE_PAGE ? '<a class="pill" href="' + twoUrl() + '">See my two and build mine</a><a class="pill pill-ghost" href="/portal/">Open my profile</a>' : '<a class="pill" href="/portal/">Open my profile</a>') + (M.assess ? '<a class="pill pill-ghost" href="/assess/?t=' + encodeURIComponent(M.assess) + '" data-assess>Free delivery assessment</a>' : '') + '</p>' +
+        '<p class="yh-sv-small">Sign in at aquazen.ca on any device and your build is right where you left it.</p></div>' +
         '<div class="yh-sv-r">' + (M.coupon ? cpArt(M.coupon) : '') + '</div></div>';
       var ab = $('[data-assess]'); if (ab) ab.addEventListener('click', function () { try { if (window.fbq) fbq('trackCustom', 'AssessOpened'); } catch (e) {} });
       return;

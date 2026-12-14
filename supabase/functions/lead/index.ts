@@ -262,21 +262,21 @@ ${pr?.sale_price ? `<p style="margin:6px 0 0;font-size:16px;font-weight:700">${m
     const li = (t: string, d: string) => `<tr><td style="vertical-align:top;padding:0 12px 14px 0;font-size:18px;color:#347c6e;font-weight:700">&#10003;</td><td style="padding:0 0 14px;font-size:15px;line-height:1.5"><strong>${t}</strong><br>${d}</td></tr>`;
     saveMail = shell(`
 <h1 style="font-size:24px;margin:0 0 12px">Your two are saved${first ? `, ${esc(first)}` : ""}.</h1>
-<p style="margin:0 0 18px">Here they are, with your price and everything that comes with them, so you can come back whenever you're ready${build ? `. You were customizing the ${esc(build)}` : ""}.</p>
+<p style="margin:0 0 18px">Here they are, with your price and everything that comes with them${build ? `. You were building the ${esc(build)}, so pick up right where you left off` : ". Pick the one you see in your backyard and build it"}.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr>${tubCell(pk[0], "Our pick for you")}${pk[1] ? tubCell(pk[1], "If you want more") : ""}</tr></table>
-<p style="margin:0 0 22px"><a href="${back}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Back to your two</a></p>
-${regBy.includes("profile") ? `<p style="margin:0 0 22px;padding:14px 18px;background:#fdf5e8;border-radius:12px">Everything is saved in your AquaZen profile: your answers, your two, your cart and today's package. Sign in any time at <a href="${SITE}/login/" style="color:#347c6e;font-weight:700">aquazen.ca/login</a> with your email and the password you chose.</p>` : ""}
-<p style="margin:0 0 12px;font-weight:700;font-size:17px">Everything that's saved for you</p>
+<p style="margin:0 0 22px"><a href="${back}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Build my hot tub</a></p>
+${regBy.includes("profile") ? `<p style="margin:0 0 22px;padding:14px 18px;background:#fdf5e8;border-radius:12px">Your $500 off and today's package are locked into your AquaZen profile, with your two and your cart. Sign in at <a href="${SITE}/login/" style="color:#347c6e;font-weight:700">aquazen.ca/login</a> with your email and the password you chose.</p>` : ""}
+<p style="margin:0 0 12px;font-weight:700;font-size:17px">Everything that's locked in for you</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 8px">
-${li("Today's package, kept for you", "It's the season of giving back: every available upgrade for your model, steps, a cover lifter and delivery are included. When you're ready, that package is still yours. Delivery timing depends on stock at the time.")}
+${li("Today's price and package, locked in", "It's the season of giving back, for a limited time: every available upgrade for your model, steps, a cover lifter and delivery are included at $0, and they're held in your profile. Delivery timing depends on stock.")}
 ${li("A free delivery assessment", `Send us a few photos of where it's going and the way in, which means we can tell you which hot tub fits and how we'll get it there, so there are no surprises. <a href="${SITE}/assess/?t=${assess}" style="color:#347c6e;font-weight:700">Send my photos</a>`)}
-${li("A heads-up on stock", "Hot tubs are shared by every AquaSolus dealer in North America. If the one you're looking at starts running low, we'll let you know.")}
+${li("First in line for stock", "These hot tubs are shared by every AquaSolus dealer in North America. If yours starts selling out, you hear first, so you don't miss it.")}
 ${li("Easy to share", "Forward this email to whoever you'd be soaking with, so you can decide together.")}
-${li("The 5-minute presentation", `What makes a great hot tub, and how ours give back to your Zen. <a href="${SITE}/how-we-deliver-zen/" style="color:#347c6e;font-weight:700">Watch it when you have a quiet moment</a>`)}
+${li("The 5-minute presentation", `What makes a great hot tub, and how ours give back to your Zen. <a href="${SITE}/how-we-deliver-zen/" style="color:#347c6e;font-weight:700">Watch the 5 minutes</a>`)}
 ${coupon ? li("And $500 off, on top", "Your own AquaZen coupon for any Series Two or Series Three hot tub. It never expires.") : ""}
 </table>
 ${coupon ? couponHtml(coupon) : ""}
-<p style="margin:0 0 14px">Here's what I believe: a hot tub should be a place of peace at home, the part of the day where the phones stay inside and you actually breathe and talk. My job is to help you find yours, whenever the time is right.</p>
+<p style="margin:0 0 14px">Here's what I believe: a hot tub should be a place of peace at home, the part of the day where the phones stay inside and you actually breathe and talk. My job is to help you find yours, and get it into your backyard.</p>
 <p style="margin:0 0 24px">Questions? Reply to this email, or call or text me at <a href="tel:+12363044424" style="color:#347c6e">${PHONE}</a>.</p>
 <p style="margin:0">Talk soon,<br><strong>Shaun McAvoy</strong><br>AquaZen, Burnaby, BC</p>`);
   }
@@ -287,7 +287,7 @@ ${coupon ? couponHtml(coupon) : ""}
 <p style="margin:0 0 14px">It's Noah from AquaZen. As promised, your coupon is registered to you: $500 off any Series Two or Series Three hot tub, on top of the season of giving back. ${src.startsWith("presentation") ? "It's our thank-you for giving us 5 minutes." : "It's our thank-you for taking the time to find your Zen."}</p>
 ${couponHtml(coupon)}
 ${pk.length ? `<p style="margin:0 0 18px"><a href="${SITE}/your-hot-tub/?m=${pk.join(",")}${coupon ? `&c=${encodeURIComponent(coupon)}` : ""}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Back to building yours</a></p>` : ""}
-<p style="margin:0 0 14px">It's already applied to your build, which means your price includes every available upgrade, steps, a cover lifter, delivery and the $500 off. When you're ready, you can sign and pay right there, and Shaun will call to confirm your delivery day.</p>
+<p style="margin:0 0 14px">It's already applied to your build, which means your price includes every available upgrade, steps, a cover lifter, delivery and the $500 off. Pick your colour, sign and pay right there, and Shaun will call to confirm your delivery day.</p>
 <p style="margin:0 0 24px">Any questions? Just reply to this email, or call or text Shaun at <a href="tel:+12363044424" style="color:#347c6e">${PHONE}</a>.</p>
 <p style="margin:0 0 4px">Talk soon,</p><table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 0"><tr><td style="padding-right:12px;vertical-align:middle"><img src="${SITE}/assets/img/email/noah.jpg" width="52" height="52" alt="Noah" style="display:block;border-radius:50%;border:0"></td><td style="vertical-align:middle;font-size:15px;line-height:1.4"><strong>Noah</strong><br><span style="color:#6e6e73;font-size:13px">AquaZen's Internet Manager &middot; AI assistant</span></td></tr></table>
 <p style="margin:14px 0 0;font-size:12px;color:#6e6e73">Noah is an AI. A person on our team reads every reply.</p>`);
