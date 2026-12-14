@@ -632,7 +632,8 @@
     // 6 = saw their hot tubs on the presentation and /zen/; 9 on the Find your Zen page (its question numbers run higher).
     if (window.AZfzStep) window.AZfzStep(embedded ? 6 : 9, true);
     next.disabled = true; next.textContent = 'One moment…';
-    setTimeout(function () { location.href = '/your-hot-tub/' + (cameFrom ? '?from=' + cameFrom : ''); }, 250);
+    // Noah's video and Save to my profile first (Dec 14, 2026, Shaun), then their two on /your-hot-tub/.
+    setTimeout(function () { location.href = '/your-matches/' + (cameFrom ? '?from=' + cameFrom : ''); }, 250);
   }
 
   function visitLine(a, when) {

@@ -22,6 +22,9 @@
     syncT = setTimeout(function () { window.AZ.api('shopper', { action: 'save', saved: profileData(), cart: cartNow() }).catch(function () {}); }, 1200);
   }
 
+  // Two pages (Dec 14, 2026, Shaun): /your-matches/ is Noah's video and Save to my profile, no hot tubs;
+  // /your-hot-tub/ is their two and the builder.
+  var SAVE_PAGE = !!document.getElementById('yhSavePage');
   var M = load();
   var q = new URLSearchParams(location.search);
   // ?m= (model pages, compare links, emails): the hot tubs to show this visit. Their own Find your Zen picks stay saved.
@@ -33,7 +36,7 @@
   var picks = (urlPicks || M.picks || []).filter(function (k) { return T[k]; });
   var hasAnswers = personal && M.answers && Object.keys(M.answers).length > 1;
   if (!picks.length) {
-    $('#yhNone').hidden = false; document.querySelector('.yh-hero').hidden = true; document.querySelector('.yh-pick').hidden = true;
+    $('#yhNone').hidden = false; document.querySelector('.yh-hero').hidden = true; if (document.querySelector('.yh-pick')) document.querySelector('.yh-pick').hidden = true; if ($('#yhCp')) $('#yhCp').hidden = true; if ($('.yh-vid')) $('.yh-vid').hidden = true;
     // Signed in on a new device: bring back the two saved in their profile.
     try {
       if (window.AZ && window.AZ.me) window.AZ.me().then(function (me) {
@@ -83,6 +86,11 @@
     return 'Which one do you see in your backyard?';
   }
   function hero() {
+    if (SAVE_PAGE) {
+      $('#yhTitle').textContent = (first ? first + ', your' : 'Your') + (picks.length > 1 ? ' two are ready.' : ' hot tub is ready.');
+      $('#yhLede').textContent = 'Before you see them, here’s how to keep everything you find today.';
+      return;
+    }
     if (hasAnswers) {
       $('#yhTitle').textContent = (first ? first + ', here' : 'Here') + (picks.length > 1 ? ' are your two.' : '’s yours.');
       $('#yhLede').textContent = (picks.length > 1 ? 'Picked from your answers. ' : '') + spotLine();
@@ -149,7 +157,7 @@
       (hasAnswers ? whyHtml(k, i) : '') +
       (p ? '<p class="yh-price"><s>' + money(p.msrp) + '</s> <b>' + money(p.price) + '</b><span>You save ' + money(cardSave(k, p)) + ' with every upgrade and extra included</span></p>' : '<p class="yh-price yh-wait">Loading your price</p>') +
       (stockLine(k) ? '<p class="yh-stock">' + esc(stockLine(k)) + '</p>' : '') +
-      '<button type="button" class="pill yh-choose" data-k="' + k + '">' + (chosen === k ? 'Customizing the ' : 'Customize the ') + esc(t.name) + '</button></article>';
+      '<button type="button" class="pill yh-choose" data-k="' + k + '">' + (chosen === k ? 'Building this one' : 'Build my hot tub') + '</button></article>';
   }
   // ---------- Certainty (Shaun, Dec 7, 2026): one clear pick, explained in their own words ----------
   // Series Two and Three tubs with the same layout, for moving up or down without changing how it feels to sit in.
@@ -294,6 +302,7 @@
     return h + '</div></div>';
   }
   function two() {
+    if (!$('#yhTwo')) return;
     var pw = pairWhy(), pe = $('#yhPair'); if (pe) { pe.innerHTML = pw; pe.hidden = !pw; }
     $('#yhTwo').innerHTML = picks.map(card).join('') + addSecond();
     $('#yhTwo').classList.remove('one');
@@ -327,6 +336,7 @@
   }
   function build() {
     var sec = $('#build');
+    if (!sec) return;
     if (!chosen) { sec.hidden = true; return; }
     sec.hidden = false;
     var t = T[chosen], p = priceOf(chosen), ups = P && P.upgrades[t.series] || [], inc = P ? P.included : [];
@@ -375,11 +385,8 @@
       '<div class="yh-row save"><span>You save</span><span>&minus;' + money(value - total) + '</span></div>' +
       '<div class="yh-row total"><span>Your price before taxes</span><span>' + money(total) + '</span></div>' +
       '<p class="yh-note">Plus GST and PST, about ' + money(total * 1.12) + ' in total.' + (signedIn ? ' Your cart is saved to your profile.' : '') + '</p></div>';
-    if (!coupon && !isSeries1(chosen)) {
-      h += '<div class="yh-reg"><div class="yh-reg-l"><b>Register for $500 off</b><span>' + (/^presentation/.test((M.answers || {}).source || '') ? 'A thank-you for watching.' : 'Our thank-you for finding your Zen.') + ' Noah registers it to you and emails you the code, and Shaun gives you a call to answer your questions. It never expires.</span></div>' +
-        '<button type="button" class="pill yh-reg-b">Register for $500 off</button></div>';
-    }
     h += '</div>';
+    h += profileCta(coupon);
     h += moveHtml(p);
     // Delivery
     var out = p.stock === 'out';
@@ -407,6 +414,36 @@
     $('#yhBuild').innerHTML = h;
     wire();
   }
+  // ---------- Save it, or learn about it (Dec 14, 2026, Shaun): no profile yet, the button saves their hot tub to a new
+  // AquaZen profile (and the $500 coupon comes off right here); with a profile, it sends them to the 5-minute
+  // presentation to learn about the hot tub they're building. ----------
+  function profileCta(coupon) {
+    var t = T[chosen];
+    if (signedIn || M.account) {
+      var watched = /^presentation/.test((M.answers || {}).source || '');
+      return '<div class="yh-pcta on"><div><b>' + esc('Your ' + t.name + ' is saved to your profile' + (coupon ? ', with your $500 coupon applied.' : '.')) + '</b>' +
+        '<span>' + (watched ? 'Want to see again what makes it worth it? Five minutes, narrated.' : 'Five minutes, narrated: the pumps, the massage, the water and the heat, which means you&rsquo;ll know exactly why this one feels so good.') + '</span></div>' +
+        '<a class="pill" href="/how-we-deliver-zen/?from=yh" data-pres>' + (watched ? 'Watch the 5-minute presentation again' : 'Learn about your hot tub in the 5-minute presentation') + '</a></div>';
+    }
+    return '<div class="yh-pcta"><div><b>Save your ' + esc(t.name) + ' to your AquaZen profile</b>' +
+      '<span>Your cart and today&rsquo;s package are kept for when you&rsquo;re ready' + (isSeries1(chosen) ? '' : ', and $500 comes off your price right here') + '.</span></div>' +
+      '<button type="button" class="pill" data-save>Create and save your hot tub to your profile</button></div>';
+  }
+  function saveModal() {
+    var d = document.createElement('div'); d.className = 'yh-mv yh-svm'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Save your hot tub to your profile');
+    d.innerHTML = '<div class="yh-sv yh-sv-one"><button type="button" class="yh-mv-x" aria-label="Close">&times;</button><div class="yh-sv-l"><p class="yh-sv-eye">Save to my profile</p><h2>' + esc('Save your ' + (chosen ? T[chosen].name : 'hot tub') + ' for when you’re ready.') + '</h2>' +
+      '<ul class="yh-sv-list"><li><b>Your cart and today’s package, kept</b><span>Every upgrade, steps, a cover lifter and delivery, on any device.</span></li><li><b>$500 off, applied right here</b><span>Your own AquaZen coupon, on top of the season of giving back. It never expires.</span></li><li><b>A free delivery assessment</b><span>Send photos of your spot and we’ll plan how we get it there. No surprises.</span></li></ul></div>' + formHtml() + '</div>';
+    document.body.appendChild(d); document.body.style.overflow = 'hidden';
+    var close = function () { d.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', k1); };
+    var k1 = function (e) { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', k1);
+    d.addEventListener('click', function (e) { if (e.target === d) close(); });
+    d.querySelector('.yh-mv-x').addEventListener('click', close);
+    wireForm(d.querySelector('form'), close);
+    d.querySelector('input').focus();
+    track('SaveModalOpened', { model: chosen ? T[chosen].name : '' });
+  }
+
   // ---------- Moving up or down a series (Shaun, Dec 7, 2026: offer the best of everything, never push it; and help
   // someone who loves the layout but wants to spend less). Same layout either way, a preview over their build, and
   // a way straight back: nothing they've chosen or typed is lost. ----------
@@ -506,6 +543,8 @@
     });
     document.querySelectorAll('input[name=pay]').forEach(function (r) { r.addEventListener('change', function () { pay = r.value; keep(); build(); }); });
     var reg = $('.yh-reg-b'); if (reg) reg.addEventListener('click', function () { if (window.AZNoah && window.AZNoah.register) window.AZNoah.register(); try { if (window.fbq) fbq('trackCustom', 'CouponRegisterTapped'); } catch (e) {} });
+    var sb = $('[data-save]'); if (sb) sb.addEventListener('click', saveModal);
+    var pb = $('[data-pres]'); if (pb) pb.addEventListener('click', function () { track('PresentationFromBuilder'); });
     var nb = $('.yh-noah'); if (nb) nb.addEventListener('click', function () { if (window.AZNoah) window.AZNoah.open(); });
     var go = $('#yhGo'); if (go) go.addEventListener('click', buy);
     document.querySelectorAll('[data-item]').forEach(function (cb) {
@@ -622,35 +661,42 @@
     return '<ul class="yh-sv-list">' + items.map(function (x) { return '<li><b>' + x[0] + '</b><span>' + x[1] + '</span></li>'; }).join('') + '</ul>';
   }
   function cpBox() {
-    var sec = $('#yhCp'), box = $('#yhCpIn'); if (!sec || !box) return;
+    var sec = $('#yhCp'), box = $('#yhCpIn'); if (!sec || !box || !SAVE_PAGE) return;
     sec.hidden = false;
     if (signedIn || M.coupon && M.account) {
       box.innerHTML = '<div class="yh-sv done"><div class="yh-sv-l"><p class="yh-sv-eye">Your AquaZen profile</p><h2>It’s all saved' + (first ? ', ' + esc(first) : '') + '.</h2>' +
-        '<p>Your answers, your two, your cart and today’s package are in your profile, and your $500 coupon is applied when you customize either one below.</p>' +
-        '<p class="yh-sv-btns"><a class="pill" href="/portal/">Open my profile</a>' + (M.assess ? '<a class="pill pill-ghost" href="/assess/?t=' + encodeURIComponent(M.assess) + '" data-assess>Free delivery assessment</a>' : '') + '</p>' +
+        '<p>Your answers, your two, your cart and today’s package are in your profile, and your $500 coupon comes off when you build either one.</p>' +
+        '<p class="yh-sv-btns">' + (SAVE_PAGE ? '<a class="pill" href="' + twoUrl() + '">See my two hot tubs</a><a class="pill pill-ghost" href="/portal/">Open my profile</a>' : '<a class="pill" href="/portal/">Open my profile</a>') + (M.assess ? '<a class="pill pill-ghost" href="/assess/?t=' + encodeURIComponent(M.assess) + '" data-assess>Free delivery assessment</a>' : '') + '</p>' +
         '<p class="yh-sv-small">Take your time. Sign in at aquazen.ca any time and everything is right where you left it.</p></div>' +
         '<div class="yh-sv-r">' + (M.coupon ? cpArt(M.coupon) : '') + '</div></div>';
       var ab = $('[data-assess]'); if (ab) ab.addEventListener('click', function () { try { if (window.fbq) fbq('trackCustom', 'AssessOpened'); } catch (e) {} });
       return;
     }
     var H = SAVE_HEADS[saveV];
-    box.innerHTML = '<div class="yh-sv"><div class="yh-sv-l"><p class="yh-sv-eye">Save to my profile</p><h2>' + H.h + '</h2><p class="yh-sv-lede">' + H.p + '</p>' + saveList() + '</div>' +
-      '<form class="yh-sv-r" novalidate><p class="yh-sv-for">Create your free AquaZen profile</p>' +
-      '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +
-      '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
-      '<input name="password" type="password" autocomplete="new-password" placeholder="Choose a password (8+ characters)" aria-label="Choose a password">' +
-      '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone (optional)" aria-label="Phone, optional"></div>' +
-      '<button class="pill" type="submit">Save to my profile</button><p class="yh-cp-err" role="alert"></p>' +
-      '<p class="yh-sv-small">Free, no spam. One email from Shaun with your two, and we only write again if your stock runs low or you ask us to. <button type="button" class="link-btn" data-signin>Already have a profile? Sign in</button></p></form></div>' +
-      '<p class="yh-sv-skip"><a class="link" href="#yhTwo" data-cp-go>Or see your two first</a></p>';
-    var f = $('.yh-sv form');
-    f.addEventListener('submit', function (e) { e.preventDefault(); f.dataset.mode === 'signin' ? signIn(f) : cpSend(f); });
-    $('[data-signin]').addEventListener('click', function () { signInMode(f); });
-    $('[data-cp-go]').addEventListener('click', function (e) { e.preventDefault(); $('.yh-pick').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    box.innerHTML = '<div class="yh-sv"><div class="yh-sv-l"><p class="yh-sv-eye">Save to my profile</p><h2>' + H.h + '</h2><p class="yh-sv-lede">' + H.p + '</p>' + saveList() + '</div>' + formHtml() + '</div>' +
+      '<p class="yh-sv-skip"><a class="link" href="' + twoUrl() + '" data-cp-go>Or see your two first</a></p>';
+    wireForm($('.yh-sv form'));
+    $('[data-cp-go]').addEventListener('click', function () { track('SaveSkipped', { v: saveV }); });
     try {
       var seen = false, io = new IntersectionObserver(function (es) { if (!seen && es.some(function (x) { return x.isIntersecting; })) { seen = true; io.disconnect(); if (window.fbq) fbq('trackCustom', 'SaveShown', { v: saveV }); } }, { threshold: 0.4 });
       io.observe(sec);
     } catch (e) {}
+  }
+  function twoUrl() { return '/your-hot-tub/' + location.search; }
+  function formHtml() {
+    return '<form class="yh-sv-r" novalidate><p class="yh-sv-for">Create your free AquaZen profile</p>' +
+      '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +
+      '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
+      '<input name="password" type="password" autocomplete="new-password" placeholder="Choose a password (8+)" aria-label="Choose a password">' +
+      '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone (optional)" aria-label="Phone, optional"></div>' +
+      '<button class="pill" type="submit">Save to my profile</button><p class="yh-cp-err" role="alert"></p>' +
+      '<p class="yh-sv-small">Free, no spam. One email from Shaun with your two, and we only write again if your stock runs low or you ask us to. <button type="button" class="link-btn" data-signin>Already have a profile? Sign in</button></p></form>';
+  }
+  var onSaved = null;
+  function wireForm(f, done) {
+    onSaved = done || null;
+    f.addEventListener('submit', function (e) { e.preventDefault(); f.dataset.mode === 'signin' ? signIn(f) : cpSend(f); });
+    f.querySelector('[data-signin]').addEventListener('click', function () { signInMode(f); });
   }
   function signInMode(f) {
     f.dataset.mode = 'signin';
@@ -662,6 +708,7 @@
   function afterAccount(first0) {
     signedIn = true; M.account = true; first = first0 || first; M.first = first; save();
     window.AZ.api('shopper', { action: 'save', saved: profileData(), cart: cartNow() }).catch(function () {});
+    if (onSaved) { onSaved(); onSaved = null; }
     cpBox(); build(); tell();
   }
   function signIn(f) {
@@ -696,7 +743,7 @@
     var rd = JSON.parse(JSON.stringify(M.readable || {}));
     if (chosen) rd['Customizing'] = T[chosen].name + (colour ? ' in ' + colour : '');
     if ((M.looked || []).length) rd['Also looked at'] = M.looked.join(', ');
-    rd['Registered by'] = 'Save my two: created their AquaZen profile on Your hot tub (headline: ' + saveV + ')' + (ph ? ', left a phone number' : '');
+    rd['Registered by'] = 'Save my two: created their AquaZen profile ' + (SAVE_PAGE ? 'before seeing their two (headline: ' + saveV + ')' : 'from the builder' + (chosen ? ', saving the ' + T[chosen].name : '')) + (ph ? ', left a phone number' : '');
     var nm = fn.split(/\s+/)[0].slice(0, 60);
     // 1. The lead (Shaun's email, the coupon, the delivery assessment link). 2. The account. 3. Sign them in.
     fetch(LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
@@ -712,7 +759,7 @@
       .then(function () {
         try { if (window.fbq) { fbq('track', 'Lead', { content_name: 'Save to my profile', v: saveV }); fbq('track', 'CompleteRegistration', { content_name: 'AquaZen profile' }); } } catch (e) {}
         afterAccount(nm);
-        try { if (window.AZNoah && window.AZNoah.back) window.AZNoah.back('Your profile is set up, ' + first + '. Everything’s saved, and your $500 coupon is on its way to your inbox.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
+        try { if (!SAVE_PAGE && window.AZNoah && window.AZNoah.back) window.AZNoah.back('Your profile is set up, ' + first + '. Everything’s saved, and your $500 coupon is on its way to your inbox.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
       })
       .catch(function (e) { btn.disabled = false; btn.textContent = f.dataset.mode === 'signin' ? 'Sign in and save' : 'Save to my profile'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + (f.dataset.mode === 'signin' ? '' : 'It didn’t go through. Try again, or call or text 236-304-4424.'); });
   }
@@ -721,6 +768,7 @@
     if (!window.AZ || !window.AZ.me) return;
     window.AZ.me().then(function (me) {
       if (!me || me.profile.role !== 'customer') return;
+      if (SAVE_PAGE) { location.replace(twoUrl()); return; }
       return window.AZ.api('shopper', { action: 'get' }).then(function (g) {
         signedIn = true; M.account = true;
         if (g.coupon) M.coupon = g.coupon; if (g.assess) M.assess = g.assess; if (g.first) { first = g.first; M.first = first; }
@@ -733,7 +781,9 @@
     }).catch(function () {});
   }
 
-  hero(); cpBox(); two(); build(); noah(); profileStart();
+  hero(); cpBox(); profileStart();
+  if (SAVE_PAGE) return;
+  two(); build(); noah();
   // From a model page's "Customize" button: straight to the builder.
   if (q.get('build') && chosen) setTimeout(function () { $('#build').scrollIntoView({ block: 'start' }); }, 400);
   fetch(API).then(function (r) { return r.json(); }).then(function (j) {

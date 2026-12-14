@@ -1582,3 +1582,15 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .as-done{text-align:center;max-width:620px;margin:0 auto}
 .as-done h2{font-size:28px;color:#c5cf99;margin:0 0 10px}
 .as-body .muted,.as-small{color:#86868b}
+/* Your matches (Dec 14, 2026): Noah's video, then Save to my profile. The builder's save / presentation button. */
+.yh-hero-sm{padding-bottom:10px}
+.yh-vid video{width:auto;max-width:100%;max-height:74vh;height:auto}
+.yh-pcta{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;background:#fdf5e8;color:#1d1d1f;border-radius:20px;padding:22px 24px;margin:18px 0 6px;position:relative;overflow:hidden}
+.yh-pcta:before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:linear-gradient(90deg,#d33b35 0 16.6%,#f28a17 16.6% 33.3%,#f2c230 33.3% 50%,#cbd49a 50% 66.6%,#6db39b 66.6% 83.3%,#2f8277 83.3% 100%)}
+.yh-pcta>div{flex:1 1 280px}
+.yh-pcta b{display:block;font-size:19px;margin:4px 0 4px}
+.yh-pcta span{color:#48484a;font-size:15px;line-height:1.4}
+.yh-pcta .pill{background:#1d1d1f;color:#fff;border:0;cursor:pointer;font-weight:700;white-space:normal;text-align:center}
+.yh-svm .yh-sv{max-width:880px;width:100%;max-height:92vh;overflow:auto}
+.yh-svm .yh-mv-x{position:absolute;right:14px;top:18px;z-index:2;color:#1d1d1f}
+@media (max-width:760px){.yh-pcta .pill{width:100%}.yh-svm .yh-sv-list li:nth-child(n+2){display:none}}

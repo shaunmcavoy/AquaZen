@@ -875,7 +875,7 @@ def seo():
         if path.strip("/").split("/")[0] in APP_DIRS or path.endswith("/preview/"):
             tags = '<!-- seo --><meta name="robots" content="noindex, nofollow"><!-- /seo -->'
         else:
-            if path != "/your-hot-tub/":
+            if path not in ("/your-hot-tub/", "/your-matches/"):
                 urls.append(path)
             title = re.search(r"<title>(.*?)</title>", txt, re.S).group(1)
             dm = re.search(r'<meta name="description" content="([^"]*)"', txt)
@@ -942,7 +942,7 @@ def seo():
                     s_, k_, m_ = kind[1]
                     tags.append("<script>window.AZ_NOAH=" + json.dumps({"page": "model", "model": m_["name"], "series": s_["name"]}) + ";</script>")
                 tags.append(f'<script src="/assets/js/noahchat.js?v={v}" defer></script>')
-            if path in ("/your-hot-tub/", "/zen/"):
+            if path in ("/your-hot-tub/", "/your-matches/", "/zen/"):
                 tags.insert(0, '<meta name="robots" content="noindex">')
             tags += [f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in lds]
             tags = "\n".join(tags) + "<!-- /seo -->"
@@ -1063,12 +1063,32 @@ def build_yours():
                        "photos": [x for x in [k + "-overhead"] + [p for p in m.get("photos", []) if p != k + "-overhead"]
                                   if os.path.exists(os.path.join(ROOT, "assets/img/models", x + ".webp"))][:10],
                        "photos_od": m.get("photos_od", [])[:10]}
-    # Noah's video (Dec 14, 2026, Shaun): right after the questions, before Save to my profile. It shows once the file is in.
+    # Noah's video (Dec 14, 2026, Shaun): on /your-matches/, right after the questions, above Save to my profile.
     vid = os.path.join(ROOT, "assets/video/noah-save.mp4")
-    noah_vid = ("""<section class="yh-vid"><div class="wrap"><video id="yhNoahVid" src="/assets/video/noah-save.mp4?v=""" + str(int(os.path.getmtime(vid))) + """" playsinline controls preload="metadata" poster="/assets/img/noah.jpg"></video></div></section>
-""") if os.path.exists(vid) else ""
-    page = head("Your hot tub | AquaZen", "Your two hot tubs from Find your Zen, side by side. Choose yours, pick your colour and build it.",
-                '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>\n<script src="/assets/js/app.js"></script>\n')
+    noah_vid = ('<section class="yh-vid"><div class="wrap"><video id="yhNoahVid" src="/assets/video/noah-save.mp4?v=' + str(int(os.path.getmtime(vid))) +
+                '" playsinline controls preload="metadata" poster="/assets/video/noah-save.jpg" aria-label="Noah on your free AquaZen profile"></video></div></section>\n') if os.path.exists(vid) else ""
+    sb = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>\n<script src="/assets/js/app.js"></script>\n'
+    none = """<section class="yh-none" id="yhNone" hidden><div class="wrap center">
+<h1 class="display">Let&rsquo;s find yours first.</h1>
+<p class="lede">Answer a few quick questions and we&rsquo;ll show you the two hot tubs that fit you best.</p>
+<div class="hero-ctas"><a class="pill" href="/find-your-zen/">Find my hot tub</a><a class="link" href="tel:+12363044424">Or call 236-304-4424</a></div>
+</div></section>
+<script>window.AZ_YH=""" + json.dumps(data) + """;</script>
+<script src="/assets/js/yours.js" defer></script>
+"""
+    foot = FOOT.format(fz="/find-your-zen/")
+    foot = re.sub(r'<section class="find find-sm".*?</section>\n', "", foot, count=1, flags=re.S)
+    # Step one (Dec 14, 2026, Shaun): Noah's video, then the value of an AquaZen profile, then "Or see your two first". No hot tubs here.
+    mp = head("Your two are ready | AquaZen", "Save your two hot tubs, your cart and today's package to your free AquaZen profile.", sb)
+    mp += """<main class="yh" id="yhSavePage">
+<section class="yh-hero yh-hero-sm"><div class="wrap center">
+<img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
+<h1 class="display" id="yhTitle">Your two are ready.</h1>
+<p class="lede" id="yhLede">Before you see them, here&rsquo;s how to keep everything you find today.</p>
+</div></section>
+""" + noah_vid + '<section class="yh-cp-sec" id="yhCp" hidden><div class="wrap" id="yhCpIn"></div></section>\n' + none + foot
+    write("your-matches/index.html", mp)
+    page = head("Your hot tub | AquaZen", "Your two hot tubs from Find your Zen, side by side. Choose yours, pick your colour and build it.", sb)
     page += """<main class="yh">
 <section class="yh-hero"><div class="wrap center">
 <img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
@@ -1076,7 +1096,6 @@ def build_yours():
 <p class="lede" id="yhLede">Two hot tubs picked from your answers. Choose the one you see in your backyard, then build it.</p>
 <div id="yhCoupon"></div>
 </div></section>
-""" + noah_vid + """<section class="yh-cp-sec" id="yhCp" hidden><div class="wrap" id="yhCpIn"></div></section>
 <section class="yh-pick"><div class="wrap"><div class="yh-pair" id="yhPair" hidden></div><div class="yh-two" id="yhTwo"></div><div id="yhDiff"></div></div></section>
 <section class="yh-build" id="build" hidden><div class="wrap" id="yhBuild"></div></section>
 <section class="yh-none" id="yhNone" hidden><div class="wrap center">
