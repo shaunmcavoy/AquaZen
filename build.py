@@ -743,7 +743,7 @@ def stamp_assets():
     import hashlib
     import re
     ver = {}
-    for rel in ["assets/css/site.css", "assets/css/app.css", "assets/js/site.js", "assets/js/menu.js", "assets/js/tubs.js", "assets/js/finder.js", "assets/js/how.js", "assets/js/prices.js", "assets/js/app.js", "assets/js/login.js", "assets/js/staff.js", "assets/js/sign.js", "assets/js/portal.js", "assets/js/pay.js", "assets/js/review.js", "assets/js/ads.js", "assets/js/adresults.js", "assets/js/noah.js", "assets/js/mpkit.js", "assets/js/yours.js"]:
+    for rel in ["assets/css/site.css", "assets/css/app.css", "assets/js/site.js", "assets/js/menu.js", "assets/js/tubs.js", "assets/js/finder.js", "assets/js/how.js", "assets/js/prices.js", "assets/js/app.js", "assets/js/login.js", "assets/js/staff.js", "assets/js/sign.js", "assets/js/portal.js", "assets/js/pay.js", "assets/js/review.js", "assets/js/ads.js", "assets/js/adresults.js", "assets/js/noah.js", "assets/js/mpkit.js", "assets/js/yours.js", "assets/js/assess.js"]:
         ver[os.path.basename(rel)] = hashlib.md5(open(os.path.join(ROOT, rel), "rb").read()).hexdigest()[:8]
     pat = re.compile(r'((?:\.\./|/)?assets/(?:css|js)/)(' + "|".join(re.escape(k) for k in ver) + r')(\?v=[0-9a-f]+)?')
     for dirpath, _, files in os.walk(ROOT):
@@ -1063,17 +1063,21 @@ def build_yours():
                        "photos": [x for x in [k + "-overhead"] + [p for p in m.get("photos", []) if p != k + "-overhead"]
                                   if os.path.exists(os.path.join(ROOT, "assets/img/models", x + ".webp"))][:10],
                        "photos_od": m.get("photos_od", [])[:10]}
-    page = head("Your hot tub | AquaZen", "Your two hot tubs from Find your Zen, side by side. Choose yours, pick your colour and build it.")
+    # Noah's video (Dec 14, 2026, Shaun): right after the questions, before Save to my profile. It shows once the file is in.
+    vid = os.path.join(ROOT, "assets/video/noah-save.mp4")
+    noah_vid = ("""<section class="yh-vid"><div class="wrap"><video id="yhNoahVid" src="/assets/video/noah-save.mp4?v=""" + str(int(os.path.getmtime(vid))) + """" playsinline controls preload="metadata" poster="/assets/img/noah.jpg"></video></div></section>
+""") if os.path.exists(vid) else ""
+    page = head("Your hot tub | AquaZen", "Your two hot tubs from Find your Zen, side by side. Choose yours, pick your colour and build it.",
+                '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>\n<script src="/assets/js/app.js"></script>\n')
     page += """<main class="yh">
 <section class="yh-hero"><div class="wrap center">
 <img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
 <h1 class="display" id="yhTitle">Your hot tub.</h1>
 <p class="lede" id="yhLede">Two hot tubs picked from your answers. Choose the one you see in your backyard, then build it.</p>
 <div id="yhCoupon"></div>
-<a class="link yh-save-link" id="yhSaveLink" href="#yhCp" hidden>Not ready today? Save your two for later</a>
 </div></section>
+""" + noah_vid + """<section class="yh-cp-sec" id="yhCp" hidden><div class="wrap" id="yhCpIn"></div></section>
 <section class="yh-pick"><div class="wrap"><div class="yh-pair" id="yhPair" hidden></div><div class="yh-two" id="yhTwo"></div><div id="yhDiff"></div></div></section>
-<section class="yh-cp-sec" id="yhCp" hidden><div class="wrap" id="yhCpIn"></div></section>
 <section class="yh-build" id="build" hidden><div class="wrap" id="yhBuild"></div></section>
 <section class="yh-none" id="yhNone" hidden><div class="wrap center">
 <h1 class="display">Let&rsquo;s find yours first.</h1>

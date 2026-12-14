@@ -199,13 +199,54 @@
     });
   }
 
+  // ---------- Shoppers (Dec 14, 2026, Shaun: a profile like Amazon, from the first save): their two, their cart,
+  // their coupon, the free delivery assessment and everything to learn, until the day they buy. ----------
+  function cap(k) { return String(k || '').charAt(0).toUpperCase() + String(k || '').slice(1); }
+  function shopperHtml(g) {
+    var sv = g.saved || {}, picks = (sv.picks || []).slice(0, 2), cart = g.cart;
+    var h = '<article class="card shop"><p class="eyebrow teal">Your AquaZen profile</p><h2>Everything you’ve found, saved for when you’re ready</h2>' +
+      '<p class="muted">Take your time. Your answers, your hot tubs, your cart and today’s package all stay right here, on any device.</p>';
+    if (cart && cart.slug) {
+      var cp = AZ.productFor('hot_tub', cart.model);
+      h += '<h3>Your cart</h3><div class="shop-cart">' + (cp ? '<img src="/assets/img/' + (cp.top || cp.img) + '.webp" alt="The ' + AZ.esc(cart.model) + '" width="160" height="160">' : '') +
+        '<div><b>The ' + AZ.esc(cart.model) + '</b>' + (cart.colour ? '<span class="muted"> in ' + AZ.esc(cart.colour) + '</span>' : '') +
+        (cart.price ? '<p>' + (cart.msrp ? '<s class="muted">' + AZ.money(cart.msrp) + '</s> ' : '') + '<b>' + AZ.money(cart.price - (cart.coupon ? 500 : 0)) + '</b> <span class="muted small">before taxes' + (cart.coupon ? ', with your $500 coupon' : '') + '</span></p>' : '') +
+        '<p class="muted small">Every available upgrade, steps, a cover lifter and delivery are in your package for the season of giving back.</p>' +
+        '<div class="formactions"><a class="btn btn-gold" href="/your-hot-tub/?m=' + encodeURIComponent([cart.slug].concat(picks.filter(function (k) { return k !== cart.slug; })).slice(0, 2).join(',')) + '&build=1">Go to my cart</a></div></div></div>';
+    }
+    if (picks.length) {
+      h += '<h3>Your ' + (picks.length > 1 ? 'two' : 'hot tub') + '</h3><div class="shop-two">' + picks.map(function (k, i) {
+        var pr = AZ.productFor('hot_tub', cap(k));
+        return '<a class="shop-tub" href="/your-hot-tub/?m=' + encodeURIComponent(k) + '&build=1">' + (pr ? '<img src="/assets/img/' + (pr.top || pr.img) + '.webp" alt="The ' + AZ.esc(cap(k)) + '">' : '') +
+          '<span class="muted small">' + (i === 0 ? 'Our pick for you' : 'If you want more') + '</span><b>The ' + AZ.esc(cap(k)) + '</b><span class="link">Customize it</span></a>';
+      }).join('') + '</div><p><a class="link" href="/your-hot-tub/">Compare your two side by side</a></p>';
+    } else {
+      h += '<h3>Find your two</h3><p class="muted">Answer five quick questions and we’ll save the two hot tubs that fit you best right here.</p><div class="formactions"><a class="btn btn-gold" href="/find-your-zen/">Find my hot tub</a></div>';
+    }
+    if (g.coupon) h += '<h3>Your $500 coupon</h3><p>Code <b>' + AZ.esc(g.coupon) + '</b>: $500 off any Series Two or Series Three hot tub, on top of the season of giving back. It never expires, and it’s applied when you build yours.</p>';
+    if (g.assess) h += '<h3>Your free delivery assessment</h3><p class="muted">Send us a few photos of where it’s going and the way in, which means we can tell you which hot tub fits and exactly how we’ll get it there. No surprises on delivery day.</p><div class="formactions"><a class="btn btn-ghost" href="/assess/?t=' + encodeURIComponent(g.assess) + '">Send my photos</a></div>';
+    h += '<h3>Learn as you go</h3><ul class="shop-learn">' +
+      '<li><a href="/how-we-deliver-zen/">The 5-minute presentation</a><span class="muted"> What makes a great hot tub, and how ours give back to your Zen.</span></li>' +
+      '<li><a href="/questions/">Hot tub questions, answered</a><span class="muted"> Buying, installing in BC and owning, in plain words.</span></li>' +
+      '<li><a href="/assets/docs/aquazen-aquasolus-book.pdf" target="_blank" rel="noopener">The AquaSolus book</a><span class="muted"> Every model, side by side.</span></li></ul>' +
+      '<h3>Guided the whole way</h3><p class="muted">Shaun and Tovi will help you choose the one that fits exactly how you live, and they’ll look after you long after it’s in your backyard. Questions? Call or text Shaun at <b>236-304-4424</b>, or email <b>shaun@aquazen.ca</b>.</p></article>';
+    return h;
+  }
+
   AZ.requireRole(['customer', 'admin', 'staff']).then(function (me) {
     $('#signOut').addEventListener('click', AZ.signOut);
     AZ.sb.from('customers').select('id').eq('user_id', me.user.id).then(function (c) {
       var ids = (c.data || []).map(function (x) { return x.id; });
-      if (!ids.length) return render(me, []);
-      AZ.sb.from('sales').select('*').in('customer_id', ids).neq('status', 'cancelled').neq('status', 'draft').order('created_at', { ascending: false })
-        .then(function (r) { render(me, r.data || []); });
+      var shop = me.profile.role === 'customer' ? AZ.api('shopper', { action: 'get' }).catch(function () { return null; }) : Promise.resolve(null);
+      var sales = ids.length ? AZ.sb.from('sales').select('*').in('customer_id', ids).neq('status', 'cancelled').neq('status', 'draft').order('created_at', { ascending: false }).then(function (r) { return r.data || []; }) : Promise.resolve([]);
+      Promise.all([shop, sales]).then(function (x) {
+        var g = x[0], list = x[1];
+        if (list.length || !g) return render(me, list);
+        // A shopper: no purchase yet, so their profile is their saved research and cart.
+        var first = (g.first || (me.profile.full_name || '').split(' ')[0] || '');
+        $('#portalHello').textContent = first ? 'Welcome, ' + first : 'Welcome';
+        $('#portalBody').innerHTML = shopperHtml(g);
+      });
     });
   });
 })();

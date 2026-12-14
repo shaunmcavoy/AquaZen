@@ -862,3 +862,16 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 .dripitem{border-top:1px solid #ececf0;padding-top:14px;margin-top:14px}
 .dripitem label{display:block;margin:6px 0}
 .dripitem input[type=text],.dripitem textarea{width:100%}
+
+/* Shopper profile in the customer portal (Dec 14, 2026) */
+.shop h3{margin:26px 0 10px}
+.shop-cart{display:flex;gap:18px;align-items:flex-start;background:#fff;border-radius:16px;padding:16px;border:1px solid var(--line)}
+.shop-cart img{width:120px;height:120px;object-fit:contain;border-radius:12px;background:#f5f5f7;flex:none}
+.shop-cart p{margin:6px 0}
+.shop-two{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.shop-tub{display:grid;gap:4px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;text-decoration:none;color:inherit}
+.shop-tub img{width:100%;aspect-ratio:1;object-fit:contain;background:#f5f5f7;border-radius:12px}
+.shop-tub b{font-size:18px}
+.shop-learn{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.shop-learn a{font-weight:700}
+@media (max-width:600px){.shop-cart{flex-direction:column}.shop-cart img{width:100%;height:auto;aspect-ratio:1}}

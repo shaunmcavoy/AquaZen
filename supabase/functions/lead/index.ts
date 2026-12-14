@@ -265,6 +265,7 @@ ${pr?.sale_price ? `<p style="margin:6px 0 0;font-size:16px;font-weight:700">${m
 <p style="margin:0 0 18px">Here they are, with your price and everything that comes with them, so you can come back whenever you're ready${build ? `. You were customizing the ${esc(build)}` : ""}.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr>${tubCell(pk[0], "Our pick for you")}${pk[1] ? tubCell(pk[1], "If you want more") : ""}</tr></table>
 <p style="margin:0 0 22px"><a href="${back}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Back to your two</a></p>
+${regBy.includes("profile") ? `<p style="margin:0 0 22px;padding:14px 18px;background:#fdf5e8;border-radius:12px">Everything is saved in your AquaZen profile: your answers, your two, your cart and today's package. Sign in any time at <a href="${SITE}/login/" style="color:#347c6e;font-weight:700">aquazen.ca/login</a> with your email and the password you chose.</p>` : ""}
 <p style="margin:0 0 12px;font-weight:700;font-size:17px">Everything that's saved for you</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 8px">
 ${li("Today's package, kept for you", "It's the season of giving back: every available upgrade for your model, steps, a cover lifter and delivery are included. When you're ready, that package is still yours. Delivery timing depends on stock at the time.")}

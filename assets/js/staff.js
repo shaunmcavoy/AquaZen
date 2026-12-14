@@ -912,6 +912,10 @@
   function logTry(cid, kind, note) {
     return sb.from('customer_contacts').insert({ customer_id: cid, kind: kind, by_id: me.user.id, note: note || null });
   }
+  // Shoppers and owners (Dec 14, 2026, Shaun: keep them apart for the content we send): an owner has bought; a shopper
+  // has an AquaZen profile (they saved their two) but hasn't bought; everyone else is a lead. Same rule as customer_segments.
+  function segOf(c) { return (c.sales || []).some(function (x) { return SIGNED.indexOf(x.status) >= 0; }) ? 'owner' : c.user_id ? 'shopper' : 'lead'; }
+  function segPill(k) { return k === 'owner' ? '<span class="pill pill-green">Owner</span>' : k === 'shopper' ? '<span class="pill pill-teal" title="Has an AquaZen profile: saved their hot tubs, hasn\u2019t bought yet">Shopper</span>' : ''; }
   function stagePill(k) { var st = STAGES[k]; return '<span class="pill pill-' + st[1] + '">' + st[0] + '</span>'; }
   var custCache = [], custStage = 'all';
   // Team members who can own customers (admins and salespeople), for assigning leads.
@@ -925,10 +929,10 @@
   function loadCustomers() {
     if (!dripLoaded) { dripLoaded = true; loadDrip(); }
     if (me.profile.role === 'admin' && !teamCache) { getTeam().then(function () { if (custCache) renderCustomers(); }); }
-    sb.from('customers').select('id,name,email,cell,city_pc,coupon,heard_about,created_at,created_by,qualified_at,visit_booked_at,visit_held_at,unqualified_at,cold_at,last_reply_at,customer_contacts(kind,at),sales(id,number,status,total,balance,balance_paid_at,product_type,tub_model,sauna_model,created_at,salesperson_id,profiles!sales_salesperson_id_fkey(full_name,email))')
+    sb.from('customers').select('id,name,email,cell,city_pc,coupon,heard_about,created_at,created_by,user_id,account_at,qualified_at,visit_booked_at,visit_held_at,unqualified_at,cold_at,last_reply_at,customer_contacts(kind,at),sales(id,number,status,total,balance,balance_paid_at,product_type,tub_model,sauna_model,created_at,salesperson_id,profiles!sales_salesperson_id_fkey(full_name,email))')
       .order('created_at', { ascending: false }).limit(1000).then(function (r) {
         if (r.error) { $('#custRows').innerHTML = '<p class="empty">' + AZ.esc(r.error.message) + '</p>'; return; }
-        custCache = (r.data || []).map(function (c) { var st = stageOf(c); c._stage = st.key; c._deal = st.deal; c._tries = triesOf(c); c._ready = ['lead', 'qualified', 'visit_booked', 'visit_held'].indexOf(c._stage) >= 0 && c._tries.ready; return c; });
+        custCache = (r.data || []).map(function (c) { var st = stageOf(c); c._stage = st.key; c._deal = st.deal; c._tries = triesOf(c); c._seg = segOf(c); c._ready = ['lead', 'qualified', 'visit_booked', 'visit_held'].indexOf(c._stage) >= 0 && c._tries.ready; return c; });
         renderCustomers();
       });
   }
@@ -936,6 +940,8 @@
     var counts = { all: custCache.length }; Object.keys(STAGES).forEach(function (k) { counts[k] = 0; });
     custCache.forEach(function (c) { counts[c._stage]++; });
     counts.ready = custCache.filter(function (c) { return c._ready; }).length;
+    counts['seg-shopper'] = custCache.filter(function (c) { return c._seg === 'shopper'; }).length;
+    counts['seg-owner'] = custCache.filter(function (c) { return c._seg === 'owner'; }).length;
     counts.unassigned = custCache.filter(function (c) { return !c.created_by && !(c.sales || []).length; }).length;
     // Only the stages someone is actually in, so the room stays simple.
     $$('#custFilters .chip').forEach(function (b) { var n = counts[b.dataset.stage]; b.querySelector('span').textContent = n ? '(' + n + ')' : ''; b.hidden = !n && b.dataset.stage !== 'all' && b.dataset.stage !== custStage || (b.dataset.stage === 'unassigned' && me.profile.role !== 'admin'); });
@@ -943,6 +949,7 @@
     var rows = custCache.filter(function (c) {
       if (custStage === 'unassigned') { if (c.created_by || (c.sales || []).length) return false; }
       else if (custStage === 'ready') { if (!c._ready) return false; }
+      else if (custStage.indexOf('seg-') === 0) { if (c._seg !== custStage.slice(4)) return false; }
       else if (custStage !== 'all' && c._stage !== custStage) return false;
       return !q || [c.name, c.email, c.cell, c.city_pc].join(' ').toLowerCase().indexOf(q) >= 0;
     });
@@ -957,7 +964,7 @@
       if (c.heard_about) meta.push(AZ.esc(c.heard_about));
       if (c._tries.n && ['lead', 'qualified', 'visit_booked', 'visit_held'].indexOf(c._stage) >= 0) meta.push(c._tries.n + (c._tries.n === 1 ? ' try' : ' tries'));
       return '<article class="xcard" data-cid="' + c.id + '" tabindex="0">' +
-        '<div class="xcard-top"><h3>' + AZ.esc(c.name || 'No name yet') + '</h3>' + stagePill(c._stage) + (c._ready ? ' <span class="pill pill-cold">Ready to go cold</span>' : '') + '</div>' +
+        '<div class="xcard-top"><h3>' + AZ.esc(c.name || 'No name yet') + '</h3>' + stagePill(c._stage) + ' ' + segPill(c._seg) + (c._ready ? ' <span class="pill pill-cold">Ready to go cold</span>' : '') + '</div>' +
         '<p class="xcard-what">' + AZ.esc(what) + (c.coupon ? ' <span class="pill coupon-pill">$500 coupon</span>' : '') + '</p>' +
         (bal ? '<p class="xcard-owing">' + AZ.money(bal) + ' still owing</p>' : '') +
         '<p class="xcard-meta">' + meta.filter(Boolean).join(' · ') + '</p>' +
@@ -988,7 +995,10 @@
       if (!r.data) { AZ.toast("That customer wasn't found."); location.hash = 'customers'; return; }
       var c = currentCust = r.data, st = stageOf(c);
       CFIELDS.forEach(function (k) { cform[k].value = c[k] || ''; });
-      $('#custHeading').textContent = c.name; $('#custStage').innerHTML = stagePill(st.key) + (c.coupon ? ' <span class="pill coupon-pill" title="$500 off any Series Two or Series Three hot tub">$500 coupon ' + AZ.esc(c.coupon) + '</span>' : '');
+      var sv = c.saved || {}, ct = c.cart;
+      var prof = c.user_id && segOf(c) === 'shopper' ? '<p class="muted" style="margin:8px 0 0">AquaZen profile' + (c.account_at ? ' since ' + AZ.date(c.account_at) : '') + (sv.picks && sv.picks.length ? '. Saved: ' + AZ.esc(sv.picks.map(function (k) { return k.charAt(0).toUpperCase() + k.slice(1); }).join(' and ')) : '') +
+        (ct && ct.model ? '. In their cart: the ' + AZ.esc(ct.model) + (ct.colour ? ' in ' + AZ.esc(ct.colour) : '') + (ct.price ? ' at ' + AZ.money(ct.price - (ct.coupon ? 500 : 0)) : '') : '') + '.</p>' : '';
+      $('#custHeading').textContent = c.name; $('#custStage').innerHTML = stagePill(st.key) + ' ' + segPill(segOf(c)) + prof + (c.coupon ? ' <span class="pill coupon-pill" title="$500 off any Series Two or Series Three hot tub">$500 coupon ' + AZ.esc(c.coupon) + '</span>' : '');
       $('#custNewSale').href = '#new-c-' + c.id; $('#custNewSale').hidden = false;
       renderSteps(c);
       renderTries(c);

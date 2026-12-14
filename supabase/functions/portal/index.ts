@@ -3259,6 +3259,66 @@ ${now.access_customer_notes ? `<p style="white-space:pre-line"><b>Their notes:</
   return jsonAuth(req, { ok: true, sent: b.send === true, access: await accessOf(now), needed: ACCESS_NEEDED });
 }
 
+// ---- Shopper accounts and the cart (Dec 14, 2026, Shaun: "like Amazon") ----
+// After the five questions people save their two to an AquaZen profile: a real login (role customer) from the first
+// save, so their research, builds and cart follow them to any device, and the same account becomes their owner account
+// when they buy. customer_segments (033) tells shoppers, owners and leads apart for content.
+// POST {action:"signup", email, password, first, phone?, saved?, cart?}  public; the lead function has already saved the lead.
+// POST {action:"get"}  signed in: {first, saved, cart, coupon, assess, owner}
+// POST {action:"save", saved?, cart?}  signed in.
+function cleanSaved(v: unknown): Record<string, unknown> {
+  if (!v || typeof v !== "object") return {};
+  const s = JSON.stringify(v);
+  return s.length > 20000 ? {} : JSON.parse(s);
+}
+async function route_shopper(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  if (b.action === "signup") {
+    const email = String(b.email ?? "").trim().toLowerCase(), pw = String(b.password ?? ""), first = String(b.first ?? "").trim().slice(0, 60);
+    const phone = String(b.phone ?? "").trim().slice(0, 40);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return jsonAuth(req, { error: "Add your email." }, 400);
+    if (pw.length < 8) return jsonAuth(req, { error: "Choose a password of at least 8 characters." }, 400);
+    if (!first) return jsonAuth(req, { error: "Add your first name." }, 400);
+    const { data: prof } = await db.from("profiles").select("id, role").eq("email", email).maybeSingle();
+    if (prof) return jsonAuth(req, { error: "You already have an AquaZen account with this email. Sign in with your password.", exists: true }, 409);
+    const { data: u, error } = await db.auth.admin.createUser({ email, password: pw, email_confirm: true, user_metadata: { full_name: first, role: "customer" } });
+    if (error || !u.user) { console.error("shopper signup", error); return jsonAuth(req, { error: "We couldn't create your account. Please try again, or call or text 236-304-4424." }, 500); }
+    await db.from("profiles").update({ full_name: first, password_set_at: new Date().toISOString() }).eq("id", u.user.id).then(() => {}, () => {});
+    // Their customer record (made by the lead function a moment ago), linked to the login.
+    const { data: c } = await db.from("customers").select("id, saved").ilike("email", email).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const patch = { user_id: u.user.id, account_at: new Date().toISOString(), saved: { ...(c?.saved ?? {}), ...cleanSaved(b.saved) }, cart: b.cart && typeof b.cart === "object" ? cleanSaved(b.cart) : null };
+    if (c) await db.from("customers").update(patch).eq("id", c.id);
+    else await db.from("customers").insert({ name: first, email, cell: phone || null, heard_about: "Website: saved to their profile", ...patch });
+    return jsonAuth(req, { ok: true });
+  }
+  const me = await caller(req);
+  if (!me) return jsonAuth(req, { error: "Please sign in." }, 401);
+  const { data: cs } = await db.from("customers").select("id, name, coupon, assess_token, saved, cart, user_id").eq("user_id", me.user.id).order("created_at", { ascending: false });
+  // deno-lint-ignore no-explicit-any
+  let c: any = cs?.[0];
+  if (!c && me.profile.role === "customer") {
+    // An older owner account, or a login made before its customer record: find them by email.
+    const { data: byEmail } = await db.from("customers").select("id, name, coupon, assess_token, saved, cart, user_id").ilike("email", me.user.email ?? "").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (byEmail) { await db.from("customers").update({ user_id: me.user.id }).eq("id", byEmail.id); c = byEmail; }
+  }
+  if (b.action === "save") {
+    if (!c) return jsonAuth(req, { error: "We couldn't find your profile." }, 404);
+    const patch: Record<string, unknown> = {};
+    if (b.saved !== undefined) patch.saved = { ...(c.saved ?? {}), ...cleanSaved(b.saved) };
+    if (b.cart !== undefined) patch.cart = b.cart && typeof b.cart === "object" ? cleanSaved(b.cart) : null;
+    if (Object.keys(patch).length) await db.from("customers").update(patch).eq("id", c.id);
+    return jsonAuth(req, { ok: true });
+  }
+  let owner = false;
+  if (c) {
+    const { count } = await db.from("sales").select("id", { count: "exact", head: true }).in("customer_id", (cs ?? [c]).map((x: { id: string }) => x.id)).not("status", "in", "(draft,cancelled,awaiting_customer)");
+    owner = (count ?? 0) > 0;
+  }
+  return jsonAuth(req, { first: firstNameOf(me.profile.full_name ?? c?.name ?? ""), saved: c?.saved ?? {}, cart: c?.cart ?? null, coupon: c?.coupon ?? null, assess: c?.assess_token ?? null, owner });
+}
+
 // ---- Free delivery assessment (Save my two, Dec 14, 2026) ----
 // A lead (no account) opens /assess/?t=<customers.assess_token> from their "Your two hot tubs are saved" email and adds
 // access photos to their own customer record, the same slots as Get ready for delivery. Send tells the leads team.
@@ -4982,7 +5042,9 @@ async function route_web_order(req: Request): Promise<Response> {
     return json(req, {
       // deno-lint-ignore no-explicit-any
       tubs: (rows ?? []).filter((r: any) => r.product_lines?.show_price).map((r: any) => ({ model: r.model, line: r.product_lines?.name, msrp: Number(r.msrp), price: Number(r.sale_price), stock: WEB_STOCK[r.product_lines?.name] || "in" })),
-      included: incl.map((a) => ({ kind: a.kind, name: a.name, price: Number(a.sale_price) })),
+      included: incl.map((a) => ({ id: a.id, kind: a.kind, name: a.name, price: Number(a.sale_price) })),
+      // The cart (Dec 14, 2026): any other add-on offered in Products, at its price, for them to choose.
+      extras: (adds ?? []).filter((a) => !incl.includes(a)).map((a) => ({ id: a.id, kind: a.kind, name: a.name, price: Number(a.sale_price) })),
       upgrades: UPGRADE_ITEMS,
       stock: ((await db.from("stock").select("model, colour, qty, as_of")).data ?? []),
     });
@@ -5024,8 +5086,16 @@ async function route_web_order(req: Request): Promise<Response> {
     if (error || !c) { console.error("web order customer", error); return json(req, { error: "Something went wrong saving your details. Please try again, or call or text 236-304-4424." }, 500); }
     customerId = c.id;
   }
-  const up = UPGRADE_ITEMS[line] || [];
-  const extras = incl.map((a) => ({ id: a.id, name: a.name, price: 0, list: Number(a.sale_price) }));
+  // The cart (Dec 14, 2026): what they chose. Without a choice (older pages) everything included comes along.
+  // Delivery always comes; the season of giving back's add-ons are $0 when chosen; other add-ons are at their price.
+  const it = b.items && typeof b.items === "object" ? b.items : null;
+  const pickedUp = it && Array.isArray(it.upgrades) ? new Set((it.upgrades as unknown[]).map(String)) : null;
+  const pickedAdd = it && Array.isArray(it.addons) ? new Set((it.addons as unknown[]).map(String)) : null;
+  const up = (UPGRADE_ITEMS[line] || []).filter((u) => !pickedUp || pickedUp.has(u.name));
+  const extras = [
+    ...incl.filter((a) => !pickedAdd || a.kind === "delivery" || pickedAdd.has(a.id)).map((a) => ({ id: a.id, name: a.name, price: 0, list: Number(a.sale_price) })),
+    ...(adds ?? []).filter((a) => !incl.includes(a) && pickedAdd?.has(a.id)).map((a) => ({ id: a.id, name: a.name, price: Number(a.sale_price), list: Number(a.sale_price) })),
+  ];
   const est = WEB_STOCK[line] === "out" ? "About three months (Series One is on order). Shaun will confirm." : "About three weeks (in stock). Shaun will confirm your delivery day.";
   const { data: sale, error } = await db.from("sales").insert({
     customer_id: customerId, status: "draft", product_type: "hot_tub", tub_make: "AquaSolus", tub_model: tub.model, tub_line: line || null,
@@ -5059,7 +5129,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-conv-ad": route_meta_conv_ad, "assess": route_assess, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-conv-ad": route_meta_conv_ad, "assess": route_assess, "shopper": route_shopper, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "drip": route_drip, "drip-unsub": route_drip_unsub, "drip-emails": route_drip_emails, "drip-test": route_drip_test, "invite-accept": route_invite_accept, "password-set": route_password_set, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,

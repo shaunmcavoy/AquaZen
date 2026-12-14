@@ -10,7 +10,17 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(n) { return '$' + Math.round(n).toLocaleString('en-CA'); }
   function load() { try { return JSON.parse(localStorage.getItem('az-match') || '{}') || {}; } catch (e) { return {}; } }
-  function save() { try { localStorage.setItem('az-match', JSON.stringify(M)); } catch (e) {} }
+  function save() { try { localStorage.setItem('az-match', JSON.stringify(M)); } catch (e) {} if (typeof sync === 'function') sync(); }
+  // Their AquaZen profile (Dec 14, 2026): once they've saved, everything here follows them to any device.
+  var signedIn = false, syncT = null;
+  function profileData() {
+    return { answers: M.answers || {}, readable: M.readable || {}, picks: picks.slice(0, 2), looked: M.looked || [], chosen: chosen || '', colour: colour || '', items: M.items || {}, recommendation: M.recommendation || '', updated: Date.now() };
+  }
+  function sync() {
+    if (!signedIn || !window.AZ || !window.AZ.api) return;
+    clearTimeout(syncT);
+    syncT = setTimeout(function () { window.AZ.api('shopper', { action: 'save', saved: profileData(), cart: cartNow() }).catch(function () {}); }, 1200);
+  }
 
   var M = load();
   var q = new URLSearchParams(location.search);
@@ -22,7 +32,23 @@
   if (back) { M.coupon = q.get('c').toUpperCase(); M.noah = M.noah || Date.now(); if (urlPicks && !(M.picks || []).length) { M.picks = urlPicks; personal = true; } }
   var picks = (urlPicks || M.picks || []).filter(function (k) { return T[k]; });
   var hasAnswers = personal && M.answers && Object.keys(M.answers).length > 1;
-  if (!picks.length) { $('#yhNone').hidden = false; document.querySelector('.yh-hero').hidden = true; document.querySelector('.yh-pick').hidden = true; return; }
+  if (!picks.length) {
+    $('#yhNone').hidden = false; document.querySelector('.yh-hero').hidden = true; document.querySelector('.yh-pick').hidden = true;
+    // Signed in on a new device: bring back the two saved in their profile.
+    try {
+      if (window.AZ && window.AZ.me) window.AZ.me().then(function (me) {
+        if (!me || me.profile.role !== 'customer') return;
+        return window.AZ.api('shopper', { action: 'get' }).then(function (g) {
+          var sv = g.saved || {};
+          if (!(sv.picks || []).length) return;
+          localStorage.setItem('az-match', JSON.stringify({ answers: sv.answers || {}, readable: sv.readable || {}, picks: sv.picks, looked: sv.looked || [], items: sv.items || {}, recommendation: sv.recommendation || '',
+            chosen: (g.cart && g.cart.slug) || sv.chosen || '', colour: (g.cart && g.cart.colour) || sv.colour || '', first: g.first || '', coupon: g.coupon || '', assess: g.assess || '', account: true, at: Date.now() }));
+          location.reload();
+        });
+      }).catch(function () {});
+    } catch (e) {}
+    return;
+  }
 
   var A = M.answers || {}, first = (M.first || '').trim();
   // Real stock (Shaun, Dec 6, 2026): in-stock units at the AquaSolus distribution centre, shared by every dealer in
@@ -282,6 +308,23 @@
   // ---------- The builder ----------
   function isSeries1(k) { return T[k].series === 'Series One'; }
   function couponOk() { return M.coupon && /^ZEN-[A-Z0-9]+-500$/.test(M.coupon) && !isSeries1(chosen); }
+  // The cart's choices, per hot tub series (upgrade names) and add-on (id). Missing means the default:
+  // included things on, optional extras off.
+  function items() { var i = M.items || {}; return { up: i.up || {}, add: i.add || {} }; }
+  function itemsForOrder() {
+    if (!P || !chosen) return null;
+    var it = items(), ups = P.upgrades[T[chosen].series] || [];
+    return {
+      upgrades: ups.filter(function (u) { return it.up[u.name] !== false; }).map(function (u) { return u.name; }),
+      addons: (P.included || []).filter(function (a) { return a.kind === 'delivery' || it.add[a.id] !== false; }).map(function (a) { return a.id; })
+        .concat((P.extras || []).filter(function (a) { return it.add[a.id] === true; }).map(function (a) { return a.id; }))
+    };
+  }
+  function cartNow() {
+    if (!chosen) return null;
+    var p = priceOf(chosen);
+    return { model: T[chosen].name, slug: chosen, colour: colour, items: itemsForOrder(), coupon: couponOk() ? M.coupon : '', price: p ? p.price : null, msrp: p ? p.msrp : null, at: Date.now() };
+  }
   function build() {
     var sec = $('#build');
     if (!chosen) { sec.hidden = true; return; }
@@ -299,23 +342,39 @@
       (colour ? '<p class="yh-sub yh-shellnote">' + (colour === 'Odyssey' && !(t.photos_od && t.photos_od.length) ? 'Here&rsquo;s the ' + esc(t.name) + ' in Sterling Silver. Odyssey photos of this model are coming soon.' : 'Your ' + esc(t.name) + ' in ' + esc(colour) + '.') + '</p>' + gallery(chosen) : '') +
       '</div>';
     if (!p) { $('#yhBuild').innerHTML = h + '<p class="yh-sub">Loading your price&hellip;</p>'; wire(); return; }
-    // Price
-    var upTotal = 0, incTotal = 0;
-    var bigSave = p.msrp + ups.reduce(function (a, u) { return a + u.price; }, 0) + inc.reduce(function (a, x) { return a + x.price; }, 0) - (p.price - (couponOk() ? 500 : 0));
-    h += '<div class="yh-savebig"><span>You save</span><b>' + money(bigSave) + '</b><em>' + Math.round(bigSave / (bigSave + p.price - (couponOk() ? 500 : 0)) * 100) + '% off everything, with the season of giving back' + (couponOk() ? ' and your coupon' : '') + '</em></div>';
-    h += '<div class="yh-step"><h3>2. Your price</h3><div class="yh-bill">' +
-      '<div class="yh-row yh-main"><span>AquaSolus ' + esc(t.name) + '</span><span><s>' + money(p.msrp) + '</s> ' + money(p.price) + '</span></div>' +
-      '<p class="yh-group">Every available upgrade<em>Included for the season of giving back</em></p>';
-    ups.forEach(function (u) { upTotal += u.price; h += '<div class="yh-row"><span>' + esc(u.name) + '</span><span><s>' + money(u.price) + '</s> <b class="zero">$0</b></span></div>'; });
-    h += '<p class="yh-group">Accessories and delivery<em>Our season of giving back to you</em></p>';
-    inc.forEach(function (a) { incTotal += a.price; h += '<div class="yh-row"><span>' + esc(a.kind === 'delivery' ? 'Delivery and set-up' : a.name) + '</span><span><s>' + money(a.price) + '</s> <b class="zero">$0</b></span></div>'; });
+    // Your cart (Dec 14, 2026, Shaun: itemize what we sell so they choose what comes with their hot tub; show the full
+    // retail price, what they save, then their price). Everything in the season of giving back is ticked and $0; they
+    // can untick what they don't need. Delivery always comes. Any other add-on in Products is theirs to add at its price.
+    var ex = P ? (P.extras || []) : [], it = items();
+    var on = function (kind, key) { return kind === 'up' ? it.up[key] !== false : kind === 'inc' ? it.add[key] !== false : it.add[key] === true; };
+    var upTotal = 0, incTotal = 0, exTotal = 0;
+    ups.forEach(function (u) { if (on('up', u.name)) upTotal += u.price; });
+    inc.forEach(function (a) { if (a.kind === 'delivery' || on('inc', a.id)) incTotal += a.price; });
+    ex.forEach(function (a) { if (on('ex', a.id)) exTotal += a.price; });
     var coupon = couponOk() ? 500 : 0;
+    var total = p.price - coupon + exTotal, value = p.msrp + upTotal + incTotal + exTotal;
+    var bigSave = value - total;
+    h += '<div class="yh-savebig"><span>You save</span><b>' + money(bigSave) + '</b><em>' + Math.round(bigSave / value * 100) + '% off everything, with the season of giving back' + (coupon ? ' and your coupon' : '') + '</em></div>';
+    var row = function (kind, key, name, price, locked, free) {
+      var c = locked || on(kind, key);
+      return '<label class="yh-row yh-item' + (c ? ' on' : '') + (locked ? ' locked' : '') + '"><span><input type="checkbox" data-item="' + kind + '" data-key="' + esc(key) + '"' + (c ? ' checked' : '') + (locked ? ' disabled' : '') + '> ' + esc(name) + (locked ? ' <small>Always included</small>' : '') + '</span>' +
+        '<span>' + (!c ? '<small>Not in your cart</small>' : free ? '<s>' + money(price) + '</s> <b class="zero">$0</b>' : money(price)) + '</span></label>';
+    };
+    h += '<div class="yh-step"><h3>2. Your cart</h3><p class="yh-sub">Everything that comes with it, item by item. It&rsquo;s the season of giving back, so it&rsquo;s all ticked and included at $0. Untick anything you don&rsquo;t need.</p><div class="yh-bill">' +
+      '<div class="yh-row yh-main"><span>AquaSolus ' + esc(t.name) + (colour ? ' <small>' + esc(colour) + '</small>' : '') + '</span><span><s>' + money(p.msrp) + '</s> ' + money(p.price) + '</span></div>' +
+      '<p class="yh-group">Every available upgrade<em>Included for the season of giving back</em></p>';
+    ups.forEach(function (u) { h += row('up', u.name, u.name, u.price, false, true); });
+    h += '<p class="yh-group">Accessories and delivery<em>Our season of giving back to you</em></p>';
+    inc.forEach(function (a) { h += row('inc', a.id, a.kind === 'delivery' ? 'Delivery and set-up' : a.name, a.price, a.kind === 'delivery', true); });
+    if (ex.length) {
+      h += '<p class="yh-group">Add to your order<em>Optional</em></p>';
+      ex.forEach(function (a) { h += row('ex', a.id, a.name, a.price, false, false); });
+    }
     if (coupon) h += '<div class="yh-row coupon"><span>Your AquaZen coupon <small>' + esc(M.coupon) + '</small></span><span>&minus;$500</span></div>';
-    var total = p.price - coupon, value = p.msrp + upTotal + incTotal;
-    h += '<div class="yh-row retail"><span>Full retail value</span><span>' + money(value) + '</span></div>' +
+    h += '<div class="yh-row retail"><span>Full retail price</span><span>' + money(value) + '</span></div>' +
       '<div class="yh-row save"><span>You save</span><span>&minus;' + money(value - total) + '</span></div>' +
-      '<div class="yh-row total"><span>Your total before taxes</span><span>' + money(total) + '</span></div>' +
-      '<p class="yh-note">Plus GST and PST, about ' + money(total * 1.12) + ' in total.</p></div>';
+      '<div class="yh-row total"><span>Your price before taxes</span><span>' + money(total) + '</span></div>' +
+      '<p class="yh-note">Plus GST and PST, about ' + money(total * 1.12) + ' in total.' + (signedIn ? ' Your cart is saved to your profile.' : '') + '</p></div>';
     if (!coupon && !isSeries1(chosen)) {
       h += '<div class="yh-reg"><div class="yh-reg-l"><b>Register for $500 off</b><span>' + (/^presentation/.test((M.answers || {}).source || '') ? 'A thank-you for watching.' : 'Our thank-you for finding your Zen.') + ' Noah registers it to you and emails you the code, and Shaun gives you a call to answer your questions. It never expires.</span></div>' +
         '<button type="button" class="pill yh-reg-b">Register for $500 off</button></div>';
@@ -449,6 +508,14 @@
     var reg = $('.yh-reg-b'); if (reg) reg.addEventListener('click', function () { if (window.AZNoah && window.AZNoah.register) window.AZNoah.register(); try { if (window.fbq) fbq('trackCustom', 'CouponRegisterTapped'); } catch (e) {} });
     var nb = $('.yh-noah'); if (nb) nb.addEventListener('click', function () { if (window.AZNoah) window.AZNoah.open(); });
     var go = $('#yhGo'); if (go) go.addEventListener('click', buy);
+    document.querySelectorAll('[data-item]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        var it = items(), k = cb.dataset.key;
+        if (cb.dataset.item === 'up') it.up[k] = cb.checked; else it.add[k] = cb.checked;
+        M.items = it; save(); keep(); build(); sync();
+        try { if (window.fbq) fbq('trackCustom', 'CartChanged', { item: k, on: cb.checked }); } catch (e) {}
+      });
+    });
     var mb = $('.yh-move-b'); if (mb) mb.addEventListener('click', function () { moveOpen(mb.dataset.k, mb.dataset.dir); });
     var bb = $('.yh-back-b'); if (bb) bb.addEventListener('click', function () { var u = $('.yh-undo .link-btn'); if (u) u.click(); else if (undo) { keep(); var x = undo; undo = null; picks = x.picks; LABEL[1] = x.label; chosen = x.from; M.chosen = chosen; save(); two(); build(); tell(); } });
     ['name', 'email', 'phone', 'address', 'city'].forEach(function (k) { var el = $('#yh_' + k); if (el && typed[k]) el.value = typed[k]; });
@@ -476,7 +543,7 @@
     err.textContent = ''; go.disabled = true; go.textContent = 'Building your order…';
     try { if (window.fbq) fbq('track', 'InitiateCheckout', { content_name: T[chosen].name, currency: 'CAD', value: (priceOf(chosen) || {}).price || 0 }); } catch (e) {}
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      model: T[chosen].name, colour: colour, pay: pay, coupon: couponOk() ? M.coupon : '',
+      model: T[chosen].name, colour: colour, pay: pay, coupon: couponOk() ? M.coupon : '', items: itemsForOrder(),
       name: v('name'), email: v('email'), phone: v('phone'), address: v('address'), city_pc: v('city')
     }) }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.sign_url) throw new Error(j.error || 'Something went wrong.');
@@ -529,28 +596,27 @@
       '<span class="fzc-thanks">' + cpThanks() + ' On top of the season of giving back, and it never expires.</span></div>' +
       '<div class="fzc-stub"><span class="fzc-eye">' + (code ? 'Your code' : 'Code') + '</span><b>' + (code ? esc(code) : 'ZEN-•••-500') + '</b></div></div>';
   }
-  // ---------- Save my two (Dec 14, 2026, Shaun): give far more than we ask, and never hold back the hot tubs or the price.
-  // Under their two hot tubs (so it adds to them instead of getting in the way): for a first name and email they get
-  // their two emailed with prices, today's package kept, a free delivery assessment, a stock heads-up, the presentation
-  // and the $500 coupon. Everything is offered to everyone; only the headline rotates (sticky per browser), so we learn
-  // which value people care about most. ----------
+  // ---------- Save to my profile (Dec 14, 2026, Shaun): right after the questions (and Noah's video), a bold block that
+  // sells the value of an AquaZen profile, then their two hot tubs underneath, never hidden behind it. For a first name,
+  // email and password they get a real account: their two saved and emailed with prices, their cart, today's package
+  // kept, a free delivery assessment, a stock heads-up, everything to learn about hot tubs, and the $500 coupon.
+  // Only the headline rotates (sticky per browser), so we learn which value people care about most. ----------
   var SAVE_HEADS = {
-    package: { h: 'Not ready today? Save your two, and today’s package with them.', p: 'Take your time. Everything below is saved for you, by email, for whenever you’re ready.' },
-    assess: { h: 'Save your two, with a free delivery assessment.', p: 'Send a few photos of your spot and we’ll tell you which one fits and how we’ll get it there.' },
-    all: { h: 'Save your two. We’ll send you everything that comes with them.', p: 'One email with your two, your price and all of this, so you can come back whenever you’re ready.' }
+    time: { h: 'Your time is valuable. Save your progress for when you’re ready.', p: 'Everything you’ve found today stays in your AquaZen profile, on any device, whenever you come back.' },
+    package: { h: 'Not ready today? Keep your two, your cart and today’s package.', p: 'Take your time. Your profile holds all of it, ready whenever you are.' },
+    guide: { h: 'We have so much to give you. Start with your own AquaZen profile.', p: 'Everything you need to learn about hot tubs, and an AquaZen experience that keeps giving long after delivery day.' }
   };
   var saveV = (function () {
-    try { var v = localStorage.getItem('az-save-v'); if (SAVE_HEADS[v]) return v; v = Object.keys(SAVE_HEADS)[Math.floor(Math.random() * 3)]; localStorage.setItem('az-save-v', v); return v; } catch (e) { return 'all'; }
+    try { var v = localStorage.getItem('az-save-v2'); if (SAVE_HEADS[v]) return v; v = Object.keys(SAVE_HEADS)[Math.floor(Math.random() * 3)]; localStorage.setItem('az-save-v2', v); return v; } catch (e) { return 'time'; }
   })();
   function saveList() {
     var two = picks.length > 1 ? 'your two' : 'your hot tub';
     var items = [
-      ['Your ' + (picks.length > 1 ? 'two' : 'hot tub') + ', saved and emailed', 'Photos, side by side, your price and everything included, with a link straight back. No account, no password.'],
+      ['Your research, saved', 'Your answers, ' + two + ', everything you compared and your cart, on any device. Pick up right where you left off.'],
       ['Today’s package, kept for you', 'Every available upgrade, steps, a cover lifter and delivery, honoured when you’re ready. Delivery timing depends on stock at the time.'],
       ['A free delivery assessment', 'Send photos of your spot and the way in, which means we can tell you which one fits and how we’ll get it there. No surprises.'],
       ['A heads-up on stock', 'These are shared by every AquaSolus dealer in North America. If ' + two + ' start running low, we’ll let you know.'],
-      ['Easy to share', 'It’s all in one email, so you can decide together with whoever you’d be soaking with.'],
-      ['The 5-minute presentation', 'What makes a great hot tub, for when you have a quiet moment.'],
+      ['Guided by people who’ve done this for years', 'Shaun and Tovi help you choose, and look after you long after your hot tub is in your backyard.'],
       ['$500 off, on top', 'Your own AquaZen coupon for any Series Two or Series Three hot tub. It never expires.']
     ];
     return '<ul class="yh-sv-list">' + items.map(function (x) { return '<li><b>' + x[0] + '</b><span>' + x[1] + '</span></li>'; }).join('') + '</ul>';
@@ -558,39 +624,67 @@
   function cpBox() {
     var sec = $('#yhCp'), box = $('#yhCpIn'); if (!sec || !box) return;
     sec.hidden = false;
-    var hl = $('#yhSaveLink');
-    if (M.coupon) {
-      if (hl) hl.hidden = true;
-      box.innerHTML = '<div class="yh-sv done"><div class="yh-sv-l"><p class="yh-sv-eye">Saved</p><h2>It’s in your inbox' + (first ? ', ' + esc(first) : '') + '.</h2>' +
-        '<p>Your two, your price and today’s package are saved, and your $500 coupon is applied when you customize either one below.</p>' +
-        (M.assess ? '<p><a class="pill" href="/assess/?t=' + encodeURIComponent(M.assess) + '" data-assess>Send photos for my free delivery assessment</a></p>' : '') +
-        '<p class="yh-sv-small">Take your time. When you’re ready, the link in your email brings you straight back.</p></div>' +
-        '<div class="yh-sv-r">' + cpArt(M.coupon) + '</div></div>';
+    if (signedIn || M.coupon && M.account) {
+      box.innerHTML = '<div class="yh-sv done"><div class="yh-sv-l"><p class="yh-sv-eye">Your AquaZen profile</p><h2>It’s all saved' + (first ? ', ' + esc(first) : '') + '.</h2>' +
+        '<p>Your answers, your two, your cart and today’s package are in your profile, and your $500 coupon is applied when you customize either one below.</p>' +
+        '<p class="yh-sv-btns"><a class="pill" href="/portal/">Open my profile</a>' + (M.assess ? '<a class="pill pill-ghost" href="/assess/?t=' + encodeURIComponent(M.assess) + '" data-assess>Free delivery assessment</a>' : '') + '</p>' +
+        '<p class="yh-sv-small">Take your time. Sign in at aquazen.ca any time and everything is right where you left it.</p></div>' +
+        '<div class="yh-sv-r">' + (M.coupon ? cpArt(M.coupon) : '') + '</div></div>';
       var ab = $('[data-assess]'); if (ab) ab.addEventListener('click', function () { try { if (window.fbq) fbq('trackCustom', 'AssessOpened'); } catch (e) {} });
       return;
     }
-    if (hl) { hl.hidden = false; hl.onclick = function (e) { e.preventDefault(); sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); try { if (window.fbq) fbq('trackCustom', 'SaveLinkTapped', { v: saveV }); } catch (er) {} }; }
     var H = SAVE_HEADS[saveV];
-    box.innerHTML = '<div class="yh-sv"><div class="yh-sv-l"><p class="yh-sv-eye">Save my two</p><h2>' + H.h + '</h2><p>' + H.p + '</p>' + saveList() + '</div>' +
-      '<form class="yh-sv-r" novalidate><p class="yh-sv-for">All of this, for your first name and email.</p>' +
+    box.innerHTML = '<div class="yh-sv"><div class="yh-sv-l"><p class="yh-sv-eye">Save to my profile</p><h2>' + H.h + '</h2><p class="yh-sv-lede">' + H.p + '</p>' + saveList() + '</div>' +
+      '<form class="yh-sv-r" novalidate><p class="yh-sv-for">Create your free AquaZen profile</p>' +
       '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +
       '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
+      '<input name="password" type="password" autocomplete="new-password" placeholder="Choose a password (8+ characters)" aria-label="Choose a password">' +
       '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone (optional)" aria-label="Phone, optional"></div>' +
-      '<button class="pill" type="submit">Save my two</button><p class="yh-cp-err" role="alert"></p>' +
-      '<p class="yh-sv-small">One email from Shaun with everything above. We only write again if your stock runs low or you ask us to.</p></form></div>';
+      '<button class="pill" type="submit">Save to my profile</button><p class="yh-cp-err" role="alert"></p>' +
+      '<p class="yh-sv-small">Free, no spam. One email from Shaun with your two, and we only write again if your stock runs low or you ask us to. <button type="button" class="link-btn" data-signin>Already have a profile? Sign in</button></p></form></div>' +
+      '<p class="yh-sv-skip"><a class="link" href="#yhTwo" data-cp-go>Or see your two first</a></p>';
     var f = $('.yh-sv form');
-    f.addEventListener('submit', function (e) { e.preventDefault(); cpSend(f); });
+    f.addEventListener('submit', function (e) { e.preventDefault(); f.dataset.mode === 'signin' ? signIn(f) : cpSend(f); });
+    $('[data-signin]').addEventListener('click', function () { signInMode(f); });
+    $('[data-cp-go]').addEventListener('click', function (e) { e.preventDefault(); $('.yh-pick').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     try {
       var seen = false, io = new IntersectionObserver(function (es) { if (!seen && es.some(function (x) { return x.isIntersecting; })) { seen = true; io.disconnect(); if (window.fbq) fbq('trackCustom', 'SaveShown', { v: saveV }); } }, { threshold: 0.4 });
       io.observe(sec);
     } catch (e) {}
   }
+  function signInMode(f) {
+    f.dataset.mode = 'signin';
+    f.querySelector('.yh-sv-for').textContent = 'Welcome back. Sign in to your profile';
+    f.first.hidden = true; f.phone.hidden = true; f.password.placeholder = 'Your password'; f.password.autocomplete = 'current-password';
+    f.querySelector('button[type=submit]').textContent = 'Sign in and save';
+    f.querySelector('.yh-sv-small').innerHTML = '<a class="link" href="/login/?next=' + encodeURIComponent(location.pathname + location.search) + '">Forgot your password?</a>';
+  }
+  function afterAccount(first0) {
+    signedIn = true; M.account = true; first = first0 || first; M.first = first; save();
+    window.AZ.api('shopper', { action: 'save', saved: profileData(), cart: cartNow() }).catch(function () {});
+    cpBox(); build(); tell();
+  }
+  function signIn(f) {
+    var em = f.email.value.trim(), pw = f.password.value, er = $('.yh-cp-err'), btn = f.querySelector('button[type=submit]');
+    er.textContent = '';
+    if (!window.AZ) return (er.textContent = 'Signing in isn’t available right now. Please try again in a moment.');
+    btn.disabled = true; btn.textContent = 'Signing in…';
+    window.AZ.sb.auth.signInWithPassword({ email: em, password: pw }).then(function (r) {
+      if (r.error) throw r.error;
+      return window.AZ.api('shopper', { action: 'get' });
+    }).then(function (g) {
+      if (g.coupon) M.coupon = g.coupon; if (g.assess) M.assess = g.assess;
+      afterAccount(g.first);
+    }).catch(function () { btn.disabled = false; btn.textContent = 'Sign in and save'; er.textContent = 'That email and password don’t match. Try again, or tap Forgot your password.'; });
+  }
   function cpSend(f) {
-    var fn = f.first.value.trim(), em = f.email.value.trim(), ph = f.phone.value.trim(), er = $('.yh-cp-err'), btn = f.querySelector('button');
+    var fn = f.first.value.trim(), em = f.email.value.trim(), pw = f.password.value, ph = f.phone.value.trim(), er = $('.yh-cp-err'), btn = f.querySelector('button[type=submit]');
     er.textContent = '';
     if (!fn) return (er.textContent = 'Add your first name, so we know who it’s for.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = 'Add your email, so we can send you your two.');
+    if (pw.length < 8) return (er.textContent = 'Choose a password of at least 8 characters, so only you can open your profile.');
     if (ph && ph.replace(/\D/g, '').length < 10) return (er.textContent = 'Add your phone number with the area code, or leave it blank.');
+    if (!window.AZ) return (er.textContent = 'Saving isn’t available right now. Please try again in a moment.');
     btn.disabled = true; btn.textContent = 'Saving…';
     var a = JSON.parse(JSON.stringify(M.answers || {}));
     if (!/^(presentation|finder|landing)/.test(a.source || '')) a.source = 'finder';
@@ -602,21 +696,44 @@
     var rd = JSON.parse(JSON.stringify(M.readable || {}));
     if (chosen) rd['Customizing'] = T[chosen].name + (colour ? ' in ' + colour : '');
     if ((M.looked || []).length) rd['Also looked at'] = M.looked.join(', ');
-    rd['Registered by'] = 'Save my two on Your hot tub (headline: ' + saveV + ')' + (ph ? ', left a phone number' : '');
+    rd['Registered by'] = 'Save my two: created their AquaZen profile on Your hot tub (headline: ' + saveV + ')' + (ph ? ', left a phone number' : '');
+    var nm = fn.split(/\s+/)[0].slice(0, 60);
+    // 1. The lead (Shaun's email, the coupon, the delivery assessment link). 2. The account. 3. Sign them in.
     fetch(LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      first_name: fn.split(/\s+/)[0].slice(0, 60), last_name: fn.split(/\s+/).slice(1).join(' ').slice(0, 60), email: em.slice(0, 160), phone: ph.slice(0, 40),
+      first_name: nm, last_name: fn.split(/\s+/).slice(1).join(' ').slice(0, 60), email: em.slice(0, 160), phone: ph.slice(0, 40),
       email_ok: true, answers: a, readable: rd, picks: picks.slice(0, 2), recommendation: String(M.recommendation || '').slice(0, 500), meet: '', visit: '' }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.coupon) throw new Error(j.error || 'failed'); return j; }); })
       .then(function (j) {
-        M.coupon = j.coupon; M.assess = j.assess || ''; M.first = fn.split(/\s+/)[0]; first = M.first; save();
-        try { if (window.fbq) fbq('track', 'Lead', { content_name: 'Save my two', v: saveV }); } catch (e) {}
-        cpBox(); build(); tell();
-        try { if (window.AZNoah && window.AZNoah.back) window.AZNoah.back('Your two are saved, ' + first + '. Everything’s on its way to your inbox, including your $500 coupon.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
+        M.coupon = j.coupon; M.assess = j.assess || ''; M.first = nm; first = nm; save();
+        return window.AZ.api('shopper', { action: 'signup', email: em, password: pw, first: nm, phone: ph, saved: profileData(), cart: cartNow() })
+          .catch(function (e) { if (/already have/.test(e.message || '')) { signInMode(f); f.email.value = em; f.password.value = ''; throw new Error('You already have an AquaZen profile with this email. Sign in with your password and we’ll save this to it'); } throw e; });
       })
-      .catch(function (e) { btn.disabled = false; btn.textContent = 'Save my two'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + 'It didn’t go through. Try again, or call or text 236-304-4424.'; });
+      .then(function () { return window.AZ.sb.auth.signInWithPassword({ email: em, password: pw }); })
+      .then(function () {
+        try { if (window.fbq) { fbq('track', 'Lead', { content_name: 'Save to my profile', v: saveV }); fbq('track', 'CompleteRegistration', { content_name: 'AquaZen profile' }); } } catch (e) {}
+        afterAccount(nm);
+        try { if (window.AZNoah && window.AZNoah.back) window.AZNoah.back('Your profile is set up, ' + first + '. Everything’s saved, and your $500 coupon is on its way to your inbox.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
+      })
+      .catch(function (e) { btn.disabled = false; btn.textContent = f.dataset.mode === 'signin' ? 'Sign in and save' : 'Save to my profile'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + (f.dataset.mode === 'signin' ? '' : 'It didn’t go through. Try again, or call or text 236-304-4424.'); });
+  }
+  // Already signed in (or signing in from another tab): load their profile and keep it in step.
+  function profileStart() {
+    if (!window.AZ || !window.AZ.me) return;
+    window.AZ.me().then(function (me) {
+      if (!me || me.profile.role !== 'customer') return;
+      return window.AZ.api('shopper', { action: 'get' }).then(function (g) {
+        signedIn = true; M.account = true;
+        if (g.coupon) M.coupon = g.coupon; if (g.assess) M.assess = g.assess; if (g.first) { first = g.first; M.first = first; }
+        var sv = g.saved || {};
+        if (!(M.picks || []).length && (sv.picks || []).length) { M.picks = sv.picks; M.answers = sv.answers; M.readable = sv.readable; }
+        if (!M.items && sv.items) M.items = sv.items;
+        if (!chosen && g.cart && g.cart.slug && T[g.cart.slug] && picks.indexOf(g.cart.slug) > -1) { chosen = g.cart.slug; M.chosen = chosen; if (g.cart.colour) { colour = g.cart.colour; M.colour = colour; } }
+        save(); cpBox(); two(); build(); tell();
+      });
+    }).catch(function () {});
   }
 
-  hero(); cpBox(); two(); build(); noah();
+  hero(); cpBox(); two(); build(); noah(); profileStart();
   // From a model page's "Customize" button: straight to the builder.
   if (q.get('build') && chosen) setTimeout(function () { $('#build').scrollIntoView({ block: 'start' }); }, 400);
   fetch(API).then(function (r) { return r.json(); }).then(function (j) {

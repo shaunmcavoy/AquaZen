@@ -1512,25 +1512,45 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .fz-sw-price{margin:4px 0 10px;font-size:15px}
 .fz-sw-price s{color:#86868b;margin-left:6px}
 
-/* Save my two (Dec 14, 2026): under their two hot tubs, everything we give for a first name and email. */
-.yh-save-link{display:inline-block;margin-top:14px;font-size:15px}
-.yh-sv{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px;align-items:start;max-width:1040px;margin:0 auto;background:#111113;border:1px solid #2c2c2e;border-radius:24px;padding:30px}
-.yh-sv-eye{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;background:var(--sunset);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
-.yh-sv h2{font-size:30px;letter-spacing:-.02em;line-height:1.12;margin:0 0 10px;color:#fff}
-.yh-sv-l>p{color:#a1a1a6;margin:0 0 18px;font-size:16px;line-height:1.45}
-.yh-sv-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
-.yh-sv-list li{position:relative;padding-left:30px;color:#a1a1a6;font-size:15px;line-height:1.4}
-.yh-sv-list li:before{content:"\2713";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:#1f3a33;color:#7fd3b5;font-size:12px;font-weight:700;display:grid;place-items:center}
-.yh-sv-list b{display:block;color:#f5f5f7;font-weight:600}
+/* Save to my profile (Dec 14, 2026, Shaun: it has to stand out: bold value, a different colour block from the page).
+   A warm cream block with the logo's stripes across the top, dark type, right after the questions. */
+.yh-vid{padding:6px 0 18px}
+.yh-vid video{display:block;width:100%;max-width:420px;margin:0 auto;border-radius:22px;background:#111;aspect-ratio:9/16}
+.yh-cp-sec{padding:4px 0 34px}
+.yh-sv{position:relative;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:34px;align-items:start;max-width:1080px;margin:0 auto;background:#fdf5e8;color:#1d1d1f;border-radius:26px;padding:44px 36px 34px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.yh-sv:before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:linear-gradient(180deg,#d33b35 0 16.6%,#f28a17 16.6% 33.3%,#f2c230 33.3% 50%,#cbd49a 50% 66.6%,#6db39b 66.6% 83.3%,#2f8277 83.3% 100%)}
+.yh-sv-eye{font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin:0 0 10px;color:#c8501f}
+.yh-sv h2{font-size:34px;letter-spacing:-.025em;line-height:1.1;margin:0 0 12px;color:#1d1d1f}
+.yh-sv-lede{color:#3a3a3c;margin:0 0 22px;font-size:17px;line-height:1.45}
+.yh-sv-l>p{margin:0 0 16px}
+.yh-sv-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.yh-sv-list li{position:relative;padding-left:34px;color:#48484a;font-size:15px;line-height:1.4}
+.yh-sv-list li:before{content:"\2713";position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:#2f8277;color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center}
+.yh-sv-list b{display:block;color:#1d1d1f;font-weight:700;font-size:16px}
 .yh-sv-r{position:sticky;top:90px}
-.yh-sv form.yh-sv-r{background:#1c1c1e;border-radius:18px;padding:22px}
-.yh-sv-for{color:#f5f5f7;font-weight:600;margin:0 0 12px}
-.yh-sv .pill{border:0;cursor:pointer;width:100%}
-.yh-sv-small{color:#86868b!important;font-size:13px!important;margin:12px 0 0!important}
+.yh-sv form.yh-sv-r{background:#fff;border-radius:20px;padding:24px;box-shadow:0 6px 24px rgba(0,0,0,.08)}
+.yh-sv-for{color:#1d1d1f;font-weight:800;font-size:18px;margin:0 0 14px}
+.yh-sv .yh-cp-f{grid-template-columns:1fr}
+.yh-sv .yh-cp-f input{background:#f5f5f7;border:1px solid #d2d2d7;color:#1d1d1f}
+.yh-sv .yh-cp-f input[hidden]{display:none}
+.yh-sv .pill{border:0;cursor:pointer;width:100%;background:#1d1d1f;color:#fff;font-weight:700;font-size:17px;padding:15px 22px}
+.yh-sv .yh-cp-err{color:#c0392b!important}
+.yh-sv-small{color:#6e6e73!important;font-size:13px!important;margin:12px 0 0!important;line-height:1.45}
+.yh-sv .link-btn{color:#2f8277;font-weight:700}
+.yh-sv-skip{text-align:center;margin:14px 0 0}
 .yh-sv.done{align-items:center}
-.yh-sv.done h2{color:#c5cf99}
-.yh-sv.done .pill{width:auto}
-@media (max-width:760px){.yh-sv{grid-template-columns:1fr;padding:20px;gap:20px}.yh-sv h2{font-size:24px}.yh-sv-r{position:static}.yh-sv-list li{font-size:14px}.yh-sv .yh-cp-f{grid-template-columns:1fr}}
+.yh-sv.done h2{color:#1d1d1f}
+.yh-sv-btns{display:flex;flex-wrap:wrap;gap:10px}
+.yh-sv-btns .pill{width:auto}
+.yh-sv .pill-ghost{background:transparent;color:#1d1d1f;border:2px solid #1d1d1f}
+/* The cart (Dec 14, 2026): each line can be ticked or unticked. */
+.yh-item{cursor:pointer;align-items:center}
+.yh-item input{width:18px;height:18px;margin:0 8px 0 0;vertical-align:-3px;accent-color:#6eaa8f}
+.yh-item:not(.on) span{color:#6e6e73}
+.yh-item:not(.on) s{text-decoration:none}
+.yh-item.locked{cursor:default}
+.yh-item small,.yh-main small{color:#86868b;font-size:12px;margin-left:6px;font-weight:500}
+@media (max-width:760px){.yh-sv{grid-template-columns:1fr;padding:34px 20px 22px;gap:22px;border-radius:22px}.yh-sv h2{font-size:26px}.yh-sv-r{position:static}.yh-sv-list li{font-size:14px}}
 
 /* Free delivery assessment page (/assess/) */
 .as-hero{padding:56px 0 18px}
