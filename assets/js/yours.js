@@ -722,7 +722,7 @@
     }
     var H = SAVE_HEADS[saveV];
     box.innerHTML = '<div class="yh-sv"><div class="yh-sv-l"><p class="yh-sv-eye">Save to my profile</p><h2>' + H.h + '</h2><p class="yh-sv-lede">' + H.p + '</p>' + saveList() + '</div>' + formHtml() + '</div>' +
-      '<p class="yh-sv-skip"><a class="link" href="' + twoUrl() + '" data-cp-go>Or see your two first</a></p>';
+      '<p class="yh-sv-skip"><a class="yh-go-btn yh-go-sm" href="' + twoUrl() + '" data-cp-go><b>' + esc(goLabel()) + '</b></a></p>';
     wireForm($('.yh-sv form'));
     $('[data-cp-go]').addEventListener('click', function () { track('SaveSkipped', { v: saveV }); });
     try {
@@ -731,6 +731,13 @@
     } catch (e) {}
   }
   function twoUrl() { return '/your-hot-tub/' + location.search; }
+  // The way forward to their hot tubs, big and clear (Dec 15, 2026, Shaun: 6 of 9 left this page without seeing them).
+  function goLabel() { return picks.length > 1 && T[picks[0]] && T[picks[1]] ? 'See the ' + T[picks[0]].name + ' and the ' + T[picks[1]].name : 'Show me my two hot tubs'; }
+  (function () {
+    var g = document.getElementById('yhGoTwo'); if (!g || !SAVE_PAGE) return;
+    g.href = twoUrl(); g.querySelector('b').textContent = goLabel();
+    g.addEventListener('click', function () { track('SeeTwoTapped', { where: 'under video' }); });
+  })();
   function formHtml() {
     return '<form class="yh-sv-r" novalidate><p class="yh-sv-for">Create your free AquaZen profile</p>' +
       '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +

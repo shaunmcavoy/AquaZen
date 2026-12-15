@@ -1636,3 +1636,11 @@ body.has-yhbar .noahw{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 .pc-list{list-style:none;padding:0;margin:0 auto 22px;max-width:560px;text-align:left;display:grid;gap:12px}
 .pc-list li{background:#111112;border:1px solid #2c2c2e;border-radius:16px;padding:14px 16px;color:#d2d2d7;line-height:1.45}
 .pc-list b{color:#f5f5f7}
+/* Your matches: a big, clear way to their two hot tubs (Dec 15, 2026) */
+.yh-go{display:flex;justify-content:center;margin-top:18px}
+.yh-go-btn{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;max-width:460px;padding:17px 22px;border-radius:999px;background:linear-gradient(90deg,#f28a17,#d33b35);color:#fff!important;text-decoration:none;text-align:center;box-shadow:0 8px 26px rgba(211,59,53,.35)}
+.yh-go-btn b{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.yh-go-btn span{font-size:13px;font-weight:600;opacity:.9}
+.yh-go-btn:hover{filter:brightness(1.06)}
+.yh-go-sm{margin:0 auto;max-width:420px;padding:14px 20px;background:#f5f5f7;color:#1d1d1f!important;box-shadow:none;border:2px solid #1d1d1f}
+.yh-go-sm b{font-size:17px}
