@@ -320,7 +320,7 @@ async function afterSigned(sale: any, c: any, pdfBytes: Uint8Array, method: "onl
 <p>Thank you for trusting me with your ${escapeHtml(what)}. ${method === "paper" ? `You have your signed paper copy, and a digital copy of agreement #${sale.number} is attached so it's always easy to find.` : `Your signed agreement (#${sale.number}) is attached for your records.`}</p>
 ${sale.delivery_window ? `${h("Your delivery window")}<p><b>${escapeHtml(windowLabel(sale.delivery_window))}</b>. ${sale.delivery_window === "asap" ? "We'll get your order moving right away and call you to set the day." : "We'll call you as that window gets close to set the exact day."} Need to change it? Just call or text me.</p>` : ""}
 ${h("Set up your account")}
-<p>Your AquaZen account is where everything lives: your agreement, your ${productNoun(sale)}'s details, where your order stands, your checklist for getting ready for delivery (with the photos we need of the way in), your delivery photos and serial number, our water care guides, and the button to request service if you ever need it. It's the fastest way to reach us, and nothing gets lost in an inbox.</p>
+<p>Your AquaZen account is where everything lives: your agreement, your ${productNoun(sale)}'s details, where your order stands, your Delivery Prep checklist (with the photos we need of the way in), your delivery photos and serial number, our water care guides, and the button to request service if you ever need it. It's the fastest way to reach us, and nothing gets lost in an inbox.</p>
 <p><b>1.</b> Tap <b>Set up my account</b> below.<br>
 <b>2.</b> Choose a password.<br>
 <b>3.</b> That's it. From now on, sign in any time at <b>aquazen.ca/login</b> with this email address and your password.</p>
@@ -3247,7 +3247,7 @@ async function route_portal_ready(req: Request): Promise<Response> {
       if (to.length) await sendEmail({
         from: NOAH_FROM, to, reply_to: c.email || REPLY_TO, subject: `${c.name} sent their delivery photos (agreement #${sale.number})`,
         html: emailShell({ team: true, preheader: "Access photos and notes from the customer.", body:
-          `<p><b>${escapeHtml(c.name)}</b>${c.city_pc ? ` in ${escapeHtml(c.city_pc)}` : ""} sent their getting-ready checklist for the ${escapeHtml(productWhat(sale))}.</p>
+          `<p><b>${escapeHtml(c.name)}</b>${c.city_pc ? ` in ${escapeHtml(c.city_pc)}` : ""} sent their Delivery Prep checklist for the ${escapeHtml(productWhat(sale))}.</p>
 <p>Photos: <b>${(now.access_photo_paths ?? []).length}</b>${missing.length ? `<br>Still missing: ${escapeHtml(missing.join(", "))}` : "<br>Every photo we need is in."}</p>
 ${now.access_customer_notes ? `<p style="white-space:pre-line"><b>Their notes:</b> ${escapeHtml(now.access_customer_notes)}</p>` : ""}
 <p>Check them, add your own notes on the sale, and look for stairs or anything that needs a crane.</p>${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the sale")}` }),
@@ -3324,7 +3324,7 @@ async function route_shopper(req: Request): Promise<Response> {
 
 // ---- Free delivery assessment (Save my two, Dec 14, 2026) ----
 // A lead (no account) opens /assess/?t=<customers.assess_token> from their "Your two hot tubs are saved" email and adds
-// access photos to their own customer record, the same slots as Get ready for delivery. Send tells the leads team.
+// access photos to their own customer record, the same slots as Delivery Prep. Send tells the leads team.
 // GET ?t= -> {first, photos, needed, sent_at, notes}; POST {t, photos?: [dataUrl], slot?, remove?: [path], notes?, send?}
 async function route_assess(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });

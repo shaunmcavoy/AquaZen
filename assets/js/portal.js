@@ -75,7 +75,7 @@
     FAQS.map(function (q) { return '<details><summary>' + q[0] + '</summary><p>' + q[1] + '</p></details>'; }).join('') +
     '<p class="muted small">Still wondering about something? Call or text Shaun at 236-304-4424.</p></article>';
 
-  // ---- Get ready for delivery (Dec 10, 2026, Shaun) ----
+  // ---- Delivery Prep (Dec 10, 2026, Shaun; renamed from Get ready for delivery Dec 15) ----
   // A checklist and the photos our delivery team needs to plan the way in. They save as they're taken and go
   // to the sales team and the crew; "Send to AquaZen" tells us they're done.
   var READY = [
@@ -98,7 +98,7 @@
     var by = {}; (a.photos || []).forEach(function (p) { if (p.slot !== 'extra') by[p.slot] = p; });
     var extra = (a.photos || []).filter(function (p) { return p.slot === 'extra'; }), ticks = a.ready || {};
     var need = SHOTS.filter(function (x) { return x[3]; }), have = need.filter(function (x) { return by[x[0]]; }).length;
-    return '<h3>Get ready for delivery</h3>' +
+    return '<h3>Delivery Prep</h3>' +
       '<p class="muted">A few things to do before we book your delivery. Each one keeps delivery day quick and easy, and your photos let our delivery team plan the way in, so there are no surprises.</p>' +
       '<ul class="readylist">' + READY.map(function (r) {
         return '<li><label><input type="checkbox" data-tick="' + r[0] + '"' + (ticks[r[0]] ? ' checked' : '') + '><span><b>' + r[1] + '</b><small>' + r[2] + '</small></span></label></li>';
