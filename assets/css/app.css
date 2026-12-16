@@ -879,3 +879,47 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 .planbox{background:#fdf5e8;border-radius:14px;padding:14px 16px;margin:10px 0 16px}
 .planbox .crewpick{margin:8px 0}
 .deliv.plan{border-left:4px solid #f0bf33}
+/* Notes on access photos (Dec 15, 2026) */
+.ptalk{display:grid;gap:6px;margin:8px 0 0;text-align:left}
+.ptalk-n{margin:0;padding:8px 10px;border-radius:10px;background:#f5f5f7;font-size:.88rem;line-height:1.4}
+.ptalk-n.crew{background:#e9f4f1}
+.ptalk textarea{font:inherit;font-size:.9rem;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);width:100%;box-sizing:border-box;resize:vertical}
+.ptalk .btn{justify-self:start}
+.ptalk-msg{font-size:.82rem;color:#b26b00}
+.accshots .accshot{display:grid;gap:4px;align-content:start}
+.accx{display:inline-grid;vertical-align:top;max-width:220px}
+/* Delivery calendar (Dec 15, 2026) */
+.delivcal .cal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.delivcal .cal-head h3{margin:0}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-w{text-align:center;font-size:.75rem;color:#6e6e73;font-weight:600}
+.cal-d{aspect-ratio:1;border:0;border-radius:10px;background:#f5f5f7;font:inherit;display:grid;place-items:center;position:relative;cursor:pointer;padding:0}
+.cal-d.off{background:none;cursor:default}
+.cal-d b{font-weight:500;font-size:.9rem}
+.cal-d i{position:absolute;bottom:3px;right:5px;font-style:normal;font-size:.68rem;font-weight:700;color:#347c6e}
+.cal-d.has{background:#e9f4f1}
+.cal-d.mine{background:#fdf0c8}
+.cal-d.mine i{color:#b26b00}
+.cal-d.today{box-shadow:inset 0 0 0 2px #1d1d1f}
+.cal-d.pick{background:#1d1d1f;color:#fff}
+.cal-d.pick i{color:#f0bf33}
+.cal-day{font-weight:700;margin:14px 0 6px}
+.cal-list{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.cal-list li{padding:10px 12px;border-radius:12px;background:#f5f5f7;font-size:.92rem}
+.cal-list li.mine{background:#fdf0c8}
+.cal-list li span{display:block;color:#6e6e73;font-size:.82rem}
+/* Delivery partner onboarding (Dec 15, 2026) */
+.crewwelcome{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);overflow:auto;padding:24px 12px}
+.crewwelcome-in{max-width:560px;margin:0 auto;padding:28px 24px}
+.crewwelcome-pic{width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;margin:0 0 14px}
+.crewwelcome h2{margin:4px 0 12px}
+.crewwelcome-sig{font-weight:700;margin:6px 0 24px}
+.crewwelcome-sig span{font-weight:400;color:#6e6e73}
+.crewform fieldset{border:0;padding:0;margin:6px 0;display:grid;gap:6px}
+.crewform legend{font-weight:600;margin-bottom:4px}
+.crewme summary{cursor:pointer;list-style:none}
+.crewme summary::-webkit-details-marker{display:none}
+.crewcontact{margin:-6px 0 12px}
+.accshots .accshot{width:min(230px,100%)}
+.accshots .accshot a,.accshots .accshot img{width:100%}
+.accshots .accshot img{height:150px}

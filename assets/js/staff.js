@@ -1990,6 +1990,8 @@
     var role = me.profile.role;
     if (role !== 'delivery' && !crews) AZ.api('delivery-teams', {}).then(function (r) { crews = r.teams || []; if (delivs.length) renderDeliveries(); }).catch(function () { crews = []; });
     if (role !== 'staff') loadRatings();
+    loadCalendar();
+    if (role === 'delivery') crewMe();
     AZ.api('deliveries', {}).then(function (r) { delivs = r.deliveries || []; plans = r.plans || []; renderDeliveries(); })
       .catch(function (e) { $('#delivList').innerHTML = '<div class="card"><p>' + AZ.esc(e.message) + '</p></div>'; });
   }
@@ -2025,6 +2027,82 @@
       '<div class="formactions"><button class="btn btn-line" type="button" data-dsave>Save</button>' + (done ? '' : '<button class="btn btn-gold" type="button" data-ddeliver>Mark delivered</button>') + '<p class="formmsg" data-dmsg role="status" aria-live="polite"></p></div>' +
       '</article>';
   }
+  // ---- The delivery calendar (Dec 15, 2026, Shaun): every booked delivery day. Tap a day to see what's on it. ----
+  var cal = { items: [], today: '', month: '', pick: '' };
+  function loadCalendar() {
+    AZ.api('delivery-calendar', {}).then(function (r) {
+      cal.items = r.items || []; cal.today = r.today || new Date().toLocaleDateString('en-CA');
+      if (!cal.month) { cal.month = cal.today.slice(0, 7); var next = cal.items.filter(function (x) { return x.date >= cal.today; })[0]; cal.pick = next ? next.date : cal.today; }
+      drawCalendar();
+    }).catch(function () { $('#delivCal').hidden = true; });
+  }
+  function drawCalendar() {
+    var y = +cal.month.slice(0, 4), mo = +cal.month.slice(5, 7) - 1, first = new Date(y, mo, 1), days = new Date(y, mo + 1, 0).getDate();
+    var by = {}; cal.items.forEach(function (x) { (by[x.date] = by[x.date] || []).push(x); });
+    var pad2 = function (n) { return (n < 10 ? '0' : '') + n; }, cells = '';
+    for (var i = 0; i < first.getDay(); i++) cells += '<span class="cal-d off"></span>';
+    for (var d = 1; d <= days; d++) {
+      var key = y + '-' + pad2(mo + 1) + '-' + pad2(d), its = by[key] || [], mine = its.some(function (x) { return x.mine; });
+      cells += '<button type="button" class="cal-d' + (key === cal.today ? ' today' : '') + (key === cal.pick ? ' pick' : '') + (its.length ? ' has' : '') + (mine ? ' mine' : '') + '" data-cday="' + key + '"><b>' + d + '</b>' + (its.length ? '<i>' + its.length + '</i>' : '') + '</button>';
+    }
+    var list = (by[cal.pick] || []).map(function (x) {
+      return '<li class="' + (x.mine ? 'mine' : '') + '"><b>' + AZ.esc(x.tub) + '</b>' + (x.city ? ' · ' + AZ.esc(x.city) : '') + (x.name ? ' · ' + AZ.esc(x.name) : '') + '<span>' + AZ.esc(x.delivered ? 'Delivered' : x.crew + (x.crew !== 'No crew yet' ? (x.accepted ? ', accepted' : ', not accepted yet') : '')) + '</span></li>';
+    }).join('');
+    var label = new Date(y, mo, 1).toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
+    $('#delivCal').hidden = false;
+    $('#delivCal').innerHTML = '<div class="cal-head"><h3>Delivery calendar</h3><div><button type="button" class="btn btn-line btn-sm" data-cmove="-1" aria-label="Previous month">&lsaquo;</button> <b>' + AZ.esc(label) + '</b> <button type="button" class="btn btn-line btn-sm" data-cmove="1" aria-label="Next month">&rsaquo;</button></div></div>' +
+      '<div class="cal-grid">' + ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(function (w) { return '<span class="cal-w">' + w + '</span>'; }).join('') + cells + '</div>' +
+      '<p class="cal-day">' + AZ.esc(AZ.dayLabel(cal.pick)) + '</p>' + (list ? '<ul class="cal-list">' + list + '</ul>' : '<p class="muted small">No deliveries booked this day.</p>') +
+      (me.profile.role === 'delivery' ? '<p class="muted small">Yours are highlighted. Other crews\' deliveries show the hot tub and the city only.</p>' : '');
+  }
+  $('#delivCal').addEventListener('click', function (e) {
+    var mv = e.target.closest('[data-cmove]'), dy = e.target.closest('[data-cday]');
+    if (mv) { var y = +cal.month.slice(0, 4), mo = +cal.month.slice(5, 7) - 1 + Number(mv.dataset.cmove), dt = new Date(y, mo, 1); cal.month = dt.getFullYear() + '-' + ((dt.getMonth() + 1) < 10 ? '0' : '') + (dt.getMonth() + 1); drawCalendar(); }
+    if (dy) { cal.pick = dy.dataset.cday; drawCalendar(); }
+  });
+
+  // ---- Delivery partner onboarding (Dec 15, 2026, Shaun): the first time a crew signs in, Shaun's thank-you, then
+  // their company details. The company name is what the sales team sees when assigning a crew. ----
+  function crewForm(p) {
+    p = p || {};
+    var r = function (name, v, label, cur) { return '<label class="inline"><input type="radio" name="' + name + '" value="' + v + '"' + (cur === v ? ' checked' : '') + '> ' + label + '</label>'; };
+    return '<form class="form crewform"><label>Company name<input name="company_name" required value="' + AZ.esc(p.company_name || '') + '" placeholder="The name our sales team will see"></label>' +
+      '<label>Contact name<input name="contact_name" required autocomplete="name" value="' + AZ.esc(p.contact_name || '') + '"></label>' +
+      '<div class="grid2"><label>Phone<input name="contact_phone" type="tel" required autocomplete="tel" value="' + AZ.esc(p.contact_phone || '') + '"></label>' +
+      '<label>Email<input name="contact_email" type="email" required autocomplete="email" value="' + AZ.esc(p.contact_email || me.profile.email || '') + '"></label></div>' +
+      '<fieldset><legend>Who should phone you about deliveries?</legend>' + r('contact_with', 'sales', 'The salesperson working each deal', p.contact_with || 'sales') + r('contact_with', 'shaun', 'Only Shaun', p.contact_with) + '</fieldset>' +
+      '<fieldset><legend>How do you prefer to be reached?</legend>' + r('contact_by', 'phone', 'Phone', p.contact_by || 'phone') + r('contact_by', 'email', 'Email', p.contact_by) + '</fieldset>' +
+      '<p class="muted small">Noah, our AI assistant, emails you each job, photo notes and answers either way.</p>' +
+      '<div class="formactions"><button class="btn btn-gold" type="submit">' + (p.onboarded_at ? 'Save my details' : 'Save and get started') + '</button><p class="formmsg" role="status" aria-live="polite"></p></div></form>';
+  }
+  function wireCrewForm(f, done) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); var m = f.querySelector('.formmsg'), b = f.querySelector('button[type=submit]');
+      var body = {}; ['company_name', 'contact_name', 'contact_phone', 'contact_email'].forEach(function (k) { body[k] = f[k].value; });
+      body.contact_with = (f.querySelector('[name=contact_with]:checked') || {}).value; body.contact_by = (f.querySelector('[name=contact_by]:checked') || {}).value;
+      b.disabled = true; m.textContent = 'Saving...';
+      AZ.api('crew-profile', body).then(function (r) { Object.assign(me.profile, r.profile || {}); $('#whoami').textContent = me.profile.company_name || me.profile.full_name; done(r.profile); })
+        .catch(function (err) { m.textContent = err.message; b.disabled = false; });
+    });
+  }
+  function crewWelcome() {
+    var o = document.createElement('div'); o.className = 'crewwelcome';
+    o.innerHTML = '<div class="card crewwelcome-in"><img class="crewwelcome-pic" src="/assets/img/shaun.jpg" alt="Shaun McAvoy">' +
+      '<p class="eyebrow">Welcome to AquaZen</p><h2>Thank you for partnering with us.</h2>' +
+      '<p>Every hot tub you deliver is someone\'s first evening of Zen, and you\'re the one who brings it home. That matters to our customers, and it matters to me.</p>' +
+      '<p>I want every job to be a good one for you: photos and notes before you go, the day confirmed ahead of time, and a real person to talk to when something doesn\'t look right.</p>' +
+      '<p>I truly appreciate you and your team, and I\'m looking forward to a long-lasting and mutually beneficial partnership with your company.</p>' +
+      '<p class="crewwelcome-sig">Shaun McAvoy<br><span>Founder, AquaZen</span></p>' +
+      '<h3>Tell us about your company</h3><p class="muted small">Takes a minute. You can change these any time from Deliveries.</p>' + crewForm({}) + '</div>';
+    document.body.appendChild(o);
+    wireCrewForm(o.querySelector('form'), function () { o.remove(); AZ.toast('You\'re all set. Welcome aboard!'); if (/deliveries/.test(location.hash)) loadDeliveries(); });
+  }
+  function crewMe() {
+    var p = me.profile, box = $('#crewMe');
+    box.innerHTML = '<details class="card crewme"><summary><b>' + AZ.esc(p.company_name || 'Your company') + '</b> <span class="muted small">Your details and how we reach you</span></summary>' + crewForm(p) + '</details>';
+    wireCrewForm(box.querySelector('form'), function () { AZ.toast('Saved'); crewMe(); });
+  }
+
   // A delivery being planned before the customer buys (Dec 15, 2026, Shaun). The crew sees the address, what they're
   // looking at and the access, and sends back their plan. The sales team sees the customer and the plan.
   function planCard(p) {
@@ -2034,7 +2112,7 @@
       (p.specs ? p.specs.split('\n').map(function (l) { var i = l.indexOf(': '); return '<p class="deliv-what"><b>' + AZ.esc(l.slice(0, i)) + ':</b> ' + AZ.esc(l.slice(i + 2)) + '</p>'; }).join('') : '<p class="deliv-what">Hot tub not chosen yet</p>') + '</div></div>' +
       '<p class="deliv-contact">' + (addr ? '<a href="https://maps.google.com/?q=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">' + AZ.esc(addr) + '</a>' : '<span class="muted">Address to come</span>') + (p.cell ? ' &nbsp; <a href="tel:' + AZ.esc(p.cell.replace(/[^\d+]/g, '')) + '">' + AZ.esc(p.cell) + '</a>' : '') + '</p>' +
       (crew ? '' : '<p class="muted small">Crew: <b>' + AZ.esc(p.crew || '') + '</b>. <a href="#cust-' + p.customer_id + '">Open the customer</a> to change the crew or add photos.</p>') +
-      accessView({ access: p.access }) +
+      accessView({ access: p.access }, 'cust:' + p.customer_id) +
       (crew ? '<div class="form"><label>Your delivery plan<textarea data-ptext rows="4" placeholder="How you\'ll get it in, the crew and equipment you\'ll need, and anything that worries you (a crane, a tight gate, steps)">' + AZ.esc(p.plan || '') + '</textarea></label></div>' +
         '<div class="formactions"><button class="btn btn-gold" type="button" data-psend>' + (p.plan ? 'Send my updated plan' : 'Send my plan') + '</button><p class="formmsg" data-pmsg role="status" aria-live="polite"></p></div>' +
         (p.plan_at ? '<p class="accepted">&#10003; You sent your plan ' + AZ.esc(AZ.dayLabel(String(p.plan_at).slice(0, 10))) + '</p>' : '')
@@ -2170,13 +2248,36 @@
   // The same eight the customer is asked for in their account (Dec 10, 2026, Shaun). We don't carry hot tubs up or down staircases.
   var ACCESS_SLOTS = [['parking', 'Truck and trailer to the gate'], ['gate', 'Gate access'], ['corners', 'Tight corners'], ['obstacles', 'Anything in the way'], ['spot', 'Where it\'s going'], ['steps', 'Steps on the way'], ['panel', 'Electrical panel'], ['gfci', 'GFCI disconnect']];
   var WIRING = { wired: 'Circuit is ready: the electrician connects it after delivery', after: 'Our electrician runs the circuit and connects it after delivery', unknown: 'Not sure yet' };
-  function aslotHtml(k, label, item) {
+  // Notes on access photos (Dec 15, 2026, Shaun): the crew asks ("how wide are the steps? can the fence post come
+  // out?"), Noah emails the salesperson; the salesperson answers and saves, Noah emails the crew.
+  function talkHtml(item, tgt) {
+    if (!item || !tgt) return '';
+    var crew = me.profile.role === 'delivery', t = item.talk || [];
+    return '<div class="ptalk" data-ntarget="' + tgt + '" data-npath="' + AZ.esc(item.path) + '">' +
+      t.map(function (n) { return '<p class="ptalk-n' + (n.crew ? ' crew' : '') + '"><b>' + AZ.esc(n.who) + ':</b> ' + AZ.esc(n.text) + '</p>'; }).join('') +
+      '<textarea data-ntext rows="2" placeholder="' + (crew ? 'Add a note or a question, e.g. How wide are the steps? Can the fence post come out?' : (t.length ? 'Answer the crew' : 'Add a note for the crew')) + '"></textarea>' +
+      '<button type="button" class="btn btn-line btn-sm" data-nsend>' + (crew ? 'Save note' : (t.length ? 'Save answer' : 'Save note')) + '</button><span class="ptalk-msg" data-nmsg></span></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-nsend]'); if (!b) return;
+    var box = b.closest('[data-ntarget]'), text = box.querySelector('[data-ntext]').value.trim(), m = box.querySelector('[data-nmsg]');
+    if (!text) { m.textContent = 'Write your note first.'; return; }
+    var t = box.dataset.ntarget.split(':'), body = { path: box.dataset.npath, text: text };
+    body[t[0] === 'sale' ? 'sale_id' : 'customer_id'] = t[1];
+    b.disabled = true; m.textContent = 'Saving...';
+    AZ.api('photo-note', body).then(function (r) {
+      var tmp = document.createElement('div'); tmp.innerHTML = talkHtml({ path: body.path, talk: r.talk }, box.dataset.ntarget); box.replaceWith(tmp.firstChild);
+      AZ.toast(r.emailed ? (me.profile.role === 'delivery' ? 'Saved. Noah emailed the salesperson.' : 'Saved. Noah emailed the crew.') : 'Saved');
+    }).catch(function (err) { m.textContent = err.message; b.disabled = false; });
+  });
+  function aslotHtml(k, label, item, tgt) {
     return '<div class="dslot' + (item ? ' has' : '') + '" data-aslot="' + k + '">' +
       '<div class="dslot-img">' + (item ? '<a href="' + AZ.esc(item.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(item.url) + '" alt="' + label + '"></a>' : '<span>' + label + '</span>') + '</div>' +
       '<p class="dslot-name">' + (item ? '<span class="tick" aria-hidden="true">&#10003;</span> ' : '') + label + '</p>' +
       '<div class="dslot-btns"><label class="act">' + (item ? 'Retake' : 'Take photo') + '<input type="file" accept="image/*" capture="environment" data-ashot hidden></label>' +
-      '<label class="act act-soft">Album<input type="file" accept="image/*" data-ashot hidden></label></div><p class="dslot-msg" data-amsg></p></div>';
+      '<label class="act act-soft">Album<input type="file" accept="image/*" data-ashot hidden></label></div><p class="dslot-msg" data-amsg></p>' + talkHtml(item, tgt) + '</div>';
   }
+  function tgtOf(w) { return w.target ? (w.target.sale_id ? 'sale:' + w.target.sale_id : 'cust:' + w.target.customer_id) : ''; }
   function accessForm(w) {
     var a = w.data, by = {}; (a.photos || []).forEach(function (p) { if (p.slot !== 'extra') by[p.slot] = p; });
     var extra = (a.photos || []).filter(function (p) { return p.slot === 'extra'; });
@@ -2186,8 +2287,8 @@
       '<div class="form"><label>Access notes<textarea data-anotes rows="4" placeholder="e.g. 34 inch side gate, 6 steps down to the patio, slope on the left, park in the lane, it goes on the pad by the fence">' + AZ.esc(a.notes || '') + '</textarea></label>' +
       '<div class="grid2"><label>Electrical<select data-awiring><option value="">Choose</option>' + Object.keys(WIRING).map(function (k) { return '<option value="' + k + '"' + (a.wiring === k ? ' selected' : '') + '>' + WIRING[k] + '</option>'; }).join('') + '</select></label>' +
       '<label class="inline acc-crane"><input type="checkbox" data-acrane' + (a.crane ? ' checked' : '') + '> A crane is needed (extra cost to the customer)</label></div></div>' +
-      '<div class="dslots">' + ACCESS_SLOTS.map(function (x) { return aslotHtml(x[0], x[1], by[x[0]]); }).join('') + '</div>' +
-      '<div class="deliv-photos">' + extra.map(function (p) { return '<span class="accx"><a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt="Access photo"></a><button type="button" class="accrm" data-arm="' + AZ.esc(p.path) + '" aria-label="Remove photo">&times;</button></span>'; }).join('') +
+      '<div class="dslots">' + ACCESS_SLOTS.map(function (x) { return aslotHtml(x[0], x[1], by[x[0]], tgtOf(w)); }).join('') + '</div>' +
+      '<div class="deliv-photos">' + extra.map(function (p) { return '<span class="accx"><a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt="Access photo"></a><button type="button" class="accrm" data-arm="' + AZ.esc(p.path) + '" aria-label="Remove photo">&times;</button>' + talkHtml(p, tgtOf(w)) + '</span>'; }).join('') +
       '<label class="addphoto"><input type="file" accept="image/*" multiple data-aextra hidden><span>+ More photos</span></label></div>' +
       '<div class="formactions"><button class="btn btn-line" type="button" data-asave>Save</button>' +
       (w.crewed ? '<button class="btn btn-gold" type="button" data-atell>Save and email the crew</button>' : '') +
@@ -2199,7 +2300,7 @@
     if (!w.plan || me.profile.role === 'delivery') return '';
     var p = w.plan, list = crews || [];
     var pick = list.length ? '<label class="crewpick">Delivery crew to plan it<select data-pcrew><option value="">Not assigned yet</option>' + list.map(function (c) {
-      return '<option value="' + c.id + '"' + (c.id === p.team_id ? ' selected' : '') + '>' + AZ.esc(c.name) + '</option>'; }).join('') + '</select></label>'
+      return '<option value="' + c.id + '"' + (c.id === p.team_id ? ' selected' : '') + '>' + AZ.esc(c.name) + '</option>'; }).join('') + '</select></label>' + (function () { var x = list.filter(function (c) { return c.id === p.team_id; })[0]; return x && x.contact ? '<p class="muted small crewcontact">' + AZ.esc(x.contact) + '</p>' : ''; })()
       : '<p class="muted small">' + (crews ? 'No delivery crews yet. Add one in Team with the Delivery role.' : 'Loading crews...') + '</p>';
     var TUBS = window.AZ_TUBS || [], cur = (p.tubs && p.tubs.length ? p.tubs : p.guess || []);
     var tubSel = function (i, label) {
@@ -2269,7 +2370,8 @@
   var saleAccess = accessWidget($('#accessPanel')), custAccess = accessWidget($('#custAccess'));
   function renderAccess() { if (current && current.id) saleAccess.open({ sale_id: current.id }); }
   // On the crew's card: read only.
-  function accessView(s) {
+  function accessView(s, tgt) {
+    tgt = tgt || (s.id ? 'sale:' + s.id : '');
     var a = s.access; if (!a || (!a.notes && !a.customer_notes && !a.wiring && !a.crane && !(a.photos || []).length)) return '';
     var names = {}; ACCESS_SLOTS.forEach(function (x) { names[x[0]] = x[1]; });
     return '<div class="accview"><p class="eyebrow">Access</p>' +
@@ -2277,7 +2379,7 @@
       (a.crane ? '<p class="acc-warn"><b>A crane is needed.</b></p>' : '') +
       (a.notes ? '<p class="acc-notes">' + AZ.esc(a.notes) + '</p>' : '') +
       (a.customer_notes ? '<p class="acc-notes"><b>From the customer:</b> ' + AZ.esc(a.customer_notes) + '</p>' : '') +
-      ((a.photos || []).length ? '<div class="accshots">' + a.photos.map(function (p) { return '<a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt=""><span>' + AZ.esc(names[p.slot] || 'More') + '</span></a>'; }).join('') + '</div>' : '') +
+      ((a.photos || []).length ? '<div class="accshots">' + a.photos.map(function (p) { return '<div class="accshot"><a href="' + AZ.esc(p.url) + '" target="_blank" rel="noopener"><img src="' + AZ.esc(p.url) + '" alt=""><span>' + AZ.esc(names[p.slot] || 'More') + '</span></a>' + talkHtml(p, tgt) + '</div>'; }).join('') + '</div>' : '') +
       '</div>';
   }
   // The crew accepts each job, and each booked day (Dec 10, 2026, Shaun). The sales team sees whether they have.
@@ -2371,9 +2473,10 @@
     if (me.profile.role === 'delivery') return '';
     var list = crews || [];
     if (!list.length) return '<p class="crewline muted small">' + (crews ? 'No delivery crews yet. Add one in Team with the Delivery role.' : '') + '</p>';
+    var sel = list.filter(function (c) { return c.id === s.delivery_team_id; })[0];
     return '<label class="crewpick">Delivery crew<select data-dcrew><option value="">Not assigned yet</option>' + list.map(function (c) {
       return '<option value="' + c.id + '"' + (c.id === s.delivery_team_id ? ' selected' : '') + '>' + AZ.esc(c.name) + '</option>';
-    }).join('') + '</select></label>';
+    }).join('') + '</select></label>' + (sel && sel.contact ? '<p class="muted small crewcontact">' + AZ.esc(sel.contact) + '</p>' : '');
   }
   $('#delivList').addEventListener('change', function (e) {
     if (!e.target.matches('[data-dcrew]')) return;
@@ -2474,13 +2577,14 @@
   // ---------- Start ----------
   AZ.requireRole(['admin', 'staff', 'delivery']).then(function (m) {
     me = m;
-    $('#whoami').textContent = me.profile.full_name || me.profile.email;
+    $('#whoami').textContent = (me.profile.role === 'delivery' && me.profile.company_name) || me.profile.full_name || me.profile.email;
+    if (me.profile.role === 'delivery' && !me.profile.onboarded_at) crewWelcome();
     if (me.profile.role === 'admin') $$('.admin-only').forEach(function (el) { el.hidden = false; });
     buildRooms();
     $('#signOut').addEventListener('click', AZ.signOut);
     window.addEventListener('hashchange', route); route();
     // First time in: ask for a display name for agreements.
-    if (!me.profile.full_name) {
+    if (!me.profile.full_name && me.profile.role !== 'delivery') {
       var n = document.createElement('div'); n.className = 'card namebox';
       n.innerHTML = '<form class="form"><label>Your full name, as it should appear on agreements<input name="n" required></label><button class="btn btn-gold" type="submit">Save</button></form>';
       $('.appmain .wrap').prepend(n);

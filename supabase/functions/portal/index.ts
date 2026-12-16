@@ -1432,7 +1432,7 @@ async function route_deliveries(req: Request): Promise<Response> {
   const me = await deliveryCaller(req);
   if (!me) return jsonAuth(req, { error: "Please sign in as staff." }, 401);
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
-  let q = admin().from("sales").select("id, number, status, salesperson_id, rep_name, est_delivery, other, crew_accepted_at, delivery_team_id, product_type, tub_make, tub_model, shell_colour, siding, spa_cover, steps, lifter, extras, delivery_window, delivery_date, delivered_at, serial_number, delivery_notes, delivery_photo_paths, balance, balance_paid_at, customers(name, address, city_pc, cell, access_notes, access_wiring, access_crane, access_photo_paths, access_customer_notes, ready, access_sent_at)")
+  let q = admin().from("sales").select("id, number, status, salesperson_id, rep_name, est_delivery, other, crew_accepted_at, delivery_team_id, product_type, tub_make, tub_model, shell_colour, siding, spa_cover, steps, lifter, extras, delivery_window, delivery_date, delivered_at, serial_number, delivery_notes, delivery_photo_paths, balance, balance_paid_at, customers(name, address, city_pc, cell, access_notes, access_wiring, access_crane, access_photo_paths, access_photo_notes, access_customer_notes, ready, access_sent_at)")
     .or(`status.in.(signed,deposit_paid,delivery_scheduled),and(status.eq.delivered,delivered_at.gte.${since})`)
     .order("delivery_date", { ascending: true, nullsFirst: false }).limit(200);
   if (me.profile.role === "staff") q = q.eq("salesperson_id", me.user.id);
@@ -2714,8 +2714,8 @@ const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 const avgOf = (r: any) => { const v = RATE_KEYS.map((k) => Number(r[k])).filter((x) => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
 async function teamName(id: string | null): Promise<string> {
   if (!id) return "";
-  const { data } = await admin().from("profiles").select("full_name, email").eq("id", id).maybeSingle();
-  return data?.full_name || data?.email || "";
+  const { data } = await admin().from("profiles").select("company_name, full_name, email").eq("id", id).maybeSingle();
+  return data?.company_name || data?.full_name || data?.email || "";
 }
 
 // ---- Delivery crew emails (Shaun, Dec 9, 2026) ----
@@ -2760,7 +2760,7 @@ const dayLong = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en
 async function crewEmail(saleId: string, kind: "new" | "moved" | "booked" | "changed" | "unbooked" | "access" | "tomorrow", teamId: string) {
   try {
     const db = admin();
-    const { data: s } = await db.from("sales").select("*, customers(name, cell, address, city_pc, access_notes, access_wiring, access_crane, access_photo_paths, access_customer_notes, ready, access_sent_at)").eq("id", saleId).maybeSingle();
+    const { data: s } = await db.from("sales").select("*, customers(name, cell, address, city_pc, access_notes, access_wiring, access_crane, access_photo_paths, access_photo_notes, access_customer_notes, ready, access_sent_at)").eq("id", saleId).maybeSingle();
     const { data: t } = await db.from("profiles").select("full_name, email").eq("id", teamId).maybeSingle();
     if (!s || !t?.email) return;
     const job = jobFor(s, await salespeopleNames([s.salesperson_id]), await addonNames());
@@ -2830,7 +2830,7 @@ const accessItems = async (paths: string[], secs = 3600) => {
   return paths.map((p, i) => ({ path: p, url: data?.[i]?.signedUrl ?? "", slot: accessSlotOf(p) })).filter((x) => x.url);
 };
 // deno-lint-ignore no-explicit-any
-const accessOf = async (s: any) => ({ notes: s.access_notes ?? "", wiring: s.access_wiring ?? "", crane: !!s.access_crane, photos: await accessItems(s.access_photo_paths ?? []), customer_notes: s.access_customer_notes ?? "", ready: s.ready ?? {}, sent_at: s.access_sent_at ?? null });
+const accessOf = async (s: any) => ({ notes: s.access_notes ?? "", wiring: s.access_wiring ?? "", crane: !!s.access_crane, photos: (await accessItems(s.access_photo_paths ?? [])).map((p) => ({ ...p, talk: (s.access_photo_notes ?? {})[p.path] ?? [] })), customer_notes: s.access_customer_notes ?? "", ready: s.ready ?? {}, sent_at: s.access_sent_at ?? null });
 // Upload / replace / remove access photos for a customer. Returns the new path list, or an error message.
 // deno-lint-ignore no-explicit-any
 async function saveAccessPhotos(c: any, b: any): Promise<{ paths?: string[]; changed: boolean; error?: string; code?: number }> {
@@ -2877,7 +2877,7 @@ async function route_access_record(req: Request): Promise<Response> {
     if (me.profile.role === "delivery" && data.delivery_team_id && data.delivery_team_id !== me.user.id) return jsonAuth(req, { error: "This delivery is assigned to another crew." }, 403);
     sale = data; custId = data.customer_id;
   }
-  const { data: cust } = await db.from("customers").select("id, created_by, " + "address, city_pc, saved, cart, plan_tubs, delivery_team_id, crew_plan, crew_plan_at, access_notes, access_wiring, access_crane, access_photo_paths, access_customer_notes, ready, access_sent_at").eq("id", custId).maybeSingle();
+  const { data: cust } = await db.from("customers").select("id, created_by, " + "address, city_pc, saved, cart, plan_tubs, delivery_team_id, crew_plan, crew_plan_at, access_notes, access_wiring, access_crane, access_photo_paths, access_photo_notes, access_customer_notes, ready, access_sent_at").eq("id", custId).maybeSingle();
   if (!cust) return jsonAuth(req, { error: "Customer not found." }, 404);
   // deno-lint-ignore no-explicit-any
   const c: any = cust;
@@ -3236,7 +3236,7 @@ async function route_portal_ready(req: Request): Promise<Response> {
   if (!me) return jsonAuth(req, { error: "Please sign in." }, 401);
   const b = await req.json().catch(() => ({}));
   const db = admin();
-  const { data: sale } = await db.from("sales").select("id, number, status, salesperson_id, delivery_team_id, customer_id, tub_make, tub_model, product_type, sauna_model, customers(id, name, email, city_pc, access_notes, access_wiring, access_crane, access_photo_paths, access_customer_notes, ready, access_sent_at)").eq("id", String(b.sale_id ?? "")).maybeSingle();
+  const { data: sale } = await db.from("sales").select("id, number, status, salesperson_id, delivery_team_id, customer_id, tub_make, tub_model, product_type, sauna_model, customers(id, name, email, city_pc, access_notes, access_wiring, access_crane, access_photo_paths, access_photo_notes, access_customer_notes, ready, access_sent_at)").eq("id", String(b.sale_id ?? "")).maybeSingle();
   if (!sale || !(await customerSales(me)).ids.includes(sale.customer_id)) return jsonAuth(req, { error: "We couldn't find that hot tub on your account." }, 404);
   // deno-lint-ignore no-explicit-any
   const c: any = sale.customers;
@@ -3550,7 +3550,7 @@ async function planFor(c: any, role: string) {
   };
   return out;
 }
-const PLAN_FIELDS = "id, name, cell, email, address, city_pc, created_by, saved, cart, plan_tubs, delivery_team_id, crew_plan, crew_plan_at, plan_assigned_at, access_notes, access_wiring, access_crane, access_photo_paths, access_customer_notes, ready, access_sent_at";
+const PLAN_FIELDS = "id, name, cell, email, address, city_pc, created_by, saved, cart, plan_tubs, delivery_team_id, crew_plan, crew_plan_at, plan_assigned_at, access_notes, access_wiring, access_crane, access_photo_paths, access_photo_notes, access_customer_notes, ready, access_sent_at";
 // deno-lint-ignore no-explicit-any
 async function sold(db: any, customerId: string): Promise<boolean> {
   const { count } = await db.from("sales").select("id", { count: "exact", head: true }).eq("customer_id", customerId).not("status", "in", "(draft,cancelled,awaiting_customer)");
@@ -3640,13 +3640,144 @@ async function route_plan_note(req: Request): Promise<Response> {
   return jsonAuth(req, { ok: true, plan, plan_at: at });
 }
 
+// ---- Delivery partner onboarding (Dec 15, 2026, Shaun) ----
+// deno-lint-ignore no-explicit-any
+function crewContactLine(t: any): string {
+  if (!t?.contact_with && !t?.contact_name) return "";
+  // contact_with is who phones them (Shaun, Dec 15, 2026); contact_by is how they like to be reached.
+  const who = t.contact_with === "shaun" ? "Shaun only" : "the salesperson on the deal";
+  const how = t.contact_by === "phone" ? "a phone call" : t.contact_by === "email" ? "email" : "";
+  return `Contact: ${[t.contact_name, t.contact_phone, t.contact_email].filter(Boolean).join(", ")}. Calls from ${who}.${how ? ` Prefers ${how}.` : ""}`;
+}
+const CREW_FIELDS = "id, role, full_name, email, company_name, contact_name, contact_phone, contact_email, contact_with, contact_by, onboarded_at";
+// POST {} reads; POST {company_name, contact_name, contact_phone, contact_email, contact_with, contact_by} saves.
+// A delivery crew's own details. The first save completes onboarding and tells Shaun.
+async function route_crew_profile(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await caller(req);
+  if (!me || me.profile.role !== "delivery") return jsonAuth(req, { error: "Please sign in as a delivery partner." }, 401);
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  if (b.company_name === undefined) {
+    const { data } = await db.from("profiles").select(CREW_FIELDS).eq("id", me.user.id).maybeSingle();
+    return jsonAuth(req, { profile: data });
+  }
+  const clip = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+  const patch = {
+    company_name: clip(b.company_name, 100), contact_name: clip(b.contact_name, 100), contact_phone: clip(b.contact_phone, 40), contact_email: clip(b.contact_email, 160).toLowerCase(),
+    contact_with: b.contact_with === "shaun" ? "shaun" : "sales", contact_by: b.contact_by === "phone" ? "phone" : "email",
+  };
+  if (!patch.company_name) return jsonAuth(req, { error: "Add your company name." }, 400);
+  if (!patch.contact_name) return jsonAuth(req, { error: "Add the name of the person we should contact." }, 400);
+  if (patch.contact_phone.replace(/\D/g, "").length < 10) return jsonAuth(req, { error: "Add a phone number with the area code." }, 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(patch.contact_email)) return jsonAuth(req, { error: "Add an email address." }, 400);
+  const first = !me.profile.onboarded_at;
+  const { error } = await db.from("profiles").update({ ...patch, ...(first ? { onboarded_at: new Date().toISOString() } : {}) }).eq("id", me.user.id);
+  if (error) return jsonAuth(req, { error: "Couldn't save your details. Please try again." }, 500);
+  if (first) {
+    try {
+      const to = await teamTo(null);
+      if (to.length) await sendEmail({ from: NOAH_FROM, to, reply_to: patch.contact_email, subject: `New delivery partner: ${patch.company_name}`,
+        html: emailShell({ team: true, preheader: `${patch.company_name} finished setting up.`, body: `<p><b>${escapeHtml(patch.company_name)}</b> just set up their delivery partner account.</p><p>${escapeHtml(crewContactLine(patch))}</p><p>Phone: <a href="tel:${escapeHtml(patch.contact_phone.replace(/[^\d+]/g, ""))}">${escapeHtml(patch.contact_phone)}</a><br>Email: ${escapeHtml(patch.contact_email)}</p><p>They now show as "${escapeHtml(patch.company_name)}" when you assign a delivery crew.</p>${button(`${SITE_URL}/staff/#team`, "Open Team")}` }) });
+    } catch (e) { console.error("crew onboarded email", e); }
+  }
+  const { data } = await db.from("profiles").select(CREW_FIELDS).eq("id", me.user.id).maybeSingle();
+  return jsonAuth(req, { ok: true, profile: data });
+}
+
+// ---- Notes on access photos (Dec 15, 2026, Shaun: "how wide are the steps, can the fence post be removed") ----
+// A short conversation per photo. A crew note: Noah emails the salesperson working the deal. A sales team answer:
+// Noah emails the crew.
+// POST {customer_id | sale_id, path, text}
+async function route_photo_note(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await deliveryCaller(req);
+  if (!me) return jsonAuth(req, { error: "Please sign in." }, 401);
+  const b = await req.json().catch(() => ({}));
+  const db = admin();
+  let custId = String(b.customer_id ?? "");
+  if (b.sale_id) { const { data } = await db.from("sales").select("customer_id").eq("id", String(b.sale_id)).maybeSingle(); custId = data?.customer_id ?? ""; }
+  const { data: c } = await db.from("customers").select("id, name, city_pc, created_by, delivery_team_id, access_photo_paths, access_photo_notes").eq("id", custId).maybeSingle();
+  if (!c) return jsonAuth(req, { error: "Customer not found." }, 404);
+  const path = String(b.path ?? "");
+  if (!(c.access_photo_paths ?? []).includes(path)) return jsonAuth(req, { error: "That photo isn't there any more." }, 404);
+  const text = String(b.text ?? "").trim().slice(0, 1000);
+  if (!text) return jsonAuth(req, { error: "Write your note first." }, 400);
+  const { data: open } = await db.from("sales").select("id, number, salesperson_id, delivery_team_id, status, tub_model").eq("customer_id", c.id).not("status", "in", "(draft,cancelled)").order("created_at", { ascending: false });
+  const live = (open ?? []).filter((x) => x.status !== "delivered");
+  const crews = new Set<string>([...(c.delivery_team_id ? [c.delivery_team_id] : []), ...live.map((x) => x.delivery_team_id).filter(Boolean) as string[]]);
+  const isCrew = me.profile.role === "delivery";
+  if (isCrew && !crews.has(me.user.id)) return jsonAuth(req, { error: "This delivery isn't assigned to you." }, 403);
+  const salesperson = live.find((x) => x.salesperson_id)?.salesperson_id ?? c.created_by ?? null;
+  if (me.profile.role === "staff" && me.user.id !== salesperson && c.created_by !== me.user.id) return jsonAuth(req, { error: "This isn't your customer." }, 403);
+  const who = isCrew ? ((await teamName(me.user.id)) || "The delivery crew") : (firstNameOf(me.profile.full_name || "") || "AquaZen");
+  const at = new Date().toISOString();
+  const notes = { ...(c.access_photo_notes ?? {}) } as Record<string, unknown[]>;
+  notes[path] = [...((notes[path] as unknown[]) ?? []), { by: me.user.id, who, crew: isCrew, text, at }].slice(-30);
+  const { error } = await db.from("customers").update({ access_photo_notes: notes }).eq("id", c.id);
+  if (error) return jsonAuth(req, { error: "Couldn't save the note." }, 500);
+  const label = ACCESS_SLOTS[accessSlotOf(path)] ?? "Access photo";
+  const [shot] = await accessItems([path], 7 * 86400);
+  const pic = shot ? `<p><a href="${shot.url}"><img src="${shot.url}" width="280" style="display:block;width:280px;max-width:100%;border-radius:10px" alt="${escapeHtml(label)}"></a></p>` : "";
+  const thread = (notes[path] as { who: string; text: string }[]).slice(-6).map((n) => `<p style="margin:0 0 8px"><b>${escapeHtml(n.who)}:</b> ${escapeHtml(n.text)}</p>`).join("");
+  let emailed = false;
+  try {
+    if (isCrew) {
+      // Always the salesperson working the deal (Shaun, Dec 15, 2026); contact_with is only about who phones the crew.
+      const to = await teamTo(salesperson);
+      const sale = live[0];
+      const open1 = sale ? `${SITE_URL}/staff/#sale-${sale.id}` : `${SITE_URL}/staff/#cust-${c.id}`;
+      if (to.length) {
+        await sendEmail({ from: NOAH_FROM, to, reply_to: NOAH_REPLY, subject: `${who} has a question: ${label}${c.name ? `, ${c.name}` : ""}`,
+          html: emailShell({ team: true, preheader: text.slice(0, 90), body: `<p><b>${escapeHtml(who)}</b> added a note to the <b>${escapeHtml(label)}</b> photo for <b>${escapeHtml(c.name || "a customer")}</b>${c.city_pc ? ` in ${escapeHtml(c.city_pc)}` : ""}:</p><p style="padding:14px 18px;background:#f5f5f7;border-radius:12px;white-space:pre-line">${escapeHtml(text)}</p>${pic}<p>Answer under the photo in the access card and tap Save. Noah emails your answer to the crew.</p>${button(open1, "Open it and answer")}` }) });
+        emailed = true;
+      }
+    } else {
+      for (const t of crews) {
+        const { data: tp } = await db.from("profiles").select("full_name, contact_name, contact_email, email").eq("id", t).maybeSingle();
+        const to = [tp?.contact_email || tp?.email].filter(Boolean) as string[];
+        if (!to.length) continue;
+        await sendEmail({ from: NOAH_FROM, to, reply_to: REPLY_TO, subject: `Answer from ${who}: ${label}${c.city_pc ? `, ${c.city_pc}` : ""}`,
+          html: emailShell({ preheader: text.slice(0, 90), body: `<p>Hi ${escapeHtml(firstNameOf(tp?.contact_name || tp?.full_name || "") || "there")},</p><p><b>${escapeHtml(who)}</b> answered about the <b>${escapeHtml(label)}</b> photo for ${escapeHtml(c.name || "the customer")}${c.city_pc ? ` in ${escapeHtml(c.city_pc)}` : ""}:</p>${pic}<div style="padding:14px 18px;background:#f5f5f7;border-radius:12px">${thread}</div>${button(`${SITE_URL}/staff/#deliveries`, "Open it in your portal")}<p>Noah<br><span style="color:${MUTED}">AquaZen's Internet Manager. Noah is an AI; reply and it goes to Shaun.</span></p>` }) });
+        emailed = true;
+      }
+    }
+  } catch (e) { console.error("photo note email", e); }
+  return jsonAuth(req, { ok: true, emailed, talk: notes[path] });
+}
+
+// ---- The delivery calendar (Dec 15, 2026, Shaun) ----
+// POST {} -> {days: [{date, items: [{id?, city, tub, crew, mine, status}]}]}  Booked deliveries from a month back to
+// four months ahead. Everyone with Deliveries sees the whole schedule; a crew sees the details of its own jobs only.
+async function route_delivery_calendar(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await deliveryCaller(req);
+  if (!me) return jsonAuth(req, { error: "Please sign in." }, 401);
+  const from = vanDate(-35), to = vanDate(125);
+  const { data } = await admin().from("sales").select("id, number, status, delivery_date, delivery_team_id, salesperson_id, tub_make, tub_model, product_type, crew_accepted_at, customers(name, city_pc)")
+    .gte("delivery_date", from).lte("delivery_date", to).not("status", "in", "(draft,cancelled,awaiting_customer)").order("delivery_date");
+  const crewNames: Record<string, string> = {};
+  const items = [];
+  for (const s of data ?? []) {
+    const crewId = s.delivery_team_id as string | null;
+    if (crewId && !(crewId in crewNames)) crewNames[crewId] = await teamName(crewId);
+    const mine = me.profile.role === "delivery" ? crewId === me.user.id : me.profile.role === "admin" || s.salesperson_id === me.user.id;
+    // deno-lint-ignore no-explicit-any
+    const cu: any = s.customers ?? {};
+    const city = String(cu.city_pc ?? "").replace(/\s+[A-Z]\d[A-Z]\s?\d[A-Z]\d$/i, "");
+    items.push({ date: s.delivery_date, id: mine ? s.id : null, number: mine ? s.number : null, name: mine ? cu.name ?? "" : "", city, tub: [s.tub_make, s.tub_model].filter(Boolean).join(" ") || productNoun(s), crew: crewId ? crewNames[crewId] : "No crew yet", mine, delivered: s.status === "delivered", accepted: !!s.crew_accepted_at });
+  }
+  return jsonAuth(req, { items, today: vanDate(0) });
+}
+
 // POST {}  Delivery crews the sales team can assign (active delivery logins).
 async function route_delivery_teams(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
   const me = await deliveryCaller(req);
   if (!me || me.profile.role === "delivery") return jsonAuth(req, { error: "Please sign in as staff." }, 401);
-  const { data } = await admin().from("profiles").select("id, full_name, email").eq("role", "delivery").eq("active", true).order("full_name");
-  return jsonAuth(req, { teams: (data ?? []).map((t) => ({ id: t.id, name: t.full_name || t.email })) });
+  const { data } = await admin().from("profiles").select("id, full_name, email, company_name, contact_name, contact_phone, contact_email, contact_with, contact_by").eq("role", "delivery").eq("active", true).order("full_name");
+  // The company name the crew gave at onboarding is the name the sales team sees (Dec 15, 2026).
+  return jsonAuth(req, { teams: (data ?? []).map((t) => ({ id: t.id, name: t.company_name || t.full_name || t.email, contact: crewContactLine(t) })).sort((a, b) => a.name.localeCompare(b.name)) });
 }
 
 // POST {sale_id, team_id|null}  Assign (or change) the crew on a sale.
@@ -5341,7 +5472,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "plan-assign": route_plan_assign, "plan-note": route_plan_note, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-conv-ad": route_meta_conv_ad, "assess": route_assess, "shopper": route_shopper, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "plan-assign": route_plan_assign, "crew-profile": route_crew_profile, "photo-note": route_photo_note, "delivery-calendar": route_delivery_calendar, "plan-note": route_plan_note, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-conv-ad": route_meta_conv_ad, "assess": route_assess, "shopper": route_shopper, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "drip": route_drip, "drip-unsub": route_drip_unsub, "drip-emails": route_drip_emails, "drip-test": route_drip_test, "invite-accept": route_invite_accept, "password-set": route_password_set, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
