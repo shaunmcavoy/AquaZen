@@ -923,3 +923,12 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 .accshots .accshot{width:min(230px,100%)}
 .accshots .accshot a,.accshots .accshot img{width:100%}
 .accshots .accshot img{height:150px}
+/* Crew days off (Dec 15, 2026) */
+.cal-d.off-me{background:repeating-linear-gradient(135deg,#ececf0 0 6px,#dcdce2 6px 12px);color:#8e8e93}
+.cal-d.off-me.pick{background:#6e6e73;color:#fff}
+.cal-d.off-some::after{content:"";position:absolute;top:5px;left:6px;width:6px;height:6px;border-radius:50%;background:#ca3432}
+.cal-off{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.cal-off-h{font-weight:700;margin:14px 0 6px}
+.cal-wk{display:flex;flex-wrap:wrap;gap:6px}
+.cal-wk .chip[aria-pressed="true"]{background:#1d1d1f;color:#fff}
+.cal-offline{color:#ca3432;font-weight:600;margin:10px 0 0}

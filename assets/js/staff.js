@@ -874,8 +874,20 @@
         if (a === 'scheduled') { body.date = $('#schedDate').value; body.email_customer = $('#schedEmail').checked; if (!body.date) { $('#progMsg').textContent = 'Choose the delivery day.'; return; } }
         if (a === 'delivered') { body.date = $('#delDate').value; body.serial_number = $('#delSerial').value.trim(); }
         b.disabled = true; $('#progMsg').textContent = 'Saving...';
-        AZ.api('sale-progress', body).then(function () { AZ.toast('Saved'); openSale(s.id); })
-          .catch(function (err) { $('#progMsg').textContent = err.message; b.disabled = false; });
+        var go = function () {
+          AZ.api('sale-progress', body).then(function () { AZ.toast('Saved'); openSale(s.id); })
+            .catch(function (err) {
+              b.disabled = false;
+              // The crew marked this day off (Dec 15, 2026): say so, and let them book it anyway after a call.
+              if (err.data && err.data.blocked) {
+                $('#progMsg').innerHTML = AZ.esc(err.message) + ' <button class="textbtn" type="button" id="bookAnyway">Book it anyway</button>';
+                $('#bookAnyway').onclick = function () { body.override = true; $('#progMsg').textContent = 'Saving...'; go(); };
+                return;
+              }
+              $('#progMsg').textContent = err.message;
+            });
+        };
+        go();
       });
     });
   }
@@ -2028,22 +2040,31 @@
       '</article>';
   }
   // ---- The delivery calendar (Dec 15, 2026, Shaun): every booked delivery day. Tap a day to see what's on it. ----
-  var cal = { items: [], today: '', month: '', pick: '' };
+  var cal = { items: [], today: '', month: '', pick: '', off: [] };
+  var WDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+  // A crew's days off (Dec 15, 2026, Shaun): every week on some weekdays, and specific dates.
+  function offOn(o, day) { var wd = new Date(day + 'T12:00:00').getDay(); return (o.days || []).indexOf(wd) >= 0 || (o.dates || []).indexOf(day) >= 0; }
+  function myOff() { return cal.off.filter(function (o) { return o.id === me.user.id; })[0] || { id: me.user.id, days: [], dates: [] }; }
+  function saveOff(o) {
+    AZ.api('crew-profile', { blackout: { days: o.days, dates: o.dates } }).then(function (r) { o.days = r.blackout.days; o.dates = r.blackout.dates; drawCalendar(); AZ.toast('Saved. The sales team will see it.'); })
+      .catch(function (err) { AZ.toast(err.message); loadCalendar(); });
+  }
   function loadCalendar() {
     AZ.api('delivery-calendar', {}).then(function (r) {
-      cal.items = r.items || []; cal.today = r.today || new Date().toLocaleDateString('en-CA');
+      cal.items = r.items || []; cal.off = r.blackouts || []; cal.today = r.today || new Date().toLocaleDateString('en-CA');
       if (!cal.month) { cal.month = cal.today.slice(0, 7); var next = cal.items.filter(function (x) { return x.date >= cal.today; })[0]; cal.pick = next ? next.date : cal.today; }
       drawCalendar();
     }).catch(function () { $('#delivCal').hidden = true; });
   }
   function drawCalendar() {
     var y = +cal.month.slice(0, 4), mo = +cal.month.slice(5, 7) - 1, first = new Date(y, mo, 1), days = new Date(y, mo + 1, 0).getDate();
-    var by = {}; cal.items.forEach(function (x) { (by[x.date] = by[x.date] || []).push(x); });
+    var by = {}, isCrew = me.profile.role === 'delivery'; cal.items.forEach(function (x) { (by[x.date] = by[x.date] || []).push(x); });
     var pad2 = function (n) { return (n < 10 ? '0' : '') + n; }, cells = '';
     for (var i = 0; i < first.getDay(); i++) cells += '<span class="cal-d off"></span>';
     for (var d = 1; d <= days; d++) {
       var key = y + '-' + pad2(mo + 1) + '-' + pad2(d), its = by[key] || [], mine = its.some(function (x) { return x.mine; });
-      cells += '<button type="button" class="cal-d' + (key === cal.today ? ' today' : '') + (key === cal.pick ? ' pick' : '') + (its.length ? ' has' : '') + (mine ? ' mine' : '') + '" data-cday="' + key + '"><b>' + d + '</b>' + (its.length ? '<i>' + its.length + '</i>' : '') + '</button>';
+      var off = isCrew ? offOn(myOff(), key) : cal.off.some(function (o) { return offOn(o, key); });
+      cells += '<button type="button" class="cal-d' + (key === cal.today ? ' today' : '') + (key === cal.pick ? ' pick' : '') + (its.length ? ' has' : '') + (mine ? ' mine' : '') + (off ? (isCrew ? ' off-me' : ' off-some') : '') + '" data-cday="' + key + '"><b>' + d + '</b>' + (its.length ? '<i>' + its.length + '</i>' : '') + '</button>';
     }
     var list = (by[cal.pick] || []).map(function (x) {
       return '<li class="' + (x.mine ? 'mine' : '') + '"><b>' + AZ.esc(x.tub) + '</b>' + (x.city ? ' · ' + AZ.esc(x.city) : '') + (x.name ? ' · ' + AZ.esc(x.name) : '') + '<span>' + AZ.esc(x.delivered ? 'Delivered' : x.crew + (x.crew !== 'No crew yet' ? (x.accepted ? ', accepted' : ', not accepted yet') : '')) + '</span></li>';
@@ -2052,13 +2073,35 @@
     $('#delivCal').hidden = false;
     $('#delivCal').innerHTML = '<div class="cal-head"><h3>Delivery calendar</h3><div><button type="button" class="btn btn-line btn-sm" data-cmove="-1" aria-label="Previous month">&lsaquo;</button> <b>' + AZ.esc(label) + '</b> <button type="button" class="btn btn-line btn-sm" data-cmove="1" aria-label="Next month">&rsaquo;</button></div></div>' +
       '<div class="cal-grid">' + ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(function (w) { return '<span class="cal-w">' + w + '</span>'; }).join('') + cells + '</div>' +
-      '<p class="cal-day">' + AZ.esc(AZ.dayLabel(cal.pick)) + '</p>' + (list ? '<ul class="cal-list">' + list + '</ul>' : '<p class="muted small">No deliveries booked this day.</p>') +
-      (me.profile.role === 'delivery' ? '<p class="muted small">Yours are highlighted. Other crews\' deliveries show the hot tub and the city only.</p>' : '');
+      '<p class="cal-day">' + AZ.esc(AZ.dayLabel(cal.pick)) + '</p>' + (list ? '<ul class="cal-list">' + list + '</ul>' : '<p class="muted small">No deliveries booked this day.</p>') + offHtml(isCrew) +
+      (isCrew ? '<p class="muted small">Yours are highlighted. Other crews\' deliveries show the hot tub and the city only.</p>' : '');
+  }
+  function offHtml(isCrew) {
+    var day = cal.pick, wd = new Date(day + 'T12:00:00').getDay();
+    if (!isCrew) {
+      var who = cal.off.filter(function (o) { return offOn(o, day); }).map(function (o) { return o.name; });
+      return who.length ? '<p class="cal-offline">Not available: ' + AZ.esc(who.join(', ')) + '</p>' : '';
+    }
+    var o = myOff(), weekly = (o.days || []).indexOf(wd) >= 0, dated = (o.dates || []).indexOf(day) >= 0, past = day < cal.today;
+    return '<div class="cal-off">' +
+      (weekly ? '<p class="cal-offline">You\'re off every ' + WDAYS[wd].slice(0, -1) + '.</p>'
+        : past ? '' : '<button type="button" class="btn ' + (dated ? 'btn-line' : 'btn-gold') + ' btn-sm" data-coff>' + (dated ? 'I can work this day after all' : 'I can\'t work this day') + '</button>') +
+      '<p class="cal-off-h">Days you never work</p><div class="cal-wk">' + WDAYS.map(function (w, i) {
+        return '<button type="button" class="chip" data-cwk="' + i + '" aria-pressed="' + ((o.days || []).indexOf(i) >= 0) + '">' + w + '</button>'; }).join('') + '</div>' +
+      '<p class="muted small">Tap a weekday to block it every week, or pick a date above and tap "I can\'t work this day". The sales team sees your days off and gets a warning before booking one.</p></div>';
   }
   $('#delivCal').addEventListener('click', function (e) {
     var mv = e.target.closest('[data-cmove]'), dy = e.target.closest('[data-cday]');
     if (mv) { var y = +cal.month.slice(0, 4), mo = +cal.month.slice(5, 7) - 1 + Number(mv.dataset.cmove), dt = new Date(y, mo, 1); cal.month = dt.getFullYear() + '-' + ((dt.getMonth() + 1) < 10 ? '0' : '') + (dt.getMonth() + 1); drawCalendar(); }
     if (dy) { cal.pick = dy.dataset.cday; drawCalendar(); }
+    var wk = e.target.closest('[data-cwk]'), co = e.target.closest('[data-coff]');
+    if (wk || co) {
+      var o = myOff(); if (cal.off.indexOf(o) < 0) cal.off.push(o);
+      o.days = (o.days || []).slice(); o.dates = (o.dates || []).slice();
+      if (wk) { var n = +wk.dataset.cwk, i = o.days.indexOf(n); if (i >= 0) o.days.splice(i, 1); else o.days.push(n); }
+      if (co) { var j = o.dates.indexOf(cal.pick); if (j >= 0) o.dates.splice(j, 1); else o.dates.push(cal.pick); }
+      drawCalendar(); saveOff(o);
+    }
   });
 
   // ---- Delivery partner onboarding (Dec 15, 2026, Shaun): the first time a crew signs in, Shaun's thank-you, then

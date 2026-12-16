@@ -517,6 +517,11 @@ async function route_sale_progress(req: Request): Promise<Response> {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return jsonAuth(req, { error: "Choose the delivery day." }, 400);
       patch = { status: sale.status === "delivered" ? "delivered" : "delivery_scheduled", delivery_date: day };
       if (day !== sale.delivery_date) patch.crew_accepted_at = null; // the crew confirms the new day
+      // The crew marked this day off (Dec 15, 2026): warn, and book only if they say so.
+      if (sale.delivery_team_id && b.override !== true) {
+        const { data: cp } = await db.from("profiles").select("company_name, full_name, blackout_days, blackout_dates").eq("id", sale.delivery_team_id).maybeSingle();
+        if (crewOff(cp, day)) return jsonAuth(req, { error: `${cp?.company_name || cp?.full_name || "The crew"} marked ${dayLong(day)} as a day they can't work. Pick another day, or call them first and book it anyway.`, blocked: true }, 409);
+      }
       break;
     }
     case "undo_scheduled": patch = { status: sale.deposit_paid_at ? "deposit_paid" : "signed", delivery_date: null, crew_accepted_at: null }; break;
@@ -3658,6 +3663,14 @@ async function route_crew_profile(req: Request): Promise<Response> {
   if (!me || me.profile.role !== "delivery") return jsonAuth(req, { error: "Please sign in as a delivery partner." }, 401);
   const b = await req.json().catch(() => ({}));
   const db = admin();
+  if (b.blackout && typeof b.blackout === "object") {
+    // Days they can't work (Dec 15, 2026): weekdays every week, and specific dates.
+    const days = [...new Set(((b.blackout.days ?? []) as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort();
+    const dates = [...new Set(((b.blackout.dates ?? []) as unknown[]).map(String).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= vanDate(-1)))].sort().slice(0, 400);
+    const { error } = await db.from("profiles").update({ blackout_days: days, blackout_dates: dates }).eq("id", me.user.id);
+    if (error) return jsonAuth(req, { error: "Couldn't save your days off." }, 500);
+    return jsonAuth(req, { ok: true, blackout: { days, dates } });
+  }
   if (b.company_name === undefined) {
     const { data } = await db.from("profiles").select(CREW_FIELDS).eq("id", me.user.id).maybeSingle();
     return jsonAuth(req, { profile: data });
@@ -3746,6 +3759,13 @@ async function route_photo_note(req: Request): Promise<Response> {
   return jsonAuth(req, { ok: true, emailed, talk: notes[path] });
 }
 
+// A crew's days off (Dec 15, 2026): is this day blocked, every week or on the date?
+// deno-lint-ignore no-explicit-any
+function crewOff(p: any, day: string): boolean {
+  if (!p || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const wd = new Date(`${day}T12:00:00Z`).getUTCDay();
+  return (p.blackout_days ?? []).includes(wd) || (p.blackout_dates ?? []).includes(day);
+}
 // ---- The delivery calendar (Dec 15, 2026, Shaun) ----
 // POST {} -> {days: [{date, items: [{id?, city, tub, crew, mine, status}]}]}  Booked deliveries from a month back to
 // four months ahead. Everyone with Deliveries sees the whole schedule; a crew sees the details of its own jobs only.
@@ -3767,7 +3787,11 @@ async function route_delivery_calendar(req: Request): Promise<Response> {
     const city = String(cu.city_pc ?? "").replace(/\s+[A-Z]\d[A-Z]\s?\d[A-Z]\d$/i, "");
     items.push({ date: s.delivery_date, id: mine ? s.id : null, number: mine ? s.number : null, name: mine ? cu.name ?? "" : "", city, tub: [s.tub_make, s.tub_model].filter(Boolean).join(" ") || productNoun(s), crew: crewId ? crewNames[crewId] : "No crew yet", mine, delivered: s.status === "delivered", accepted: !!s.crew_accepted_at });
   }
-  return jsonAuth(req, { items, today: vanDate(0) });
+  // Crews' days off: a crew gets its own; the sales team sees every crew's.
+  let bq = admin().from("profiles").select("id, full_name, email, company_name, blackout_days, blackout_dates").eq("role", "delivery").eq("active", true);
+  if (me.profile.role === "delivery") bq = bq.eq("id", me.user.id);
+  const blackouts = ((await bq).data ?? []).map((p) => ({ id: p.id, name: p.company_name || p.full_name || p.email, days: p.blackout_days ?? [], dates: (p.blackout_dates ?? []).filter((d: string) => d >= vanDate(-35)) }));
+  return jsonAuth(req, { items, today: vanDate(0), blackouts });
 }
 
 // POST {}  Delivery crews the sales team can assign (active delivery logins).
