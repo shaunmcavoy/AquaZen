@@ -1984,13 +1984,13 @@
 
 
   // ---------- Deliveries: serial number and photos on delivery day ----------
-  var delivs = [];
+  var delivs = [], plans = [];
   var crews = null;
   function loadDeliveries() {
     var role = me.profile.role;
     if (role !== 'delivery' && !crews) AZ.api('delivery-teams', {}).then(function (r) { crews = r.teams || []; if (delivs.length) renderDeliveries(); }).catch(function () { crews = []; });
     if (role !== 'staff') loadRatings();
-    AZ.api('deliveries', {}).then(function (r) { delivs = r.deliveries || []; renderDeliveries(); })
+    AZ.api('deliveries', {}).then(function (r) { delivs = r.deliveries || []; plans = r.plans || []; renderDeliveries(); })
       .catch(function (e) { $('#delivList').innerHTML = '<div class="card"><p>' + AZ.esc(e.message) + '</p></div>'; });
   }
   function renderDeliveries() {
@@ -2003,7 +2003,8 @@
       var rows = delivs.filter(g[1]); if (!rows.length) return '';
       return '<h3 class="delivgroup">' + g[0] + ' <span>' + rows.length + '</span></h3>' + rows.map(delivCard).join('');
     }).join('');
-    $('#delivList').innerHTML = html || '<div class="card"><p>Nothing to deliver right now. Paid and booked tubs show up here.</p></div>';
+    var ph = plans.length ? '<h3 class="delivgroup">Plan a delivery, before they buy <span>' + plans.length + '</span></h3>' + plans.map(planCard).join('') : '';
+    $('#delivList').innerHTML = ph + html || '<div class="card"><p>Nothing to deliver right now. Paid and booked tubs show up here.</p></div>';
   }
   function delivCard(s) {
     var c = s.customers || {}, done = s.status === 'delivered', addr = [c.address, c.city_pc].filter(Boolean).join(', ');
@@ -2012,9 +2013,9 @@
     return '<article class="card deliv' + (done ? ' done' : '') + '" data-deliv="' + s.id + '">' +
       '<div class="deliv-head"><div><p class="eyebrow">#' + s.number + ' &middot; ' + (s.delivery_date ? AZ.dayLabel(s.delivery_date) : (s.delivery_window ? 'Asked for ' + AZ.windowLabel(s.delivery_window) : 'Not booked')) + '</p>' +
       '<h3>' + AZ.esc(c.name || ('Delivery #' + s.number)) + '</h3><p class="deliv-what">' + AZ.esc([s.tub_make, s.tub_model, AZ.noun(s)].filter(Boolean).join(' ')) + '</p>' + (specs.length ? '<p class="muted small">' + AZ.esc(specs.join(' · ')) + '</p>' : '') + jobHtml(s) + '</div>' +
-      (done ? AZ.pill('delivered') : (Number(s.balance) > 0 && !s.balance_paid_at ? '<span class="pill pill-gold">Balance owing</span>' : '')) + '</div>' +
+      (done ? AZ.pill('delivered') : (me.profile.role !== 'delivery' && Number(s.balance) > 0 && !s.balance_paid_at ? '<span class="pill pill-gold">Balance owing</span>' : '')) + '</div>' +
       '<p class="deliv-contact">' + (addr ? '<a href="https://maps.google.com/?q=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">' + AZ.esc(addr) + '</a>' : '') + (c.cell ? ' &nbsp; <a href="tel:' + AZ.esc(c.cell.replace(/[^\d+]/g, '')) + '">' + AZ.esc(c.cell) + '</a>' : '') + '</p>' +
-      (s.held ? '<p class="muted small">The customer\'s name and phone come once the day is booked.</p>' : '') +
+
       acceptHtml(s) +
       accessView(s) +
       crewPicker(s) +
@@ -2024,6 +2025,31 @@
       '<div class="formactions"><button class="btn btn-line" type="button" data-dsave>Save</button>' + (done ? '' : '<button class="btn btn-gold" type="button" data-ddeliver>Mark delivered</button>') + '<p class="formmsg" data-dmsg role="status" aria-live="polite"></p></div>' +
       '</article>';
   }
+  // A delivery being planned before the customer buys (Dec 15, 2026, Shaun). The crew sees the address, what they're
+  // looking at and the access, and sends back their plan. The sales team sees the customer and the plan.
+  function planCard(p) {
+    var crew = me.profile.role === 'delivery', addr = [p.address, p.city_pc].filter(Boolean).join(', ');
+    return '<article class="card deliv plan" data-plan="' + p.customer_id + '"><div class="deliv-head"><div><p class="eyebrow">Not sold yet &middot; plan it now</p>' +
+      '<h3>' + AZ.esc(p.name || 'Customer') + '</h3>' +
+      (p.specs ? p.specs.split('\n').map(function (l) { var i = l.indexOf(': '); return '<p class="deliv-what"><b>' + AZ.esc(l.slice(0, i)) + ':</b> ' + AZ.esc(l.slice(i + 2)) + '</p>'; }).join('') : '<p class="deliv-what">Hot tub not chosen yet</p>') + '</div></div>' +
+      '<p class="deliv-contact">' + (addr ? '<a href="https://maps.google.com/?q=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">' + AZ.esc(addr) + '</a>' : '<span class="muted">Address to come</span>') + (p.cell ? ' &nbsp; <a href="tel:' + AZ.esc(p.cell.replace(/[^\d+]/g, '')) + '">' + AZ.esc(p.cell) + '</a>' : '') + '</p>' +
+      (crew ? '' : '<p class="muted small">Crew: <b>' + AZ.esc(p.crew || '') + '</b>. <a href="#cust-' + p.customer_id + '">Open the customer</a> to change the crew or add photos.</p>') +
+      accessView({ access: p.access }) +
+      (crew ? '<div class="form"><label>Your delivery plan<textarea data-ptext rows="4" placeholder="How you\'ll get it in, the crew and equipment you\'ll need, and anything that worries you (a crane, a tight gate, steps)">' + AZ.esc(p.plan || '') + '</textarea></label></div>' +
+        '<div class="formactions"><button class="btn btn-gold" type="button" data-psend>' + (p.plan ? 'Send my updated plan' : 'Send my plan') + '</button><p class="formmsg" data-pmsg role="status" aria-live="polite"></p></div>' +
+        (p.plan_at ? '<p class="accepted">&#10003; You sent your plan ' + AZ.esc(AZ.dayLabel(String(p.plan_at).slice(0, 10))) + '</p>' : '')
+      : (p.plan ? '<div class="accview"><p class="eyebrow">' + AZ.esc(p.crew || 'The crew') + '\'s plan</p><p class="acc-notes">' + AZ.esc(p.plan) + '</p></div>' : '<p class="waiting">Waiting for ' + AZ.esc(p.crew || 'the crew') + '\'s plan</p>')) +
+      '</article>';
+  }
+  $('#delivList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-psend]'); if (!b) return;
+    var card = b.closest('[data-plan]'), id = card.dataset.plan, p = plans.filter(function (x) { return x.customer_id === id; })[0], m = card.querySelector('[data-pmsg]');
+    var text = card.querySelector('[data-ptext]').value.trim();
+    if (!text) { m.textContent = 'Write your plan first.'; return; }
+    b.disabled = true; m.textContent = 'Sending...';
+    AZ.api('plan-note', { customer_id: id, plan: text }).then(function (r) { p.plan = r.plan; p.plan_at = r.plan_at; var t = document.createElement('div'); t.innerHTML = planCard(p); card.replaceWith(t.firstChild); AZ.toast('Plan sent. Thank you!'); })
+      .catch(function (err) { m.textContent = err.message; b.disabled = false; });
+  });
   // ---- Documents room uploads (Dec 10, 2026, Shaun) ----
   function docSize(n) { return n ? (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB') : ''; }
   function loadDocs() {
@@ -2154,7 +2180,7 @@
   function accessForm(w) {
     var a = w.data, by = {}; (a.photos || []).forEach(function (p) { if (p.slot !== 'extra') by[p.slot] = p; });
     var extra = (a.photos || []).filter(function (p) { return p.slot === 'extra'; });
-    return '<h3>Access for the delivery crew</h3>' +
+    return '<h3>Access for the delivery crew</h3>' + planBox(w) +
       '<p class="muted small">From the in-home consultation, or from the customer: after they buy, their account asks for these same photos. These belong to the customer, so you can fill them in before there\'s a sale, and every sale of theirs shows them. The crew sees them on their delivery card and in Noah\'s emails. Photos save as soon as you take them.</p>' +
       (a.customer_notes || a.sent_at ? '<div class="accview"><p class="eyebrow">From the customer' + (a.sent_at ? ', sent ' + AZ.esc(AZ.dayLabel(String(a.sent_at).slice(0, 10))) : '') + '</p>' + (a.customer_notes ? '<p class="acc-notes">' + AZ.esc(a.customer_notes) + '</p>' : '<p class="muted small">No notes, just photos.</p>') + '</div>' : '') +
       '<div class="form"><label>Access notes<textarea data-anotes rows="4" placeholder="e.g. 34 inch side gate, 6 steps down to the patio, slope on the left, park in the lane, it goes on the pad by the fence">' + AZ.esc(a.notes || '') + '</textarea></label>' +
@@ -2167,9 +2193,30 @@
       (w.crewed ? '<button class="btn btn-gold" type="button" data-atell>Save and email the crew</button>' : '') +
       '<p class="formmsg" data-amsg-main role="status" aria-live="polite"></p></div>';
   }
+  // Plan the delivery before they buy (Dec 15, 2026, Shaun): on the customer page, pick the crew who'll plan it.
+  // Noah emails them the access photos and notes; they send back their plan, which shows here.
+  function planBox(w) {
+    if (!w.plan || me.profile.role === 'delivery') return '';
+    var p = w.plan, list = crews || [];
+    var pick = list.length ? '<label class="crewpick">Delivery crew to plan it<select data-pcrew><option value="">Not assigned yet</option>' + list.map(function (c) {
+      return '<option value="' + c.id + '"' + (c.id === p.team_id ? ' selected' : '') + '>' + AZ.esc(c.name) + '</option>'; }).join('') + '</select></label>'
+      : '<p class="muted small">' + (crews ? 'No delivery crews yet. Add one in Team with the Delivery role.' : 'Loading crews...') + '</p>';
+    var TUBS = window.AZ_TUBS || [], cur = (p.tubs && p.tubs.length ? p.tubs : p.guess || []);
+    var tubSel = function (i, label) {
+      var by = {}; TUBS.forEach(function (t) { (by[t.line] = by[t.line] || []).push(t); });
+      return '<label class="crewpick">' + label + '<select data-ptub="' + i + '"><option value="">' + (i ? 'None' : 'Not chosen yet') + '</option>' + Object.keys(by).map(function (g) {
+        return '<optgroup label="' + AZ.esc(g) + '">' + by[g].map(function (t) { return '<option value="' + t.k + '"' + (cur[i] === t.k ? ' selected' : '') + '>' + AZ.esc(t.n) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label>';
+    };
+    return '<div class="planbox"><p class="eyebrow">Plan the delivery before they buy</p>' +
+      '<p class="muted small">Pick the hot tubs they\'re considering and a crew. Noah emails the crew the customer\'s details, these photos and notes, and each hot tub\'s size and weight (never the price or the deal). They send back their plan here. When the customer buys, this crew gets the job.</p>' +
+      '<div class="grid2">' + tubSel(0, 'Preferred hot tub') + tubSel(1, 'Option B') + '</div>' +
+      (p.specs ? '<p class="muted small">' + AZ.esc(p.specs.split('\n').join(' · ')) + (p.tubs && p.tubs.length ? '' : ' <i>(from what they saved; pick to confirm)</i>') + '</p>' : '') + pick +
+      (p.team_id ? (p.text ? '<div class="accview"><p class="eyebrow">' + AZ.esc(p.crew || 'The crew') + '\'s plan' + (p.at ? ', ' + AZ.esc(AZ.dayLabel(String(p.at).slice(0, 10))) : '') + '</p><p class="acc-notes">' + AZ.esc(p.text) + '</p></div>'
+        : '<p class="waiting">Waiting for ' + AZ.esc(p.crew || 'the crew') + '\'s plan</p>') : '') + '</div>';
+  }
   // One widget per box: the sale page (by sale) and the customer page (by customer).
   function accessWidget(box) {
-    var w = { box: box, target: null, data: null, crewed: false };
+    var w = { box: box, target: null, data: null, crewed: false, plan: null };
     function draw() {
       var n = box.querySelector('[data-anotes]'), keep = n ? { n: n.value, w: box.querySelector('[data-awiring]').value, c: box.querySelector('[data-acrane]').checked } : null;
       box.innerHTML = accessForm(w);
@@ -2179,10 +2226,26 @@
     w.open = function (target) {
       w.target = target; box.hidden = false; box.innerHTML = '<h3>Access for the delivery crew</h3><p class="muted small">Loading...</p>';
       var mine = target;
-      call().then(function (r) { if (w.target !== mine) return; w.data = r.access; w.crewed = !!r.crewed; draw(); })
+      if (target.customer_id && !crews && me.profile.role !== 'delivery') AZ.api('delivery-teams', {}).then(function (r) { crews = r.teams || []; if (w.data) draw(); }).catch(function () { crews = []; });
+      call().then(function (r) { if (w.target !== mine) return; w.data = r.access; w.crewed = !!r.crewed; w.plan = r.plan || null; draw(); })
         .catch(function (err) { box.innerHTML = '<h3>Access for the delivery crew</h3><p class="formmsg">' + AZ.esc(err.message) + '</p>'; });
     };
     box.addEventListener('change', function (e) {
+      if (e.target.matches('[data-ptub]')) {
+        var sels = $$('[data-ptub]', box), tubs = sels.map(function (x) { return x.value; }).filter(Boolean);
+        sels.forEach(function (x) { x.disabled = true; });
+        AZ.api('plan-assign', { customer_id: w.target.customer_id, tubs: tubs })
+          .then(function (r) { w.plan.tubs = r.tubs; w.plan.guess = []; w.plan.specs = r.specs; draw(); AZ.toast(w.plan.team_id ? 'Saved. Noah sent ' + (w.plan.crew || 'the crew') + ' the sizes.' : 'Saved'); })
+          .catch(function (err) { AZ.toast(err.message); sels.forEach(function (x) { x.disabled = false; }); });
+        return;
+      }
+      if (e.target.matches('[data-pcrew]')) {
+        var sel = e.target; sel.disabled = true;
+        AZ.api('plan-assign', { customer_id: w.target.customer_id, team_id: sel.value || null })
+          .then(function (r) { if (r.team_id !== w.plan.team_id) { w.plan.text = ''; w.plan.at = null; } w.plan.team_id = r.team_id; w.plan.crew = r.crew; if (r.specs !== undefined) w.plan.specs = r.specs; w.crewed = !!r.team_id || w.crewed; draw(); AZ.toast(r.team_id ? 'Noah emailed ' + r.crew + ' to plan it.' : 'Crew removed'); })
+          .catch(function (err) { AZ.toast(err.message); sel.value = w.plan.team_id || ''; sel.disabled = false; });
+        return;
+      }
       var shot = e.target.matches('[data-ashot]'), extra = e.target.matches('[data-aextra]'); if (!shot && !extra) return;
       var files = Array.prototype.slice.call(e.target.files || []).slice(0, 8); e.target.value = ''; if (!files.length || !w.target) return;
       var slotBox = shot ? e.target.closest('[data-aslot]') : null, msg = slotBox ? slotBox.querySelector('[data-amsg]') : box.querySelector('[data-amsg-main]');
@@ -2198,7 +2261,7 @@
       var tell = b.hasAttribute('data-atell'), m = box.querySelector('[data-amsg-main]'), btns = $$('[data-asave],[data-atell]', box);
       btns.forEach(function (x) { x.disabled = true; }); m.textContent = 'Saving...';
       call({ notes: box.querySelector('[data-anotes]').value, wiring: box.querySelector('[data-awiring]').value, crane: box.querySelector('[data-acrane]').checked, notify: tell })
-        .then(function (r) { w.data = r.access; w.crewed = !!r.crewed; box.innerHTML = accessForm(w); AZ.toast(r.emailed ? 'Saved. Noah emailed the crew.' : 'Access notes saved'); })
+        .then(function (r) { w.data = r.access; w.crewed = !!r.crewed; if (r.plan) w.plan = r.plan; box.innerHTML = accessForm(w); AZ.toast(r.emailed ? 'Saved. Noah emailed the crew.' : 'Access notes saved'); })
         .catch(function (err) { m.textContent = err.message; btns.forEach(function (x) { x.disabled = false; }); });
     });
     return w;

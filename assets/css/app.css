@@ -875,3 +875,7 @@ body:not([data-room="home"]) .appmain .wrap{gap:18px}
 .shop-learn{list-style:none;padding:0;margin:0;display:grid;gap:10px}
 .shop-learn a{font-weight:700}
 @media (max-width:600px){.shop-cart{flex-direction:column}.shop-cart img{width:100%;height:auto;aspect-ratio:1}}
+/* Plan the delivery before they buy (Dec 15, 2026) */
+.planbox{background:#fdf5e8;border-radius:14px;padding:14px 16px;margin:10px 0 16px}
+.planbox .crewpick{margin:8px 0}
+.deliv.plan{border-left:4px solid #f0bf33}
