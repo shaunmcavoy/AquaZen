@@ -87,8 +87,9 @@
   }
   function hero() {
     if (SAVE_PAGE) {
-      $('#yhTitle').textContent = (first ? first + ', your' : 'Your') + (picks.length > 1 ? ' two are ready.' : ' hot tub is ready.');
-      $('#yhLede').textContent = 'Before you see them, claim your $500 off and lock in today’s package.';
+      // Lead with what they get (Dec 15, 2026, Shaun, from the Hormozi review).
+      $('#yhTitle').textContent = (first ? first + ', your' : 'Your') + (picks.length > 1 ? ' two are ready, with $500 off.' : ' hot tub is ready, with $500 off.');
+      $('#yhLede').textContent = 'Save them to your free AquaZen profile and $500 comes off your hot tub, today’s price and package are locked in, and your ' + (picks.length > 1 ? 'two are' : 'hot tub is') + ' waiting on any device. Three quick boxes, no password.';
       return;
     }
     if (hasAnswers) {
@@ -684,7 +685,7 @@
   }
   // ---------- Save to my profile (Dec 14, 2026, Shaun): right after the questions (and Noah's video), a bold block that
   // sells the value of an AquaZen profile, then their two hot tubs underneath, never hidden behind it. For a first name,
-  // email and password they get a real account: their two saved and emailed with prices, their cart, today's package
+  // email (and a phone) they get a real account: their two saved and emailed with prices, their cart, today's package
   // kept, a free delivery assessment, a stock heads-up, everything to learn about hot tubs, and the $500 coupon.
   // Only the headline rotates (sticky per browser), so we learn which value people care about most. ----------
   // Every line moves them toward the sale (Shaun, Dec 14, 2026: never hand them a reason to wait).
@@ -715,7 +716,7 @@
       box.innerHTML = '<div class="yh-sv done"><div class="yh-sv-l"><p class="yh-sv-eye">Your AquaZen profile</p><h2>It’s all saved' + (first ? ', ' + esc(first) : '') + '.</h2>' +
         '<p>Your $500 off and today’s package are locked in. Pick your hot tub and build it: the $500 comes off your price right there.</p>' +
         '<p class="yh-sv-btns">' + (SAVE_PAGE ? '<a class="pill" href="' + twoUrl() + '">See my two and build mine</a><a class="pill pill-ghost" href="/portal/">Open my profile</a>' : '<a class="pill" href="/portal/">Open my profile</a>') + (M.assess ? '<a class="pill pill-ghost" href="/assess/?t=' + encodeURIComponent(M.assess) + '" data-assess>Free delivery assessment</a>' : '') + '</p>' +
-        '<p class="yh-sv-small">Sign in at aquazen.ca on any device and your build is right where you left it.</p></div>' +
+        '<p class="yh-sv-small">On another phone or computer? Tap <b>Back to my hot tub</b> in your email and your build is right where you left it.</p></div>' +
         '<div class="yh-sv-r">' + (M.coupon ? cpArt(M.coupon) : '') + '</div></div>';
       var ab = $('[data-assess]'); if (ab) ab.addEventListener('click', function () { try { if (window.fbq) fbq('trackCustom', 'AssessOpened'); } catch (e) {} });
       return;
@@ -742,12 +743,12 @@
     return '<form class="yh-sv-r" novalidate><p class="yh-sv-for">Create your free AquaZen profile</p>' +
       '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +
       '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
-      '<input name="password" type="password" autocomplete="new-password" placeholder="Choose a password (8+)" aria-label="Choose a password">' +
       '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone (optional)" aria-label="Phone, optional"></div>' +
+      '<p class="yh-sv-why"><b>Why a profile?</b> So your $500 off, today’s package and your two are held for you, and Shaun can help you get the right one at the best price. No password: one tap from your email brings you back on any phone or computer.</p>' +
       '<div class="yh-ok"><p class="yh-ok-h">So we can help you, may we stay in touch?</p><p class="yh-ok-p">In order for Shaun, Tovi and Noah to assist you, we need your permission to email you and text you.</p>' +
       '<label><input type="checkbox" name="ok"> <span>' + CONSENT + '</span></label></div>' +
       '<button class="pill" type="submit">Save to my profile</button><p class="yh-cp-err" role="alert"></p>' +
-      '<p class="yh-sv-small">Free, no spam. One email from Shaun with your two, then only what helps you choose. <button type="button" class="link-btn" data-signin>Already have a profile? Sign in</button></p></form>';
+      '<p class="yh-sv-small">Free, no spam. One email from Shaun with your two, then only what helps you choose. <button type="button" class="link-btn" data-signin>Already have a profile? Get back in</button></p></form>';
   }
   // Permission to email and text (Dec 14, 2026, Shaun). Unticked to start, never pre-ticked: Canada's anti-spam law
   // (CASL) needs a clear yes. The exact words they agreed to are saved with the date.
@@ -758,12 +759,18 @@
     f.addEventListener('submit', function (e) { e.preventDefault(); f.dataset.mode === 'signin' ? signIn(f) : cpSend(f); });
     f.querySelector('[data-signin]').addEventListener('click', function () { signInMode(f); });
   }
+  // Coming back without a password: we email their "Back to my hot tub" link (Dec 15, 2026).
   function signInMode(f) {
     f.dataset.mode = 'signin';
-    f.querySelector('.yh-sv-for').textContent = 'Welcome back. Sign in to your profile';
-    f.first.hidden = true; f.phone.hidden = true; f.password.placeholder = 'Your password'; f.password.autocomplete = 'current-password';
-    f.querySelector('button[type=submit]').textContent = 'Sign in and save';
-    f.querySelector('.yh-sv-small').innerHTML = '<a class="link" href="/login/?next=' + encodeURIComponent(location.pathname + location.search) + '">Forgot your password?</a>';
+    f.querySelector('.yh-sv-for').textContent = 'Welcome back. We’ll email you your way back in';
+    f.first.hidden = true; f.phone.hidden = true;
+    ['.yh-ok', '.yh-sv-why'].forEach(function (q) { var x = f.querySelector(q); if (x) x.hidden = true; });
+    f.querySelector('button[type=submit]').textContent = 'Email me my link';
+    f.querySelector('.yh-sv-small').innerHTML = 'Own an AquaZen hot tub? <a class="link" href="/login/">Sign in with your password</a>.';
+  }
+  function emailed(f, em) {
+    f.innerHTML = '<p class="yh-sv-for">Check your email</p><p class="yh-sv-why">We sent a link to <b>' + esc(em) + '</b>. Tap <b>Back to my hot tub</b> and you’re straight back in your profile, with your two, your build and your $500 off. It can take a minute, so check your spam folder too.</p>' +
+      '<p class="yh-sv-small">Nothing there? Call or text Shaun at 236-304-4424.</p>';
   }
   function afterAccount(first0) {
     signedIn = true; M.account = true; first = first0 || first; M.first = first; save();
@@ -772,24 +779,19 @@
     cpBox(); build(); tell();
   }
   function signIn(f) {
-    var em = f.email.value.trim(), pw = f.password.value, er = $('.yh-cp-err'), btn = f.querySelector('button[type=submit]');
+    var em = f.email.value.trim(), er = $('.yh-cp-err'), btn = f.querySelector('button[type=submit]');
     er.textContent = '';
-    if (!window.AZ) return (er.textContent = 'Signing in isn’t available right now. Please try again in a moment.');
-    btn.disabled = true; btn.textContent = 'Signing in…';
-    window.AZ.sb.auth.signInWithPassword({ email: em, password: pw }).then(function (r) {
-      if (r.error) throw r.error;
-      return window.AZ.api('shopper', { action: 'get' });
-    }).then(function (g) {
-      if (g.coupon) M.coupon = g.coupon; if (g.assess) M.assess = g.assess;
-      afterAccount(g.first);
-    }).catch(function () { btn.disabled = false; btn.textContent = 'Sign in and save'; er.textContent = 'That email and password don’t match. Try again, or tap Forgot your password.'; });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = 'Add the email you saved your profile with.');
+    if (!window.AZ) return (er.textContent = 'This isn’t available right now. Please try again in a moment.');
+    btn.disabled = true; btn.textContent = 'Sending…';
+    window.AZ.api('shopper', { action: 'link', email: em, next: twoUrl() }).then(function () { track('ProfileLinkRequested'); emailed(f, em); })
+      .catch(function () { btn.disabled = false; btn.textContent = 'Email me my link'; er.textContent = 'It didn’t go through. Try again, or call or text 236-304-4424.'; });
   }
   function cpSend(f) {
-    var fn = f.first.value.trim(), em = f.email.value.trim(), pw = f.password.value, ph = f.phone.value.trim(), er = $('.yh-cp-err'), btn = f.querySelector('button[type=submit]');
+    var fn = f.first.value.trim(), em = f.email.value.trim(), ph = f.phone.value.trim(), er = $('.yh-cp-err'), btn = f.querySelector('button[type=submit]');
     er.textContent = '';
     if (!fn) return (er.textContent = 'Add your first name, so we know who it’s for.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = 'Add your email, so we can send you your two.');
-    if (pw.length < 8) return (er.textContent = 'Choose a password of at least 8 characters, so only you can open your profile.');
     if (ph && ph.replace(/\D/g, '').length < 10) return (er.textContent = 'Add your phone number with the area code, or leave it blank.');
     var ok = !!(f.ok && f.ok.checked);
     if (!ok && !f.dataset.asked) {
@@ -817,10 +819,18 @@
       .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.coupon) throw new Error(j.error || 'failed'); return j; }); })
       .then(function (j) {
         M.coupon = j.coupon; M.assess = j.assess || ''; M.first = nm; first = nm; save();
-        return window.AZ.api('shopper', { action: 'signup', email: em, password: pw, first: nm, phone: ph, email_ok: ok, sms_ok: ok && !!ph, consent_text: ok ? CONSENT : '', saved: profileData(), cart: cartNow() })
-          .catch(function (e) { if (/already have/.test(e.message || '')) { signInMode(f); f.email.value = em; f.password.value = ''; throw new Error('You already have an AquaZen profile with this email. Sign in with your password and we’ll save this to it'); } throw e; });
+        return window.AZ.api('shopper', { action: 'signup', email: em, first: nm, phone: ph, email_ok: ok, sms_ok: ok && !!ph, consent_text: ok ? CONSENT : '', saved: profileData(), cart: cartNow(), next: twoUrl() })
+          .catch(function (e) {
+            // Already has a profile: we can't sign them in from a form, so their way back is in their inbox.
+            if (e.data && e.data.exists && e.data.emailed) { emailed(f, em); throw { quiet: true }; }
+            throw e;
+          });
       })
-      .then(function () { return window.AZ.sb.auth.signInWithPassword({ email: em, password: pw }); })
+      .then(function (r) {
+        // Signed in on this device straight away, with no password (a one-time token from the server).
+        if (!r || !r.token_hash) throw new Error('Your profile is saved, but we couldn’t sign you in here. Check your email for your way back');
+        return window.AZ.sb.auth.verifyOtp({ token_hash: r.token_hash, type: 'magiclink' }).then(function (v) { if (v.error) throw new Error('Your profile is saved. Check your email for your way back'); });
+      })
       .then(function () {
         // The thank-you page (/profile-created/) fires CompleteRegistration, the event Meta optimizes for. From the builder's
         // pop-up they stay on their build, so it fires here instead (once either way).
@@ -836,12 +846,20 @@
         afterAccount(nm);
         try { if (!SAVE_PAGE && window.AZNoah && window.AZNoah.back) window.AZNoah.back('Your profile is set up, ' + first + '. Everything’s saved, and your $500 coupon is on its way to your inbox.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
       })
-      .catch(function (e) { btn.disabled = false; btn.textContent = f.dataset.mode === 'signin' ? 'Sign in and save' : 'Save to my profile'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + (f.dataset.mode === 'signin' ? '' : 'It didn’t go through. Try again, or call or text 236-304-4424.'); });
+      .catch(function (e) { if (e && e.quiet) return; btn.disabled = false; btn.textContent = f.dataset.mode === 'signin' ? 'Sign in and save' : 'Save to my profile'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + (f.dataset.mode === 'signin' ? '' : 'It didn’t go through. Try again, or call or text 236-304-4424.'); });
   }
   // Already signed in (or signing in from another tab): load their profile and keep it in step.
   function profileStart() {
     if (!window.AZ || !window.AZ.me) return;
-    window.AZ.me().then(function (me) {
+    var qs = new URLSearchParams(location.search), pt = qs.get('p');
+    var stripP = function () { qs.delete('p'); try { history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash); } catch (e) {} };
+    var pre = !pt ? Promise.resolve() : window.AZ.api('shopper', { action: 'token', t: pt }).then(function (r) {
+      stripP();
+      if (r.owner) { location.href = '/login/'; return new Promise(function () {}); }
+      track('ProfileLinkOpened');
+      return window.AZ.sb.auth.verifyOtp({ token_hash: r.token_hash, type: 'magiclink' });
+    }).catch(function () { stripP(); });
+    pre.then(function () { return window.AZ.me(); }).then(function (me) {
       if (!me || me.profile.role !== 'customer') return;
       if (SAVE_PAGE) { location.replace(twoUrl()); return; }
       return window.AZ.api('shopper', { action: 'get' }).then(function (g) {

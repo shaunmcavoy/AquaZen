@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
   }
 
   // Also put them on the staff portal's Customers tab as an unassigned lead, so a sale can be written up from it.
-  let assess = "";
+  let assess = "", ptoken = "";
   try {
     const stamp = new Date().toLocaleDateString("en-CA", { timeZone: "America/Vancouver", year: "numeric", month: "short", day: "numeric" });
     const notes = [`Find your Zen (${stamp}), from the website:`,
@@ -151,11 +151,11 @@ Deno.serve(async (req) => {
       ? await db.from("customers").select("id, notes").ilike("email", email).limit(1).maybeSingle()
       : await db.from("customers").select("id, notes").eq("cell", phone).limit(1).maybeSingle();
     if (existing) {
-      const u = await db.from("customers").update({ cell: phone || undefined, city_pc: city || undefined, coupon: coupon || undefined, notes: [notes, existing.notes].filter(Boolean).join("\n\n").slice(0, 8000) }).eq("id", existing.id).select("assess_token").single();
-      assess = String(u.data?.assess_token ?? "");
+      const u = await db.from("customers").update({ cell: phone || undefined, city_pc: city || undefined, coupon: coupon || undefined, notes: [notes, existing.notes].filter(Boolean).join("\n\n").slice(0, 8000) }).eq("id", existing.id).select("assess_token, profile_token").single();
+      assess = String(u.data?.assess_token ?? ""); ptoken = String(u.data?.profile_token ?? "");
     } else {
-      const ins = await db.from("customers").insert({ name: [first, last].filter(Boolean).join(" ") || "Website lead (no name)", email: email || null, cell: phone || null, city_pc: city || null, heard_about: "Website: Find your Zen", coupon: coupon || null, notes }).select("assess_token").single();
-      assess = String(ins.data?.assess_token ?? "");
+      const ins = await db.from("customers").insert({ name: [first, last].filter(Boolean).join(" ") || "Website lead (no name)", email: email || null, cell: phone || null, city_pc: city || null, heard_about: "Website: Find your Zen", coupon: coupon || null, notes }).select("assess_token, profile_token").single();
+      assess = String(ins.data?.assess_token ?? ""); ptoken = String(ins.data?.profile_token ?? "");
     }
   } catch (e) { console.error("customer from lead", e); }
 
@@ -248,7 +248,9 @@ ${picksHtml}
     const money = (n: unknown) => Number(n) ? "$" + Math.round(Number(n)).toLocaleString("en-CA") : "";
     const priceOf = (k: string) => (pc ?? []).find((r) => String(r.model).toLowerCase() === TUBS[k][0].toLowerCase());
     const build = String((answers as Record<string, unknown>).build_model ?? "");
-    const back = `${SITE}/your-hot-tub/?m=${pk.join(",")}${coupon ? `&c=${encodeURIComponent(coupon)}` : ""}`;
+    // Their profile link (Dec 15, 2026: no password): p= signs them back in on any device while they're shopping.
+    const hasProfile = regBy.includes("profile");
+    const back = `${SITE}/your-hot-tub/?m=${pk.join(",")}${coupon ? `&c=${encodeURIComponent(coupon)}` : ""}${hasProfile && ptoken ? `&p=${ptoken}` : ""}`;
     const tubCell = (k: string, label: string) => {
       const [nm, series, seriesName] = TUBS[k], pr = priceOf(k);
       return `<td width="50%" valign="top" style="padding:0 6px">
@@ -265,7 +267,7 @@ ${pr?.sale_price ? `<p style="margin:6px 0 0;font-size:16px;font-weight:700">${m
 <p style="margin:0 0 18px">Here they are, with your price and everything that comes with them${build ? `. You were building the ${esc(build)}, so pick up right where you left off` : ". Pick the one you see in your backyard and build it"}.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr>${tubCell(pk[0], "Our pick for you")}${pk[1] ? tubCell(pk[1], "If you want more") : ""}</tr></table>
 <p style="margin:0 0 22px"><a href="${back}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Build my hot tub</a></p>
-${regBy.includes("profile") ? `<p style="margin:0 0 22px;padding:14px 18px;background:#fdf5e8;border-radius:12px">Your $500 off and today's package are locked into your AquaZen profile, with your two and your cart. Sign in at <a href="${SITE}/login/" style="color:#347c6e;font-weight:700">aquazen.ca/login</a> with your email and the password you chose.</p>` : ""}
+${hasProfile ? `<p style="margin:0 0 22px;padding:14px 18px;background:#fdf5e8;border-radius:12px">Your $500 off and today's package are locked into your AquaZen profile, with your two and your cart. Keep this email: the <strong>Build my hot tub</strong> button takes you straight back into your profile on any phone or computer, no password needed.</p>` : ""}
 <p style="margin:0 0 12px;font-weight:700;font-size:17px">Everything that's locked in for you</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 8px">
 ${li("Today's price and package, locked in", "It's the season of giving back, for a limited time: every available upgrade for your model, steps, a cover lifter and delivery are included at $0, and they're held in your profile. Delivery timing depends on stock.")}

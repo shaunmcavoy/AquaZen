@@ -3263,7 +3263,13 @@ ${now.access_customer_notes ? `<p style="white-space:pre-line"><b>Their notes:</
 // After the five questions people save their two to an AquaZen profile: a real login (role customer) from the first
 // save, so their research, builds and cart follow them to any device, and the same account becomes their owner account
 // when they buy. customer_segments (033) tells shoppers, owners and leads apart for content.
-// POST {action:"signup", email, password, first, phone?, saved?, cart?}  public; the lead function has already saved the lead.
+// No password needed (Dec 15, 2026, Shaun): the profile is saved with first name, email and phone. We make the login
+// with a random password they never see and sign them in on that device (a one-time token_hash for verifyOtp). Their
+// "Back to my hot tub" email link carries customers.profile_token, which never expires and signs them in anywhere
+// while they're shopping. Owners (a sale past draft) sign in with a password: the signed email has the set-up link.
+// POST {action:"signup", email, first, phone?, password?, saved?, cart?}  public; the lead function has already saved the lead.
+// POST {action:"token", t}  public: their link -> {token_hash} (or {owner:true} once they own a hot tub).
+// POST {action:"link", email, next?}  public: email them their link (at most once every 5 minutes).
 // POST {action:"get"}  signed in: {first, saved, cart, coupon, assess, owner}
 // POST {action:"save", saved?, cart?}  signed in.
 function cleanSaved(v: unknown): Record<string, unknown> {
@@ -3271,21 +3277,57 @@ function cleanSaved(v: unknown): Record<string, unknown> {
   const s = JSON.stringify(v);
   return s.length > 20000 ? {} : JSON.parse(s);
 }
+const randomPw = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, "0")).join("");
+// deno-lint-ignore no-explicit-any
+async function oneTimeSignIn(db: any, email: string): Promise<string | null> {
+  const { data, error } = await db.auth.admin.generateLink({ type: "magiclink", email });
+  if (error) { console.error("shopper link", error); return null; }
+  return data?.properties?.hashed_token ?? null;
+}
+// deno-lint-ignore no-explicit-any
+async function isOwner(db: any, email: string, userId?: string | null): Promise<boolean> {
+  const { data: cs } = await db.from("customers").select("id").or(`email.ilike.${email.replace(/[,()]/g, "")}${userId ? `,user_id.eq.${userId}` : ""}`);
+  const ids = (cs ?? []).map((x: { id: string }) => x.id);
+  if (!ids.length) return false;
+  const { count } = await db.from("sales").select("id", { count: "exact", head: true }).in("customer_id", ids).not("status", "in", "(draft,cancelled,awaiting_customer)");
+  return (count ?? 0) > 0;
+}
+// deno-lint-ignore no-explicit-any
+async function sendProfileLink(db: any, c: any, next: string): Promise<boolean> {
+  if (c.login_link_at && Date.now() - new Date(c.login_link_at).getTime() < 5 * 60 * 1000) return true;
+  await db.from("customers").update({ login_link_at: new Date().toISOString() }).eq("id", c.id);
+  const first = firstNameOf(c.name ?? "");
+  const owner = await isOwner(db, String(c.email ?? ""), c.user_id);
+  const q = /^\/your-hot-tub\/\?[^<>"']*$/.test(next) ? next.slice("/your-hot-tub/".length) : "?";
+  const href = owner ? `${SITE_URL}/login/` : `${SITE_URL}/your-hot-tub/${q}${q.length > 1 ? "&" : ""}p=${c.profile_token}`;
+  const body = owner
+    ? `<h1 style="font-size:24px;margin:0 0 12px">Welcome back${first ? `, ${escapeHtml(first)}` : ""}.</h1><p style="margin:0">Your hot tub is yours now, so your account is protected with a password. Sign in at aquazen.ca/login, or tap "Forgot your password?" there to set a new one.</p>${button(href, "Sign in to my account")}`
+    : `<h1 style="font-size:24px;margin:0 0 12px">Here's your way back${first ? `, ${escapeHtml(first)}` : ""}.</h1><p style="margin:0">Tap the button and you're straight back in your AquaZen profile: your two, your build, your cart and your $500 off, right where you left them. It works on any phone or computer, and no password is needed.</p>${button(href, "Back to my hot tub")}<p style="margin:0">Keep this email: the button always works. Questions? Reply, or call or text me at 236-304-4424.</p><p style="margin:18px 0 0">Talk soon,<br><strong>Shaun McAvoy</strong><br>AquaZen, Burnaby, BC</p>`;
+  try {
+    await sendEmail({ from: FROM, to: [c.email], reply_to: REPLY_TO, subject: owner ? "Sign in to your AquaZen account" : "Your way back to your hot tub", html: emailShell({ preheader: owner ? "Sign in with your password." : "One tap and you're back in your AquaZen profile.", body }) });
+    return true;
+  } catch (e) { console.error("profile link email", e); return false; }
+}
 async function route_shopper(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
   const b = await req.json().catch(() => ({}));
   const db = admin();
   if (b.action === "signup") {
-    const email = String(b.email ?? "").trim().toLowerCase(), pw = String(b.password ?? ""), first = String(b.first ?? "").trim().slice(0, 60);
+    const email = String(b.email ?? "").trim().toLowerCase(), first = String(b.first ?? "").trim().slice(0, 60);
+    const chosen = String(b.password ?? ""), pw = chosen.length >= 8 ? chosen : randomPw();
     const phone = String(b.phone ?? "").trim().slice(0, 40);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return jsonAuth(req, { error: "Add your email." }, 400);
-    if (pw.length < 8) return jsonAuth(req, { error: "Choose a password of at least 8 characters." }, 400);
     if (!first) return jsonAuth(req, { error: "Add your first name." }, 400);
     const { data: prof } = await db.from("profiles").select("id, role").eq("email", email).maybeSingle();
-    if (prof) return jsonAuth(req, { error: "You already have an AquaZen account with this email. Sign in with your password.", exists: true }, 409);
+    if (prof) {
+      // Someone already has a login with this email. We can't sign them in from a form, so we email them their link.
+      const { data: c } = await db.from("customers").select("id, name, email, user_id, profile_token, login_link_at").ilike("email", email).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const sent = c && prof.role === "customer" ? await sendProfileLink(db, c, String(b.next ?? "")) : false;
+      return jsonAuth(req, { exists: true, emailed: sent, error: sent ? "" : "You already have an AquaZen account with this email. Sign in at aquazen.ca/login." }, 409);
+    }
     const { data: u, error } = await db.auth.admin.createUser({ email, password: pw, email_confirm: true, user_metadata: { full_name: first, role: "customer" } });
-    if (error || !u.user) { console.error("shopper signup", error); return jsonAuth(req, { error: "We couldn't create your account. Please try again, or call or text 236-304-4424." }, 500); }
-    await db.from("profiles").update({ full_name: first, password_set_at: new Date().toISOString() }).eq("id", u.user.id).then(() => {}, () => {});
+    if (error || !u.user) { console.error("shopper signup", error); return jsonAuth(req, { error: "We couldn't create your profile. Please try again, or call or text 236-304-4424." }, 500); }
+    await db.from("profiles").update({ full_name: first, ...(chosen.length >= 8 ? { password_set_at: new Date().toISOString() } : {}) }).eq("id", u.user.id).then(() => {}, () => {});
     // Their customer record (made by the lead function a moment ago), linked to the login.
     const { data: c } = await db.from("customers").select("id, saved").ilike("email", email).order("created_at", { ascending: false }).limit(1).maybeSingle();
     // Permission to email and text, with the exact words they agreed to (CASL needs the record).
@@ -3294,6 +3336,34 @@ async function route_shopper(req: Request): Promise<Response> {
     const patch = { ...consent, user_id: u.user.id, account_at: new Date().toISOString(), saved: { ...(c?.saved ?? {}), ...cleanSaved(b.saved) }, cart: b.cart && typeof b.cart === "object" ? cleanSaved(b.cart) : null };
     if (c) await db.from("customers").update(patch).eq("id", c.id);
     else await db.from("customers").insert({ name: first, email, cell: phone || null, heard_about: "Website: saved to their profile", ...patch });
+    return jsonAuth(req, { ok: true, token_hash: await oneTimeSignIn(db, email) });
+  }
+  if (b.action === "token") {
+    const t = String(b.t ?? "");
+    if (!/^[0-9a-f-]{36}$/.test(t)) return jsonAuth(req, { error: "This link isn't valid." }, 404);
+    const { data: c } = await db.from("customers").select("id, name, email, user_id, account_at").eq("profile_token", t).maybeSingle();
+    if (!c?.email) return jsonAuth(req, { error: "This link isn't valid." }, 404);
+    const email = String(c.email).toLowerCase();
+    const { data: prof } = await db.from("profiles").select("id, role").eq("email", email).maybeSingle();
+    if (prof && prof.role !== "customer") return jsonAuth(req, { error: "Please sign in at aquazen.ca/login." }, 403);
+    if (await isOwner(db, email, c.user_id)) return jsonAuth(req, { owner: true });
+    let uid = prof?.id ?? c.user_id ?? null;
+    if (!uid) {
+      // They saved their two before profiles were made: make the login now.
+      const { data: u, error } = await db.auth.admin.createUser({ email, password: randomPw(), email_confirm: true, user_metadata: { full_name: c.name ?? "", role: "customer" } });
+      if (error || !u.user) { console.error("token signup", error); return jsonAuth(req, { error: "We couldn't open your profile. Call or text 236-304-4424." }, 500); }
+      uid = u.user.id;
+    }
+    if (c.user_id !== uid || !c.account_at) await db.from("customers").update({ user_id: uid, account_at: c.account_at ?? new Date().toISOString() }).eq("id", c.id);
+    const th = await oneTimeSignIn(db, email);
+    return th ? jsonAuth(req, { token_hash: th }) : jsonAuth(req, { error: "We couldn't open your profile. Call or text 236-304-4424." }, 500);
+  }
+  if (b.action === "link") {
+    const email = String(b.email ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return jsonAuth(req, { error: "Add your email." }, 400);
+    const { data: c } = await db.from("customers").select("id, name, email, user_id, profile_token, login_link_at").ilike("email", email).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    // Same answer whether or not we know the email, so the form can't be used to check who's a customer.
+    if (c) await sendProfileLink(db, c, String(b.next ?? ""));
     return jsonAuth(req, { ok: true });
   }
   const me = await caller(req);
