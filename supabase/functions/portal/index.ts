@@ -2827,7 +2827,7 @@ ${row("Electrical", c.access_wiring ? WIRING[c.access_wiring] ?? "" : "")}${row(
 // or the sales team takes them at the in-home consultation. We don't carry hot tubs up or down staircases.
 const ACCESS_SLOTS: Record<string, string> = { parking: "Where the truck and trailer park, to the gate", gate: "Gate access", corners: "Tight corners", obstacles: "Anything in the way", spot: "Where it's going", steps: "Steps on the way", panel: "Electrical panel", gfci: "GFCI disconnect", extra: "More" };
 const ACCESS_NEEDED = ["parking", "gate", "spot", "panel"];
-const WIRING: Record<string, string> = { wired: "Circuit is ready: the electrician connects it after delivery", after: "Our electrician runs the circuit and connects it after delivery", unknown: "Not sure yet" };
+const WIRING: Record<string, string> = { done: "Electrical is done", required: "Electrical required" };
 const accessSlotOf = (path: string) => { const m = /access-\d+-([a-z]+?)(?:-\d+)?\.(?:jpg|png)$/.exec(path); return m && ACCESS_SLOTS[m[1]] ? m[1] : "extra"; };
 const accessItems = async (paths: string[], secs = 3600) => {
   if (!paths?.length) return [];

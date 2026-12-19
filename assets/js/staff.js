@@ -2290,7 +2290,7 @@
   // (on the customer page) and every sale of theirs shows the same notes. The crew sees it on their card and in Noah's emails.
   // The same eight the customer is asked for in their account (Dec 10, 2026, Shaun). We don't carry hot tubs up or down staircases.
   var ACCESS_SLOTS = [['parking', 'Truck and trailer to the gate'], ['gate', 'Gate access'], ['corners', 'Tight corners'], ['obstacles', 'Anything in the way'], ['spot', 'Where it\'s going'], ['steps', 'Steps on the way'], ['panel', 'Electrical panel'], ['gfci', 'GFCI disconnect']];
-  var WIRING = { wired: 'Circuit is ready: the electrician connects it after delivery', after: 'Our electrician runs the circuit and connects it after delivery', unknown: 'Not sure yet' };
+  var WIRING = { done: 'Electrical is done', required: 'Electrical required' };
   // Notes on access photos (Dec 15, 2026, Shaun): the crew asks ("how wide are the steps? can the fence post come
   // out?"), Noah emails the salesperson; the salesperson answers and saves, Noah emails the crew.
   function talkHtml(item, tgt) {
