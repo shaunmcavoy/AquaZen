@@ -5,6 +5,7 @@
    this page's numbers) and sends them to sign the agreement and pay by card. */
 (function () {
   var API = 'https://zfqzajshbjfmflbttabq.supabase.co/functions/v1/portal/web-order';
+  var PROMO = 'https://zfqzajshbjfmflbttabq.supabase.co/functions/v1/portal/promo';
   var T = window.AZ_YH || {};
   var $ = function (s, r) { return (r || document).querySelector(s); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -33,6 +34,8 @@
   // Back from the coupon email: their code comes with the link, so it's already on their build.
   var back = /^ZEN-[A-Z0-9]{2,16}-500$/i.test(q.get('c') || '');
   if (back) { M.coupon = q.get('c').toUpperCase(); M.noah = M.noah || Date.now(); if (urlPicks && !(M.picks || []).length) { M.picks = urlPicks; personal = true; } }
+  // A Christmas coupon code can arrive on the link too; it's checked with the server once prices load.
+  var pendingPromo = /^NOAH-XMAS-\d+-[A-Z]$/i.test(q.get('c') || '') ? q.get('c').toUpperCase() : '';
   var picks = (urlPicks || M.picks || []).filter(function (k) { return T[k]; });
   var hasAnswers = personal && M.answers && Object.keys(M.answers).length > 1;
   if (!picks.length) {
@@ -318,6 +321,23 @@
   // ---------- The builder ----------
   function isSeries1(k) { return T[k].series === 'Series One'; }
   function couponOk() { return M.coupon && /^ZEN-[A-Z0-9]+-500$/.test(M.coupon) && !isSeries1(chosen); }
+  // The Christmas coupon (Dec 2026): a public code worth its named amount, applied once it's checked with the server.
+  // It stacks on top of the $500 coupon, and it's Series Two or Three only.
+  function promoForK(k) { return (M.promo && M.promoAmt > 0 && k && !isSeries1(k)) ? Math.round(M.promoAmt) : 0; }
+  function promoVal() { return promoForK(chosen); }
+  // Check a typed code with the server, then apply or reject it.
+  function applyPromo(code, msgEl) {
+    var c = String(code || '').trim().toUpperCase();
+    if (!c) return;
+    if (msgEl) { msgEl.textContent = 'Checking\u2026'; msgEl.className = 'yh-promo-msg'; }
+    fetch(PROMO, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: c, line: chosen ? T[chosen].series : '' }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (j && j.ok) {
+          M.promo = j.code; M.promoAmt = j.amount; save(); keep(); build(); bar();
+          try { if (window.fbq) fbq('trackCustom', 'ChristmasCouponApplied', { code: j.code }); } catch (e) {}
+        } else if (msgEl) { msgEl.textContent = (j && j.reason) || 'That code didn\u2019t work.'; msgEl.className = 'yh-promo-msg bad'; }
+      }).catch(function () { if (msgEl) { msgEl.textContent = 'Could not check that code. Please try again.'; msgEl.className = 'yh-promo-msg bad'; } });
+  }
   // The cart's choices, per hot tub series (upgrade names) and add-on (id). Missing means the default:
   // included things on, optional extras off.
   function items() { var i = M.items || {}; return { up: i.up || {}, add: i.add || {} }; }
@@ -333,7 +353,7 @@
   function cartNow() {
     if (!chosen) return null;
     var p = priceOf(chosen);
-    return { model: T[chosen].name, slug: chosen, colour: colour, items: itemsForOrder(), coupon: couponOk() ? M.coupon : '', price: p ? p.price : null, msrp: p ? p.msrp : null, at: Date.now() };
+    return { model: T[chosen].name, slug: chosen, colour: colour, items: itemsForOrder(), coupon: couponOk() ? M.coupon : '', promo: promoVal() ? M.promo : '', price: p ? p.price : null, msrp: p ? p.msrp : null, at: Date.now() };
   }
   function build() {
     var sec = $('#build');
@@ -363,9 +383,10 @@
     inc.forEach(function (a) { if (a.kind === 'delivery' || on('inc', a.id)) incTotal += a.price; });
     ex.forEach(function (a) { if (on('ex', a.id)) exTotal += a.price; });
     var coupon = couponOk() ? 500 : 0;
-    var total = p.price - coupon + exTotal, value = p.msrp + upTotal + incTotal + exTotal;
+    var promo = promoVal();
+    var total = p.price - coupon - promo + exTotal, value = p.msrp + upTotal + incTotal + exTotal;
     var bigSave = value - total;
-    h += '<div class="yh-savebig"><span>You save</span><b>' + money(bigSave) + '</b><em>' + Math.round(bigSave / value * 100) + '% off everything, with the season of giving back' + (coupon ? ' and your coupon' : '') + '</em></div>';
+    h += '<div class="yh-savebig"><span>You save</span><b>' + money(bigSave) + '</b><em>' + Math.round(bigSave / value * 100) + '% off everything, with the season of giving back' + (coupon || promo ? ' and your coupon' + (coupon && promo ? 's' : '') : '') + '</em></div>';
     var row = function (kind, key, name, price, locked, free) {
       var c = locked || on(kind, key);
       return '<label class="yh-row yh-item' + (c ? ' on' : '') + (locked ? ' locked' : '') + '"><span><input type="checkbox" data-item="' + kind + '" data-key="' + esc(key) + '"' + (c ? ' checked' : '') + (locked ? ' disabled' : '') + '> ' + esc(name) + (locked ? ' <small>Always included</small>' : '') + '</span>' +
@@ -382,10 +403,17 @@
       ex.forEach(function (a) { h += row('ex', a.id, a.name, a.price, false, false); });
     }
     if (coupon) h += '<div class="yh-row coupon"><span>Your AquaZen coupon <small>' + esc(M.coupon) + '</small></span><span>&minus;$500</span></div>';
+    if (promo) h += '<div class="yh-row coupon"><span>Christmas coupon <small>' + esc(M.promo) + '</small></span><span>&minus;' + money(promo) + '</span></div>';
     h += '<div class="yh-row retail"><span>Full retail price</span><span>' + money(value) + '</span></div>' +
       '<div class="yh-row save"><span>You save</span><span>&minus;' + money(value - total) + '</span></div>' +
       '<div class="yh-row total"><span>Your price before taxes</span><span>' + money(total) + '</span></div>' +
       '<p class="yh-note">Plus GST and PST, about ' + money(total * 1.12) + ' in total.' + (signedIn ? ' Your cart is saved to your profile.' : '') + '</p></div>';
+    // Christmas coupon code box (Dec 22, 2026): a public code from the holiday post, on top of everything above. Series Two and Three only.
+    if (!isSeries1(chosen)) {
+      h += promo
+        ? '<div class="yh-promo on" id="yhPromo"><p>Christmas coupon <b>' + esc(M.promo) + '</b> applied &mdash; ' + money(promo) + ' off. <button type="button" class="link-btn" id="yhPromoX">Remove</button></p></div>'
+        : '<div class="yh-promo" id="yhPromo"><label for="yhPromoIn">Got a Christmas coupon code?</label><div class="yh-promo-row"><input id="yhPromoIn" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="NOAH-XMAS-..."><button type="button" class="pill ghost" id="yhPromoB">Apply</button></div><p class="yh-promo-msg" id="yhPromoMsg" role="status"></p></div>';
+    }
     h += '</div>';
     h += profileCta(coupon);
     h += moveHtml(p);
@@ -466,7 +494,7 @@
     inc.forEach(function (a) { if (a.kind === 'delivery' || it.add[a.id] !== false) incT += a.price; });
     ex.forEach(function (a) { if (it.add[a.id] === true) exT += a.price; });
     var coupon = M.coupon && /^ZEN-[A-Z0-9]+-500$/.test(M.coupon) && !isSeries1(k) ? 500 : 0;
-    var total = p.price - coupon + exT, value = p.msrp + up + incT + exT;
+    var total = p.price - coupon - promoForK(k) + exT, value = p.msrp + up + incT + exT;
     return { total: total, save: value - total };
   }
   // ---------- The price bar (Dec 14, 2026, Shaun): always on screen, their price and savings, one tap to build it.
@@ -603,6 +631,12 @@
         try { if (window.fbq) fbq('trackCustom', 'CartChanged', { item: k, on: cb.checked }); } catch (e) {}
       });
     });
+    var pB = $('#yhPromoB'), pIn = $('#yhPromoIn'); if (pB && pIn) {
+      var go2 = function () { applyPromo(pIn.value, $('#yhPromoMsg')); };
+      pB.addEventListener('click', go2);
+      pIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go2(); } });
+    }
+    var pX = $('#yhPromoX'); if (pX) pX.addEventListener('click', function () { M.promo = ''; M.promoAmt = 0; save(); keep(); build(); bar(); });
     var mb = $('.yh-move-b'); if (mb) mb.addEventListener('click', function () { moveOpen(mb.dataset.k, mb.dataset.dir); });
     var bb = $('.yh-back-b'); if (bb) bb.addEventListener('click', function () { var u = $('.yh-undo .link-btn'); if (u) u.click(); else if (undo) { keep(); var x = undo; undo = null; picks = x.picks; LABEL[1] = x.label; chosen = x.from; M.chosen = chosen; save(); two(); build(); tell(); } });
     ['name', 'email', 'phone', 'address', 'city'].forEach(function (k) { var el = $('#yh_' + k); if (el && typed[k]) el.value = typed[k]; });
@@ -630,7 +664,7 @@
     err.textContent = ''; go.disabled = true; go.textContent = 'Building your order…';
     try { if (window.fbq) fbq('track', 'InitiateCheckout', { content_name: T[chosen].name, currency: 'CAD', value: (priceOf(chosen) || {}).price || 0 }); } catch (e) {}
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      model: T[chosen].name, colour: colour, pay: pay, coupon: couponOk() ? M.coupon : '', items: itemsForOrder(),
+      model: T[chosen].name, colour: colour, pay: pay, coupon: couponOk() ? M.coupon : '', promo: promoVal() ? M.promo : '', items: itemsForOrder(),
       name: v('name'), email: v('email'), phone: v('phone'), address: v('address'), city_pc: v('city')
     }) }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j.sign_url) throw new Error(j.error || 'Something went wrong.');
@@ -651,6 +685,7 @@
   function tell() { try { document.dispatchEvent(new CustomEvent('az:yhctx', { detail: detail() })); } catch (e) {} }
   document.addEventListener('az:coupon', function (e) {
     var code = e.detail && e.detail.code; if (!code) return;
+    if (/^NOAH-XMAS-\d+-[A-Z]$/i.test(code)) { applyPromo(code, null); return; }
     M.coupon = code; save(); keep(); build(); cpBox();
     var row = $('.yh-row.coupon'); if (row) { row.classList.add('new'); }
   });
@@ -897,5 +932,7 @@
       var d = new Date(j.stock[0].as_of + 'T12:00:00'); if (!isNaN(d)) STOCK_AS_OF = d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
     }
     two(); build();
+    // A Christmas code can also arrive on the link (?c=NOAH-XMAS-...); check it with the server, then apply.
+    if (pendingPromo && !promoVal()) applyPromo(pendingPromo, null);
   }).catch(function () {});
 })();

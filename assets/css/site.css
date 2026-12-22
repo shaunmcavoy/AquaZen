@@ -1281,6 +1281,17 @@ html[data-goal="sleep"] .g[data-g="sleep"],html[data-goal="muscles"] .g[data-g="
 .yh-row.save{color:#6eaa8f;font-weight:700;border-bottom:0;padding-top:0}
 .yh-row.total{font-size:20px;font-weight:800;border-top:1px solid #2b2b2d;border-bottom:0;padding-top:14px;margin-top:6px}
 .yh-note{color:#86868b;font-size:13px;margin:4px 0 0}
+.yh-promo{margin-top:14px;background:#0b0b0c;border:1px dashed #2c2c2e;border-radius:16px;padding:14px 16px}
+.yh-promo.on{border-style:solid;border-color:#f0bf33}
+.yh-promo label{display:block;font-size:14px;font-weight:600;color:#f5f5f7;margin-bottom:8px}
+.yh-promo-row{display:flex;gap:8px;flex-wrap:wrap}
+.yh-promo-row input{flex:1;min-width:180px;background:#161617;border:1px solid #3a3a3c;border-radius:12px;padding:11px 13px;color:#f5f5f7;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+.yh-promo-row input:focus{outline:none;border-color:#f0bf33}
+.yh-promo-msg{margin:8px 0 0;font-size:13px;color:#86868b;min-height:1px}
+.yh-promo-msg.bad{color:#ff6b5e}
+.yh-promo.on p{margin:0;color:#f0bf33;font-weight:700;font-size:14px}
+.yh-promo.on b{letter-spacing:.05em}
+.yh-promo.on .link-btn{color:#86868b;font-weight:600;margin-left:6px}
 .yh-reg{margin-top:18px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#0b0b0c;border:1px dashed #f0bf33;border-radius:18px;padding:16px 18px}
 .yh-reg-l{display:flex;flex-direction:column;gap:4px;max-width:460px}
 .yh-reg-l b{font-size:20px;background:var(--sunset);-webkit-background-clip:text;background-clip:text;color:transparent}

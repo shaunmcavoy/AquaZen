@@ -81,7 +81,17 @@ export async function buildAgreementPdf(opts: {
     const msrp = Number(sale.msrp ?? 0), zen = Number(sale.hot_tub_value);
     const reg = Number(sale.zen_price ?? 0), extra = reg > zen ? reg - zen : 0;
     if (extra > 0) {
-      row([["MSRP", money(msrp || reg), 0.25], ["Zen price", money(reg), 0.25], [(sale as { coupon?: string }).coupon ? `Coupon ${String((sale as { coupon?: string }).coupon).toUpperCase()}${extra > 500 ? " + extra" : ""}` : "Extra Zen discount", `-${money(extra)}`, 0.25], ["Your price", money(zen), 0.25]]);
+      // The discount can stack the $500 Find your Zen coupon, a Christmas coupon, and any extra discount.
+      const sx = sale as { coupon?: string; promo_code?: string; promo_amount?: number };
+      const xm = /^NOAH-XMAS-(\d+)-/i.exec(String(sx.promo_code ?? ""));
+      const promoAmt = sx.promo_code ? (Number(sx.promo_amount) || (xm ? Number(xm[1]) : 0)) : 0;
+      const fyz = sx.coupon ? Math.max(0, Math.min(500, extra - promoAmt)) : 0;
+      const dparts: string[] = [];
+      if (fyz > 0) dparts.push(`Coupon ${String(sx.coupon).toUpperCase()}`);
+      if (promoAmt > 0) dparts.push(String(sx.promo_code).toUpperCase());
+      if (extra - fyz - promoAmt > 0) dparts.push("extra");
+      const dlabel = dparts.length ? dparts.join(" + ") : "Extra Zen discount";
+      row([["MSRP", money(msrp || reg), 0.25], ["Zen price", money(reg), 0.25], [dlabel, `-${money(extra)}`, 0.25], ["Your price", money(zen), 0.25]]);
     } else {
       row(msrp > zen
         ? [["MSRP", money(msrp), 0.34], ["Your Zen price", money(zen), 0.33], ["You save", money(msrp - zen), 0.33]]

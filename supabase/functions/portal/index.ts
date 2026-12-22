@@ -203,7 +203,7 @@ ${Number(sale.deposit) > 0 ? `<p>Once you've signed, you can pay your ${payTerms
 // GET ?t=token  -> agreement details for the customer to review.
 // POST {t, signature, typed_name, agree:true} -> customer signs; PDF is created, account made, welcome email sent.
 
-const PUBLIC_FIELDS = ["number","status","sale_date","product_type","tub_make","tub_model","shell_colour","siding","water_care","stereo","starter_kit","steps","lifter","spa_cover","other","est_delivery","hot_tub_value","sauna_make","sauna_model","sauna_electrical","sauna_total","notes","delivery_fee","tax_rate","tax","total","deposit","balance","payment_type","pay_methods","balance_method","rep_name","rep_signed_at","terms_version","delivery_window","msrp","zen_price","coupon","extras","extras_total"];
+const PUBLIC_FIELDS = ["number","status","sale_date","product_type","tub_make","tub_model","shell_colour","siding","water_care","stereo","starter_kit","steps","lifter","spa_cover","other","est_delivery","hot_tub_value","sauna_make","sauna_model","sauna_electrical","sauna_total","notes","delivery_fee","tax_rate","tax","total","deposit","balance","payment_type","pay_methods","balance_method","rep_name","rep_signed_at","terms_version","delivery_window","msrp","zen_price","coupon","promo_code","promo_amount","extras","extras_total"];
 
 async function load(token: string) {
   if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
@@ -4784,6 +4784,9 @@ async function noahDraftSale(customerId: string, deal: any, lead: any, channel: 
   const cap = NOAH_MAX_EXTRA[line] ?? 0;
   const asked = Math.max(0, Math.round(Number(deal.extra_discount) || 0));
   const extra = Math.min(asked, cap);
+  // The Christmas coupon (Dec 22, 2026): stacks on top of the $500 coupon and the extra discount, Series Two or Three only.
+  const pr = line !== "Series One" ? await promoFor(db, deal.promo) : null;
+  const promoAmt = pr ? pr.amount : 0;
   const { data: adds } = await db.from("addons").select("id, kind, name, sale_price").eq("offered", true);
   // Delivery, cover lifter and steps are included (price 0), so the agreement shows "Included (a $X value)".
   const extras = (adds ?? []).filter((a) => ["delivery", "cover_lifter", "steps"].includes(a.kind)).map((a) => ({ id: a.id, name: a.name, price: 0, list: Number(a.sale_price) }));
@@ -4793,13 +4796,15 @@ async function noahDraftSale(customerId: string, deal: any, lead: any, channel: 
   const note = [`Built by Noah from a ${CH_NAME[channel] || "Messenger"} chat. Check it, then send it to sign.`,
     up ? `Included free: every available upgrade (${up.names}).` : "",
     deal.coupon ? `AquaZen coupon: ${String(deal.coupon).toUpperCase()} (check it on their lead; it's part of the extra discount).` : "",
+    pr ? `Christmas coupon: ${pr.code} ($${promoAmt}), on top of everything else.` : "",
     extra ? `Extra discount Noah agreed: $${extra}${asked > cap ? ` (they asked for $${asked}; capped at $${cap} for ${line})` : ""}.` : "",
     deposit ? "Paying a deposit now (50% or $10,000, whichever is more), balance two weeks before delivery." : String(deal.payment ?? "").toLowerCase() === "full" ? "Paying in full." : "Payment not discussed yet (set to paid in full).",
     colour ? "" : "Shell colour not chosen yet.", lead?.summary ? `Noah's note: ${lead.summary}` : ""].filter(Boolean).join("\n");
   const { data: sale, error } = await db.from("sales").insert({
     customer_id: customerId, status: "draft", product_type: "hot_tub", tub_make: "AquaSolus", tub_model: p.model, tub_line: line || null,
-    shell_colour: colour || null, siding: "Luna Grey", hot_tub_value: Number(p.sale_price) - extra, msrp: p.msrp, zen_price: p.sale_price,
+    shell_colour: colour || null, siding: "Luna Grey", hot_tub_value: Number(p.sale_price) - extra - promoAmt, msrp: p.msrp, zen_price: p.sale_price,
     coupon: /^ZEN-[A-Z0-9]{2,12}-500$/i.test(String(deal.coupon ?? "")) && extra >= 500 && line !== "Series One" ? String(deal.coupon).toUpperCase() : null,
+    promo_code: pr ? pr.code : null, promo_amount: pr ? promoAmt : null,
     extras, other: up ? `All available upgrades included: ${up.names}` : null, notes: note,
     payment_type: deposit ? "deposit" : "full", balance_method: "before_delivery",
   }).select("id, number, total").single();
@@ -5411,6 +5416,40 @@ const UPGRADE_ITEMS: Record<string, { name: string; price: number }[]> = {
   "Series Three": [{ name: "in.touch 3+ app control", price: 649 }, { name: "UV + ozone delay chamber", price: 1649 }, { name: "Bluetooth + subwoofer", price: 1149 }, { name: "WaterLab monitoring", price: 899 }],
 };
 const WEB_STOCK: Record<string, string> = { "Series One": "out", "Series Two": "in", "Series Three": "in" };
+
+// Christmas coupon codes (Dec 22, 2026): public, shareable codes from the holiday post.
+// The amount is in the code name (NOAH-XMAS-<amount>-<letter>) and confirmed against promo_codes,
+// which also carries the expiry. Series Two and Three only, like the $500 coupon; one Christmas code
+// per order, and it stacks on top of the $500 Find your Zen coupon. Returns null when the code is
+// unknown, expired, or not a Christmas code.
+async function promoFor(db: ReturnType<typeof admin>, raw: unknown): Promise<{ code: string; amount: number } | null> {
+  const code = String(raw ?? "").trim().toUpperCase();
+  if (!/^NOAH-XMAS-\d+-[A-Z]$/.test(code)) return null;
+  const { data } = await db.from("promo_codes").select("code, amount_off, expires_at").eq("code", code).limit(1);
+  const p = data?.[0];
+  if (!p) return null;
+  if (new Date(p.expires_at).getTime() < Date.now()) return null;
+  return { code: p.code, amount: Number(p.amount_off) };
+}
+// Public: check a typed Christmas code live from the builder. {code, line} -> {ok, amount, code} or {ok:false, reason}.
+async function route_promo(req: Request): Promise<Response> {
+  if (req.method !== "POST") return json(req, { ok: false, reason: "Use POST." }, 405);
+  const db = admin();
+  const b = await req.json().catch(() => ({}));
+  const raw = String(b.code ?? "").trim().toUpperCase();
+  const line = String(b.line ?? "").trim();
+  if (!/^NOAH-XMAS-\d+-[A-Z]$/.test(raw)) {
+    // Tell them apart: a real code that has simply expired vs a code that was never ours.
+    const { data } = await db.from("promo_codes").select("code").eq("code", raw).limit(1);
+    return json(req, { ok: false, reason: "That code isn't one of ours. Check the code and try again." , known: !!data?.length });
+  }
+  if (line === "Series One") return json(req, { ok: false, reason: "This coupon is for Series Two and Series Three hot tubs." });
+  const { data } = await db.from("promo_codes").select("code, amount_off, expires_at").eq("code", raw).limit(1);
+  const p = data?.[0];
+  if (!p) return json(req, { ok: false, reason: "That code isn't one of ours. Check the code and try again." });
+  if (new Date(p.expires_at).getTime() < Date.now()) return json(req, { ok: false, reason: "That coupon has expired." });
+  return json(req, { ok: true, code: p.code, amount: Number(p.amount_off) });
+}
 async function route_web_order(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   const db = admin();
@@ -5455,6 +5494,12 @@ async function route_web_order(req: Request): Promise<Response> {
     const { data: used } = await db.from("sales").select("id").ilike("coupon", code).not("status", "in", "(draft,cancelled)").limit(1);
     if (l?.length && !used?.length) coupon = code;
   }
+  // The Christmas coupon (Dec 22, 2026): stacks on top of the $500 coupon, Series Two or Three only, one per order.
+  let promoCode: string | null = null, promoAmt = 0;
+  if (line !== "Series One") {
+    const pr = await promoFor(db, b.promo);
+    if (pr) { promoCode = pr.code; promoAmt = pr.amount; }
+  }
   // The customer: the same person if this email is already with us.
   const { data: found } = await db.from("customers").select("id, notes").ilike("email", email).order("created_at", { ascending: false }).limit(1);
   const fields = { name, email, cell: phone, address, city_pc: city };
@@ -5478,9 +5523,9 @@ async function route_web_order(req: Request): Promise<Response> {
   const est = WEB_STOCK[line] === "out" ? "About three months (Series One is on order). Shaun will confirm." : "About three weeks (in stock). Shaun will confirm your delivery day.";
   const { data: sale, error } = await db.from("sales").insert({
     customer_id: customerId, status: "draft", product_type: "hot_tub", tub_make: "AquaSolus", tub_model: tub.model, tub_line: line || null,
-    shell_colour: colour, siding: "Luna Grey", hot_tub_value: Number(tub.sale_price) - (coupon ? 500 : 0), msrp: tub.msrp, zen_price: tub.sale_price,
-    coupon, extras, other: up.length ? `All available upgrades included: ${up.map((u) => u.name).join(", ")}` : null, est_delivery: est,
-    notes: `Built and bought online on the website (Build your hot tub). ${pay === "deposit" ? "Paying a deposit now (50% or $10,000, whichever is more), balance two weeks before delivery." : "Paying in full."}${coupon ? ` AquaZen coupon ${coupon} applied.` : ""}`,
+    shell_colour: colour, siding: "Luna Grey", hot_tub_value: Number(tub.sale_price) - (coupon ? 500 : 0) - promoAmt, msrp: tub.msrp, zen_price: tub.sale_price,
+    coupon, promo_code: promoCode, promo_amount: promoCode ? promoAmt : null, extras, other: up.length ? `All available upgrades included: ${up.map((u) => u.name).join(", ")}` : null, est_delivery: est,
+    notes: `Built and bought online on the website (Build your hot tub). ${pay === "deposit" ? "Paying a deposit now (50% or $10,000, whichever is more), balance two weeks before delivery." : "Paying in full."}${coupon ? ` AquaZen coupon ${coupon} applied.` : ""}${promoCode ? ` Christmas coupon ${promoCode} ($${promoAmt}) applied.` : ""}`,
     payment_type: pay, balance_method: "before_delivery", rep_name: "AquaZen",
   }).select("id, number, total").single();
   if (error || !sale) { console.error("web order sale", error); return json(req, { error: "Something went wrong building your order. Please try again, or call or text 236-304-4424." }, 500); }
@@ -5516,7 +5561,7 @@ const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "qb-status": route_qb_status, "qb-connect": route_qb_connect, "qb-callback": route_qb_callback,
   "deliveries": route_deliveries, "delivery-record": route_delivery_record, "portal-details": route_portal_details,
   "service-request": route_service_request, "service-list": route_service_list, "service-update": route_service_update,
-  "web-order": route_web_order, "countersign": route_countersign, "stock-alerts": route_stock_alerts, "pay": route_pay, "pay-link": route_pay_link, "stripe-webhook": route_stripe_webhook, "stripe-setup": route_stripe_setup,
+  "web-order": route_web_order, "promo": route_promo, "countersign": route_countersign, "stock-alerts": route_stock_alerts, "pay": route_pay, "pay-link": route_pay_link, "stripe-webhook": route_stripe_webhook, "stripe-setup": route_stripe_setup,
   "qb-settings": route_qb_settings, "qb-invoice": route_qb_invoice, "qb-balance-invoice": route_qb_balance_invoice, "qb-sync": route_qb_sync,
 };
 Deno.serve(async (req) => {
