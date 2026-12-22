@@ -4076,13 +4076,25 @@ async function route_social_images(req: Request): Promise<Response> {
   const me = await adminOnly(req);
   if (!me) return jsonAuth(req, { error: "Admins only." }, 403);
   const b = await req.json().catch(() => ({}));
-  const urls: string[] = (Array.isArray(b.urls) ? b.urls : []).filter((u: unknown) => typeof u === "string" && /^https:\/\/aquazen\.ca\/assets\/img\//.test(u as string)).slice(0, 30);
+  const urls: string[] = (Array.isArray(b.urls) ? b.urls : []).filter((u: unknown) => typeof u === "string" && /^https:\/\/aquazen\.ca\/assets\/(img|video)\//.test(u as string)).slice(0, 30);
   if (!urls.length) return jsonAuth(req, { error: "No pictures." }, 400);
   const s = await metaSettings();
   const ptoken = await pageToken();
   const out: { url: string; src?: string; error?: string }[] = [];
   for (const url of urls) {
     try {
+      if (/\.mp4$/i.test(url)) {
+        // A video goes up as an unpublished Page video; its fbcdn source is what Business Suite can load.
+        const v = await graph(`${s.page}/videos`, ptoken, { file_url: url, published: false }, "POST");
+        let src = "";
+        for (let i = 0; i < 20 && !src; i++) {
+          const f = await graph(v.id, ptoken, { fields: "source" }).catch(() => ({}));
+          src = f.source || "";
+          if (!src) await sleep(3000);
+        }
+        out.push({ url, src: src || undefined, error: src ? undefined : `Video ${v.id} is still processing; try again in a minute.` });
+        continue;
+      }
       const r = await graph(`${s.page}/photos`, ptoken, { url, published: false, temporary: true }, "POST");
       const im = await graph(r.id, ptoken, { fields: "images" });
       const best = (im.images || []).sort((a: any, c: any) => c.width - a.width)[0];
