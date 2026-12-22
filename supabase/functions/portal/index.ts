@@ -5433,6 +5433,7 @@ async function promoFor(db: ReturnType<typeof admin>, raw: unknown): Promise<{ c
 }
 // Public: check a typed Christmas code live from the builder. {code, line} -> {ok, amount, code} or {ok:false, reason}.
 async function route_promo(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   if (req.method !== "POST") return json(req, { ok: false, reason: "Use POST." }, 405);
   const db = admin();
   const b = await req.json().catch(() => ({}));
