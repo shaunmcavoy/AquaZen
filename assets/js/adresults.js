@@ -14,12 +14,30 @@
 
   // Our own rule-of-thumb rating, so anyone can read it: how often people who see an ad tap it, what each tap costs,
   // whether it brings leads, and whether people have seen it too often.
+  // The headline rating: judged on leads and cost per lead, never on clicks (cheap junk taps used to keep it on
+  // "Excellent" while nobody converted). Sales win above all. (Dec 23, 2026, Shaun.)
+  function money(v) { return '$' + Number(v || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function overallRate(t, leads, sales) {
+    var views = t.impressions || 0, spend = t.spend || 0; sales = sales || 0; leads = leads || 0;
+    if (views < 1000 && spend < 10) return { n: 0, word: 'Too early', tone: 'wait', say: 'Not enough people have seen them yet to judge. Give it a few days.' };
+    if (sales > 0) return { n: 5, word: 'Excellent', tone: 'ok', say: sales + ' sale' + (sales > 1 ? 's' : '') + ' from the ads. That is what we are after.' };
+    if (leads <= 0) return spend >= 20
+      ? { n: 1, word: 'Not working', tone: 'bad', say: money(spend) + ' spent and no leads yet. Plenty of clicks, but nobody is leaving their details.' }
+      : { n: 2, word: 'Weak', tone: 'wait', say: 'Clicks are coming in, but no leads yet.' };
+    var cpl = spend / leads;
+    var n = cpl <= 40 ? 5 : cpl <= 80 ? 4 : cpl <= 150 ? 3 : cpl <= 300 ? 2 : 1;
+    var W = { 5: ['Excellent', 'ok'], 4: ['Great', 'ok'], 3: ['Good', 'ok'], 2: ['Weak', 'wait'], 1: ['Not working', 'bad'] };
+    var say = n >= 4 ? leads + ' lead' + (leads > 1 ? 's' : '') + ' at ' + money(cpl) + ' each. Working well.'
+      : n === 3 ? leads + ' lead' + (leads > 1 ? 's' : '') + ' at ' + money(cpl) + ' each. Not bad.'
+      : leads + ' lead' + (leads > 1 ? 's' : '') + ', but at ' + money(cpl) + ' each they are expensive. Few people leave details.';
+    return { n: n, word: W[n][0], tone: W[n][1], say: say };
+  }
+  // Per-ad / per-platform dots: a quick engagement guide (do people tap it, is it getting tired), not the verdict.
   function rate(x, ourLeads) {
     var views = x.impressions || 0, taps = x.clicks || 0, spend = x.spend || 0, leads = ourLeads != null ? ourLeads : (x.leads || 0);
     if (views < 1000 && spend < 10) return { n: 0, word: 'Too early', tone: 'wait', say: 'Not enough people have seen it yet to judge. Give it a few days.' };
     var rateTap = views ? taps / views * 100 : 0, cost = taps ? spend / taps : null, n;
     n = rateTap >= 1.5 ? 4 : rateTap >= 0.9 ? 3 : rateTap >= 0.5 ? 2 : 1;
-    if (cost != null && cost <= 1) n++;
     if (cost != null && cost > 3) n--;
     if (leads > 0) n++;
     if (x.frequency > 3.5) n--;
@@ -71,7 +89,7 @@
     if (d.configured === false) { box.innerHTML = '<div class="card"><h3>Meta isn\'t connected yet</h3><p class="muted">Connect the AquaZen ad account in Ad studio (an admin can do this), then come back here.</p></div>'; return; }
     if (d.error) { box.innerHTML = '<div class="card"><h3>Couldn\'t load results</h3><p class="muted">' + esc(d.error) + '</p></div>'; return; }
     if (!advice && d.advice) advice = d.advice;
-    var t = d.totals, o = d.ours, f = d.fund, overall = rate(t, o.leads);
+    var t = d.totals, o = d.ours, f = d.fund, overall = overallRate(t, o.leads, o.sales);
 
     // The big answer first.
     var h = '<div class="card adoverall"><div><span class="muted">How your ads are doing ' + esc(RANGE_NAME[d.range]) + '</span>' +
@@ -137,7 +155,7 @@
     h += o.list.length ? '<ul class="adleads">' + o.list.map(function (l) {
       return '<li><b>' + esc(l.name || 'Someone') + '</b><span>' + esc(AZ.dateTime(l.when)) + ' · ' + (l.where.indexOf('presentation') === 0 ? 'watched the presentation' : 'filled out Find your Zen') + '</span>' + (l.bought ? '<span class="adstate ok">Bought</span>' : l.step ? '<span class="adstate">' + esc(l.step) + '</span>' : '') + '</li>';
     }).join('') + '</ul>' : '<p class="muted">Nobody yet ' + esc(RANGE_NAME[d.range]) + '. When someone fills out Find your Zen after tapping an ad, they show up here.</p>';
-    h += '</div><details class="adhelp"><summary>How the ratings work</summary><p>Every ad gets 1 to 5 dots from our own rule of thumb: how often people who see it tap it, what each tap costs, whether it brings leads, and whether people have seen it too many times. Under 1,000 views it says "Too early". It\'s a quick guide, not a law. Leads and sales always win.</p></details>' +
+    h += '</div><details class="adhelp"><summary>How the ratings work</summary><p>The big rating at the top is judged on what matters: leads, and what each lead costs, with sales winning above all. Clicks alone do not make it look good, because cheap clicks can come in without a single lead. Each ad below also gets 1 to 5 dots as a quick guide to whether people tap it and whether it is getting tired. Under 1,000 views it says "Too early".</p></details>' +
       (f.canEdit ? '<div class="card adreport"><div><h3>Daily email</h3><p class="muted">A summary of the day lands in your inbox every evening at 7:30.</p></div><button class="btn btn-line btn-sm" type="button" id="adrEmail">Email me today\'s report now</button></div>' : '') +
       '<p class="muted adnote"><a href="' + esc(d.manager) + '" target="_blank" rel="noopener">Open Ads Manager</a> for anything not here.</p>';
     box.innerHTML = h;

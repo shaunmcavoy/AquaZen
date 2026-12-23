@@ -2354,12 +2354,34 @@ async function route_meta_geo(req: Request): Promise<Response> {
 // (works through daylight saving), once each a day. An admin can also send it now from Ad results ({now: true}).
 // Same rule of thumb as rate() in assets/js/adresults.js. Keep them in step.
 // deno-lint-ignore no-explicit-any
+// The headline rating for the whole account: judged on leads and what each lead costs, never on clicks.
+// Clicks are cheap and easy (Audience Network junk taps especially), so a click-based score sat on "Excellent"
+// while no one was converting. Leads, and sales above all, are what we're paying for. (Dec 23, 2026, Shaun.)
+function overallRate(t: any, leads: number, sales = 0) {
+  const views = t.impressions || 0, spend = t.spend || 0;
+  if (views < 1000 && spend < 10) return { n: 0, word: "Too early", tone: "wait", say: "Not enough people have seen them yet to judge." };
+  if (sales > 0) return { n: 5, word: "Excellent", tone: "ok", say: `${sales} sale${sales > 1 ? "s" : ""} from the ads. That's what we're after.` };
+  if (leads <= 0) {
+    return spend >= 20
+      ? { n: 1, word: "Not working", tone: "bad", say: `${cad(spend, true)} spent and no leads yet. Plenty of clicks, but nobody is leaving their details.` }
+      : { n: 2, word: "Weak", tone: "wait", say: "Clicks are coming in, but no leads yet." };
+  }
+  const cpl = spend / leads;
+  const n = cpl <= 40 ? 5 : cpl <= 80 ? 4 : cpl <= 150 ? 3 : cpl <= 300 ? 2 : 1;
+  const words = ["", "Not working", "Weak", "Good", "Great", "Excellent"];
+  const say = n >= 4
+    ? `${leads} lead${leads > 1 ? "s" : ""} at ${cad(cpl, true)} each. Working well.`
+    : n === 3
+    ? `${leads} lead${leads > 1 ? "s" : ""} at ${cad(cpl, true)} each. Not bad.`
+    : `${leads} lead${leads > 1 ? "s" : ""}, but at ${cad(cpl, true)} each they're expensive. Few people leave details.`;
+  return { n, word: words[n], tone: n >= 3 ? "ok" : n === 2 ? "wait" : "bad", say };
+}
+// Per-ad / per-platform dots: a quick engagement guide (do people tap it, is it getting tired), not the verdict.
 function rateAd(x: any, ourLeads?: number) {
   const views = x.impressions || 0, taps = x.clicks || 0, spend = x.spend || 0, leads = ourLeads ?? (x.leads || 0);
   if (views < 1000 && spend < 10) return { n: 0, word: "Too early", tone: "wait", say: "Not enough people have seen it yet to judge." };
   const tapRate = views ? taps / views * 100 : 0, cost = taps ? spend / taps : null;
   let n = tapRate >= 1.5 ? 4 : tapRate >= 0.9 ? 3 : tapRate >= 0.5 ? 2 : 1;
-  if (cost != null && cost <= 1) n++;
   if (cost != null && cost > 3) n--;
   if (leads > 0) n++;
   if (x.frequency > 3.5) n--;
@@ -2608,7 +2630,7 @@ async function buildAdReport(morning = false): Promise<{ subject: string; html: 
   const handed = (chats ?? []).filter((c: any) => c.handed_off_at && c.handed_off_at >= since && c.handed_off_at < until);
 
   const t = day.totals, o = day.ours, f = day.fund;
-  const overall = rateAd(t, o.leads);
+  const overall = overallRate(t, o.leads, o.sales);
   // deno-lint-ignore no-explicit-any
   const live = (day.campaigns ?? []).filter((c: any) => c.status === "ACTIVE");
   // deno-lint-ignore no-explicit-any
