@@ -4342,6 +4342,85 @@ async function route_meta_conv_ad(req: Request): Promise<Response> {
   }
 }
 
+// POST {adset, end?, drop_audience_network?, pause_ads?: [ids], add_reels?: [IG shortcodes or media ids], link, url_tags, preview?}
+// Tunes an EXISTING ad set without touching its objective, budget or audience: new end date, Audience Network off,
+// pause named ads, and add ads from already-posted Instagram reels (status ACTIVE in that ad set). Admins only.
+async function route_meta_adset_tune(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsAuth(req) });
+  const me = await menuOnly(req, "ads");
+  if (!me || me.profile.role !== "admin") return jsonAuth(req, { error: "Admins only." }, 403);
+  const token = Deno.env.get("META_TOKEN");
+  const s = await metaSettings();
+  if (!token || !s.adAccount || !s.page || !s.ig) return jsonAuth(req, { error: "Meta isn't connected yet." }, 400);
+  const b = await req.json().catch(() => ({}));
+  const num = (v: unknown) => String(v ?? "").replace(/\D/g, "");
+  const setId = num(b.adset);
+  if (!setId) return jsonAuth(req, { error: "Missing adset." }, 400);
+  const act = s.adAccount.startsWith("act_") ? s.adAccount : `act_${s.adAccount}`;
+  const out: Record<string, unknown> = {};
+  try {
+    const set = await graph(setId, token, { fields: "account_id,name,end_time,daily_budget,targeting,optimization_goal,promoted_object,campaign_id" });
+    if (`act_${set.account_id}` !== act) return jsonAuth(req, { error: "That ad set isn't in our ad account." }, 403);
+    out.before = { end_time: set.end_time, daily_budget: set.daily_budget, publisher_platforms: set.targeting?.publisher_platforms ?? "automatic (all)", optimization_goal: set.optimization_goal, promoted_object: set.promoted_object };
+    // Resolve reels to media ids (shortcodes from instagram.com/reel/<code>/).
+    const want: string[] = (Array.isArray(b.add_reels) ? b.add_reels : []).map((x: unknown) => String(x).trim()).filter(Boolean).slice(0, 4);
+    const media: { code: string; id: string; caption?: string }[] = [];
+    if (want.length) {
+      const list = await graph(`${s.ig}/media`, token, { fields: "id,shortcode,media_product_type,caption,timestamp", limit: 50 });
+      for (const w of want) {
+        const hit = (list.data ?? []).find((m: any) => m.shortcode === w || m.id === w);
+        if (!hit) throw new Error(`Couldn't find the Instagram post ${w} on @aquazenhottubs.`);
+        media.push({ code: w, id: hit.id, caption: String(hit.caption ?? "").slice(0, 60) });
+      }
+    }
+    out.reels = media;
+    if (b.preview === true) return jsonAuth(req, { ok: true, preview: true, ...out });
+    const upd: Record<string, unknown> = {};
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.end))) upd.end_time = `${b.end}T23:59:00-0800`;
+    if (b.drop_audience_network === true) {
+      const cur: string[] = set.targeting?.publisher_platforms ?? ["facebook", "instagram", "audience_network", "messenger", "threads"];
+      const t = { ...set.targeting, publisher_platforms: cur.filter((x) => x !== "audience_network") };
+      delete (t as any).audience_network_positions;
+      upd.targeting = t;
+    }
+    if (Object.keys(upd).length) {
+      try { await graph(setId, token, upd, "POST"); }
+      catch (e) {
+        // Threads can't always be named on its own; retry without it.
+        if (!upd.targeting) throw e;
+        const t = upd.targeting as any;
+        t.publisher_platforms = t.publisher_platforms.filter((x: string) => x !== "threads");
+        out.threads_dropped = (e as Error).message;
+        await graph(setId, token, upd, "POST");
+      }
+    }
+    const ads: string[] = [];
+    for (const m of media) {
+      const link = /^https:\/\/aquazen\.ca\/[\w\/-]*$/.test(String(b.link)) ? String(b.link) : "https://aquazen.ca/find-your-zen/";
+      const tags = String(b.url_tags ?? "").replace(/[^\w=&-]/g, "").slice(0, 100);
+      const name = `Reel ${m.code} (${new Date().toISOString().slice(0, 10)})`;
+      const cr = await graph(`${act}/adcreatives`, token, { name, object_id: s.page, instagram_user_id: s.ig, source_instagram_media_id: m.id, call_to_action: { type: "LEARN_MORE", value: { link } }, url_tags: tags || undefined }, "POST");
+      const ad = await graph(`${act}/ads`, token, { name, adset_id: setId, creative: { creative_id: cr.id }, status: "ACTIVE" }, "POST");
+      ads.push(ad.id);
+    }
+    out.new_ads = ads;
+    const paused: string[] = [];
+    for (const id of (Array.isArray(b.pause_ads) ? b.pause_ads : []).map(num).filter(Boolean)) {
+      const a = await graph(id, token, { fields: "adset_id" });
+      if (a.adset_id !== setId) continue;
+      await graph(id, token, { status: "PAUSED" }, "POST");
+      paused.push(id);
+    }
+    out.paused = paused;
+    const after = await graph(setId, token, { fields: "end_time,daily_budget,targeting,optimization_goal,promoted_object,ads.limit(20){id,name,status,effective_status}" });
+    out.after = { end_time: after.end_time, daily_budget: after.daily_budget, publisher_platforms: after.targeting?.publisher_platforms, optimization_goal: after.optimization_goal, promoted_object: after.promoted_object, ads: after.ads?.data };
+    await admin().from("meta_sends").insert({ created_by: me.user.id, kind: "adset_tune", headline: set.name?.slice(0, 120), media_path: null, result: out });
+    return jsonAuth(req, { ok: true, ...out });
+  } catch (e) {
+    return jsonAuth(req, { error: `Meta said: ${(e as Error).message}`, ...out }, 502);
+  }
+}
+
 // ---- Noah: AquaZen's social media salesperson on Messenger and Instagram DMs ----
 // Meta sends each message to meta-webhook. Noah answers with the SCP conversation method, aims for the
 // Find your Zen quiz (or a phone call with the team), hands buyers to a person, and sends one pattern-interrupt
@@ -5576,7 +5655,7 @@ ${button(`${SITE_URL}/staff/#sale-${sale.id}`, "Open the order")}` }),
 }
 
 const ROUTES: Record<string, (req: Request) => Promise<Response>> = {
-  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "plan-assign": route_plan_assign, "crew-profile": route_crew_profile, "photo-note": route_photo_note, "delivery-calendar": route_delivery_calendar, "plan-note": route_plan_note, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-conv-ad": route_meta_conv_ad, "assess": route_assess, "shopper": route_shopper, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
+  "ads-write": route_ads_write, "ads-image": route_ads_image, "meta-status": route_meta_status, "meta-geo": route_meta_geo, "ads-stats": route_ads_stats, "ads-control": route_ads_control, "ads-advice": route_ads_advice, "ads-apply": route_ads_apply, "ads-daily": route_ads_daily, "zen-week": route_zen_week, "delivery-teams": route_delivery_teams, "delivery-assign": route_delivery_assign, "plan-assign": route_plan_assign, "crew-profile": route_crew_profile, "photo-note": route_photo_note, "delivery-calendar": route_delivery_calendar, "plan-note": route_plan_note, "access-record": route_access_record, "docs-list": route_docs_list, "docs-manage": route_docs_manage, "portal-ready": route_portal_ready, "visit-book": route_visit_book, "delivery-accept": route_delivery_accept, "daily-reminders": route_daily_reminders, "review-requests": route_review_requests, "review": route_review, "my-ratings": route_my_ratings, "review-share": route_review_share, "meta-post": route_meta_post, "social-images": route_social_images, "meta-ad": route_meta_ad, "meta-conv-ad": route_meta_conv_ad, "meta-adset-tune": route_meta_adset_tune, "assess": route_assess, "shopper": route_shopper, "meta-webhook": route_meta_webhook, "noah-followup": route_noah_followup, "noah-track": route_noah_track, "noah-web": route_noah_web, "noah-nudge": route_noah_nudge, "noah-learn": route_noah_learn, "noah-admin": route_noah_admin,
   "login-link": route_login_link, "invite-staff": route_invite_staff, "drip": route_drip, "drip-unsub": route_drip_unsub, "drip-emails": route_drip_emails, "drip-test": route_drip_test, "invite-accept": route_invite_accept, "password-set": route_password_set, "team-menus": route_team_menus, "team-update": route_team_update, "my-access": route_my_access, "team-log": route_team_log, "commission-sheet": route_commission_sheet, "send-for-signature": route_send_for_signature,
   "signing": route_signing, "agreement-pdf": route_agreement_pdf,
   "agreement-print": route_agreement_print, "paper-signed": route_paper_signed,
