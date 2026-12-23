@@ -726,9 +726,9 @@
   // Every line moves them toward the sale (Shaun, Dec 14, 2026: never hand them a reason to wait).
   // Value-led capture experiment (Dec 23, 2026, approved by Shaun under the Arbutus cards LEAD-VALUE-001, SELL-NEXT-STEP-001,
   // READINESS-GROUPS-001, LEAD-STAGES-001): lead with what's useful (their two, their real price, honest tips), the $500 kept
-  // as a bonus, no call unless they ask. One clean arm (save_v 'value') so the low-volume result is readable.
+  // as a bonus. We contact every lead to help (email first, a call if they go quiet), so no promise of silence. One clean arm (save_v 'value') so the low-volume result is readable.
   var SAVE_HEADS = {
-    value: { h: 'Your two hot tubs, and your real price, saved for you.', p: 'We’ll email your two with today’s full price and package, and a few honest tips while you decide. No pressure, and no calls unless you ask for one.' },
+    value: { h: 'Your two hot tubs, and your real price, saved for you.', p: 'We’ll email your two with today’s full price and package, and Shaun will follow up with a few honest tips to help you choose the right one.' },
     coupon: { h: 'Take $500 off your hot tub.', p: 'Create your free AquaZen profile and $500 comes off, on top of every upgrade we’re including this season.' },
     lock: { h: 'Lock in today’s price and package.', p: 'Every available upgrade, steps, a cover lifter and delivery at $0, plus $500 off. It’s the season of giving back, for a limited time. Lock it into your profile now.' },
     guide: { h: 'Get the right hot tub, at the best price, with Shaun and Tovi.', p: 'Your profile holds your two, your cart and your $500 off, and puts Shaun and Tovi in your corner from choosing to delivery day.' }
@@ -741,7 +741,7 @@
       ['A few honest tips while you decide', 'From Shaun and Tovi: what actually matters when you choose a hot tub, and what to ignore. Worth having even if you never buy.'],
       ['Saved to any device', 'Your two and your build are held for you, so you can pick up on your phone or your computer whenever it suits.'],
       ['First in line for stock', 'These are shared by every AquaSolus dealer in North America. If ' + two + ' start selling out, you hear first.'],
-      ['Shaun and Tovi in your corner', 'Real help when you want it, from choosing to delivery day, and never a call you didn’t ask for.'],
+      ['Shaun and Tovi in your corner', 'Real help from choosing the right hot tub to delivery day, from Shaun and Tovi themselves, not a call centre.'],
       ['Plus $500 off when you’re ready', 'Your own AquaZen coupon comes with your profile, on top of every free upgrade, waiting on your price for whenever you decide.']
     ];
     return '<ul class="yh-sv-list">' + items.map(function (x) { return '<li><b>' + x[0] + '</b><span>' + x[1] + '</span></li>'; }).join('') + '</ul>';
@@ -786,10 +786,9 @@
       '<label><input type="radio" name="rdy" value="active"> <span>Within a couple of weeks</span></label>' +
       '<label><input type="radio" name="rdy" value="future"> <span>In the next few months</span></label>' +
       '<label><input type="radio" name="rdy" value="exploring"> <span>Just looking for now</span></label></fieldset>' +
-      '<p class="yh-sv-why"><b>Why send them?</b> So your two, your price and your $500 off are held for you, and you can come back on any device with one tap from your email. No pressure, and no calls unless you ask below.</p>' +
+      '<p class="yh-sv-why"><b>Why send them?</b> So your two, your price and your $500 off are held for you, you can come back on any device with one tap from your email, and Shaun can reach you to help you choose and get to delivery day.</p>' +
       '<div class="yh-ok"><p class="yh-ok-h">So we can help you, may we stay in touch?</p><p class="yh-ok-p">In order for Shaun, Tovi and Noah to assist you, we need your permission to email you and text you.</p>' +
       '<label><input type="checkbox" name="ok"> <span>' + CONSENT + '</span></label></div>' +
-      '<label class="yh-callme"><input type="checkbox" name="callme"> <span>Yes, I’d like Shaun to call me about these.</span></label>' +
       '<button class="pill" type="submit">Email me my two</button><p class="yh-cp-err" role="alert"></p>' +
       '<p class="yh-sv-small">Free, no spam. Just your two, your price, and a few honest tips. <button type="button" class="link-btn" data-signin>Already have a profile? Get back in</button></p></form>';
   }
@@ -838,7 +837,6 @@
     if (ph && ph.replace(/\D/g, '').length < 10) return (er.textContent = 'Add your phone number with the area code, or leave it blank.');
     var ok = !!(f.ok && f.ok.checked);
     var rdy = (f.querySelector('input[name=rdy]:checked') || {}).value || '';
-    var callme = !!(f.callme && f.callme.checked);
     if (!ok && !f.dataset.asked) {
       f.dataset.asked = '1'; f.querySelector('.yh-ok').classList.add('ask');
       return (er.textContent = 'In order for us to assist you, please tick the box so we can email and text you. Or tap again to continue without it.');
@@ -852,16 +850,13 @@
     a.picks = picks.slice(0, 2);
     a.save_v = saveV;
     a.readiness = rdy || 'unknown';
-    a.wants_call = callme;
     if ((M.looked || []).length) a.also_looked = M.looked.slice(0, 6);
     var RDY = { active: 'Within a couple of weeks', future: 'In the next few months', exploring: 'Just looking for now' };
     var rd = JSON.parse(JSON.stringify(M.readable || {}));
     if (chosen) rd['Customizing'] = T[chosen].name + (colour ? ' in ' + colour : '');
     if ((M.looked || []).length) rd['Also looked at'] = M.looked.join(', ');
     if (rdy) rd['When they hope to enjoy it'] = RDY[rdy];
-    // LEAD-STAGES-001: a value-led opt-in is a nurture contact, not a sales inquiry, unless they asked for a call.
-    rd['Wants a call'] = callme ? 'Yes, asked Shaun to call them' : 'No, just wants their two emailed (nurture, do not cold-call)';
-    rd['Registered by'] = 'Value-led capture (' + (SAVE_PAGE ? 'Your matches' : 'the builder') + ')' + (rdy ? ', readiness: ' + RDY[rdy].toLowerCase() : '') + (callme ? ', asked for a call' : ', nurture, no call requested') + (ph ? ', left a phone number' : '');
+    rd['Registered by'] = 'Value-led capture (' + (SAVE_PAGE ? 'Your matches' : 'the builder') + ')' + (rdy ? ', readiness: ' + RDY[rdy].toLowerCase() : '') + (ph ? ', left a phone number' : '');
     var nm = fn.split(/\s+/)[0].slice(0, 60);
     // 1. The lead (Shaun's email, the coupon, the delivery assessment link). 2. The account. 3. Sign them in.
     fetch(LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
