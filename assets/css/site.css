@@ -1666,3 +1666,4 @@ body.has-yhbar .noahw{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 .yh-rdy label:last-child{margin-bottom:0}
 .yh-rdy input{width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:#2f8277}
 .yh-rdy label:has(input:checked){border-color:#1d1d1f;background:#f5f5f7;font-weight:600}
+.yh-rdy-note{margin:8px 0 0;font-size:13px;line-height:1.45;color:#2f8277;font-weight:600}

@@ -789,7 +789,7 @@
       '<p class="yh-sv-why"><b>Why send them?</b> So your two, your price and your $500 off are held for you, you can come back on any device with one tap from your email, and Shaun can reach you to help you choose and get to delivery day.</p>' +
       '<div class="yh-ok"><p class="yh-ok-h">So we can help you, may we stay in touch?</p><p class="yh-ok-p">In order for Shaun, Tovi and Noah to assist you, we need your permission to email you and text you.</p>' +
       '<label><input type="checkbox" name="ok"> <span>' + CONSENT + '</span></label></div>' +
-      '<button class="pill" type="submit">Email me my two</button><p class="yh-cp-err" role="alert"></p>' +
+      '<button class="pill" type="submit" data-save-btn>Email me my two</button><p class="yh-rdy-note" hidden></p><p class="yh-cp-err" role="alert"></p>' +
       '<p class="yh-sv-small">Free, no spam. Just your two, your price, and a few honest tips. <button type="button" class="link-btn" data-signin>Already have a profile? Get back in</button></p></form>';
   }
   // Permission to email and text (Dec 14, 2026, Shaun). Unticked to start, never pre-ticked: Canada's anti-spam law
@@ -800,6 +800,23 @@
     onSaved = done || null;
     f.addEventListener('submit', function (e) { e.preventDefault(); f.dataset.mode === 'signin' ? signIn(f) : cpSend(f); });
     f.querySelector('[data-signin]').addEventListener('click', function () { signInMode(f); });
+    // SELL-NEXT-STEP-001: the readiness answer sets the next step. Active ("within a couple of weeks") = a buyer, so the
+    // ask becomes a call to book the free in-home consultation. Future/exploring stay a value email (nurture). Capture
+    // surface is otherwise unchanged, so the reels' impact stays measurable.
+    f.querySelectorAll('input[name=rdy]').forEach(function (r) { r.addEventListener('change', function () { applyReadiness(f); }); });
+  }
+  function applyReadiness(f) {
+    if (f.dataset.mode === 'signin') return;
+    var v = (f.querySelector('input[name=rdy]:checked') || {}).value || '';
+    var btn = f.querySelector('[data-save-btn]'), note = f.querySelector('.yh-rdy-note');
+    if (!btn) return;
+    if (v === 'active') {
+      btn.textContent = 'Email my two and have Shaun call me';
+      if (note) { note.hidden = false; note.textContent = 'Shaun will call to set up your free in-home consultation, so you can be enjoying it within a couple of weeks.'; }
+    } else {
+      btn.textContent = 'Email me my two';
+      if (note) { note.hidden = true; note.textContent = ''; }
+    }
   }
   // Coming back without a password: we email their "Back to my hot tub" link (Dec 15, 2026).
   function signInMode(f) {
@@ -856,6 +873,13 @@
     if (chosen) rd['Customizing'] = T[chosen].name + (colour ? ' in ' + colour : '');
     if ((M.looked || []).length) rd['Also looked at'] = M.looked.join(', ');
     if (rdy) rd['When they hope to enjoy it'] = RDY[rdy];
+    // Next step by readiness: active = call to book the free in-home consultation; otherwise email-first nurture.
+    var active = rdy === 'active';
+    a.intent = active ? 'consultation' : 'nurture';
+    rd['Next step'] = active ? 'Call to book a free in-home consultation (ready within a couple of weeks)'
+      : rdy === 'future' ? 'Email-first nurture (hoping for the next few months)'
+      : rdy === 'exploring' ? 'Email-first nurture, light touch (just looking for now)'
+      : 'Follow up by email';
     rd['Registered by'] = 'Value-led capture (' + (SAVE_PAGE ? 'Your matches' : 'the builder') + ')' + (rdy ? ', readiness: ' + RDY[rdy].toLowerCase() : '') + (ph ? ', left a phone number' : '');
     var nm = fn.split(/\s+/)[0].slice(0, 60);
     // 1. The lead (Shaun's email, the coupon, the delivery assessment link). 2. The account. 3. Sign them in.
