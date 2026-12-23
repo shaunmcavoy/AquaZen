@@ -98,6 +98,11 @@ Deno.serve(async (req) => {
   const rec = clip(b.recommendation, 500);
   const answers = typeof b.answers === "object" && b.answers ? b.answers : {};
   const readable: Record<string, string> = typeof b.readable === "object" && b.readable ? b.readable : {};
+  // Readiness drives the next step (Dec 23, 2026, Arbutus SELL-NEXT-STEP-001): active ("within a couple of weeks")
+  // = a call to book the free in-home consultation; future / exploring = nurture by email, not a cold call.
+  const intent = String((answers as Record<string, unknown>).intent ?? "");
+  const readiness = String((answers as Record<string, unknown>).readiness ?? "");
+  const activeNow = intent === "consultation" || readiness === "active";
 
   // Dec 5, 2026 (Shaun): only a phone number OR an email is required; the name helps but isn't required.
   const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), phoneOk = phone.replace(/\D/g, "").length >= 10;
@@ -114,7 +119,8 @@ Deno.serve(async (req) => {
   const regBy = String(b.readable?.["Registered by"] ?? "");
   // ...and anyone who registers it in the coupon box on Your hot tub (Shaun, Dec 6, 2026).
   // ...and anyone who saves their two on Your hot tub (Save my two, Dec 14, 2026).
-  const saveTwo = regBy.startsWith("Save my two");
+  // The value-led capture (Dec 23, 2026) is the save-your-two surface too, so it grants the coupon and sends the save email.
+  const saveTwo = regBy.startsWith("Save my two") || regBy.startsWith("Value-led capture");
   const wantsCoupon = src.startsWith("presentation") || regBy.startsWith("Noah") || regBy.startsWith("The coupon box") || saveTwo;
   const base = (first.normalize("NFD").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 8)) ||
     Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("");
@@ -181,15 +187,22 @@ Deno.serve(async (req) => {
   const wants = phoneFirst ? "A phone call first"
     : emailFirst ? "An email first"
     : meet === "home" ? (visit ? `In-home consultation on ${visit}` : "In-home consultation, call to pick a day")
-    : saveTwo ? (phone ? "Saved their two hot tubs on Your hot tub and left a phone number" : "Saved their two hot tubs on Your hot tub (email only)")
+    : saveTwo ? (activeNow ? "Ready within a couple of weeks \u2014 asked for a call"
+        : readiness === "future" ? "Saved their two \u2014 nurture (next few months)"
+        : readiness === "exploring" ? "Saved their two \u2014 nurture (just looking)"
+        : (phone ? "Saved their two, left a phone number" : "Saved their two (email only)"))
     : regBy.startsWith("Noah") ? "Coupon registered by Noah in the builder" : regBy.startsWith("The coupon box") ? (phone ? "Registered the $500 coupon on Your hot tub and wants a call" : "Registered the $500 coupon on Your hot tub (email only)") : "Not asked yet: on the call, offer an in-home consultation or a call first";
   const todo = emailFirst
     ? (emailOk ? `Email ${who} their two matches and answer their questions.` : `They asked for email but gave only a phone number. Call ${who}.`)
     : phoneFirst
       ? (phoneOk ? `Call ${who}${timeNote} to talk it through.` : `They asked for a call but gave only an email. Email ${who} for a good number and time.`)
-      : visit
-        ? (phoneOk ? `Call ${who}${timeNote} to confirm a time on ${visit}.` : `Email ${who} to confirm a time on ${visit} (no phone given).`)
-        : (phoneOk ? `Call ${who}${timeNote} to book the in-home consultation.` : `Email ${who} to book the in-home consultation (no phone given).`);
+      : saveTwo
+        ? (activeNow
+            ? (phoneOk ? `Call ${who}${timeNote} to book the free in-home consultation. They're ready within a couple of weeks.` : `They're ready within a couple of weeks but gave only an email. Email ${who} to set up the in-home consultation.`)
+            : (emailOk ? `Email ${who} their two matches and a few honest tips. They're ${readiness === "future" ? "hoping for the next few months" : "just looking for now"}, so nurture by email and let them come back, no cold call.` : `They saved their two but gave only a phone number. Reach ${who}.`))
+        : visit
+          ? (phoneOk ? `Call ${who}${timeNote} to confirm a time on ${visit}.` : `Email ${who} to confirm a time on ${visit} (no phone given).`)
+          : (phoneOk ? `Call ${who}${timeNote} to book the in-home consultation.` : `Email ${who} to book the in-home consultation (no phone given).`);
   const reach = [phoneOk ? `Phone: ${phone}` : "", emailOk ? `Email: ${email}` : ""].filter(Boolean).join(" · ");
   const keyRow = (k: string, v: string) => `<tr><td style="padding:6px 0;color:#6e6e73;width:38%;vertical-align:top">${k}</td><td style="padding:6px 0 6px 12px;font-weight:700">${v}</td></tr>`;
   const name = [first, last].filter(Boolean).join(" ") || "No name given";
@@ -267,6 +280,7 @@ ${pr?.sale_price ? `<p style="margin:6px 0 0;font-size:16px;font-weight:700">${m
 <p style="margin:0 0 18px">Here they are, with your price and everything that comes with them${build ? `. You were building the ${esc(build)}, so pick up right where you left off` : ". Pick the one you see in your backyard and build it"}.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr>${tubCell(pk[0], "Our pick for you")}${pk[1] ? tubCell(pk[1], "If you want more") : ""}</tr></table>
 <p style="margin:0 0 22px"><a href="${back}" style="display:inline-block;background:#1d1d1f;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px">Build my hot tub</a></p>
+${activeNow ? `<p style="margin:0 0 22px;padding:14px 18px;background:#eafaf2;border-radius:12px">You said you're hoping to be in it within a couple of weeks, so I'll give you a call to set up your free in-home consultation and make sure it's the right one for your space.</p>` : ""}
 ${hasProfile ? `<p style="margin:0 0 22px;padding:14px 18px;background:#fdf5e8;border-radius:12px">Your $500 off and today's package are locked into your AquaZen profile, with your two and your cart. Keep this email: the <strong>Build my hot tub</strong> button takes you straight back into your profile on any phone or computer, no password needed.</p>` : ""}
 <p style="margin:0 0 12px;font-weight:700;font-size:17px">Everything that's locked in for you</p>
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 8px">
