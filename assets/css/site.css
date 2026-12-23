@@ -1658,3 +1658,13 @@ body.has-yhbar .noahw{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 /* Why a profile, right by the form (Dec 15, 2026) */
 .yh-sv-why{font-size:14px;line-height:1.45;color:#48484a;background:#fff;border-radius:12px;padding:10px 12px;margin:10px 0}
 .yh-sv-why b{color:#1d1d1f}
+/* Optional readiness question + "call me" (value-led capture experiment, Dec 23, 2026) */
+.yh-rdy{border:0;padding:0;margin:0 0 12px;min-width:0}
+.yh-rdy legend{font-size:14px;font-weight:700;color:#1d1d1f;margin:0 0 8px;padding:0}
+.yh-rdy legend span{color:#86868b;font-weight:500;font-size:12px;margin-left:4px}
+.yh-rdy label{display:flex;gap:9px;align-items:center;border:1px solid #d2d2d7;border-radius:12px;padding:10px 12px;margin:0 0 6px;cursor:pointer;color:#1d1d1f;font-size:14px}
+.yh-rdy label:last-child{margin-bottom:0}
+.yh-rdy input{width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:#2f8277}
+.yh-rdy label:has(input:checked){border-color:#1d1d1f;background:#f5f5f7;font-weight:600}
+.yh-callme{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;color:#1d1d1f;font-size:14px;line-height:1.4;cursor:pointer}
+.yh-callme input{width:22px;height:22px;flex:0 0 22px;margin:1px 0 0;accent-color:#2f8277}

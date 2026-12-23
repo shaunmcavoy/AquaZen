@@ -462,8 +462,8 @@
   }
   function saveModal() {
     var d = document.createElement('div'); d.className = 'yh-mv yh-svm'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Save your hot tub to your profile');
-    d.innerHTML = '<div class="yh-sv yh-sv-one"><button type="button" class="yh-mv-x" aria-label="Close">&times;</button><div class="yh-sv-l"><p class="yh-sv-eye">Save to my profile</p><h2>' + esc('Take $500 off your ' + (chosen ? T[chosen].name : 'hot tub') + '.') + '</h2>' +
-      '<ul class="yh-sv-list"><li><b>$500 off, applied right now</b><span>Your own AquaZen coupon, on top of every free upgrade.</span></li><li><b>Today’s price and package, locked in</b><span>Every upgrade, steps, a cover lifter and delivery at $0, held in your profile.</span></li><li><b>First in line for stock</b><span>If yours starts selling out, you hear first.</span></li></ul></div>' + formHtml() + '</div>';
+    d.innerHTML = '<div class="yh-sv yh-sv-one"><button type="button" class="yh-mv-x" aria-label="Close">&times;</button><div class="yh-sv-l"><p class="yh-sv-eye">Send me my two</p><h2>' + esc('Your ' + (chosen ? T[chosen].name : 'hot tub') + ', saved with your price.') + '</h2>' +
+      '<ul class="yh-sv-list"><li><b>Your price and package, in your inbox</b><span>Every number held for you, so you can decide on your own time.</span></li><li><b>Saved to any device</b><span>One tap from your email brings you back where you left off.</span></li><li><b>Plus $500 off when you’re ready</b><span>Your AquaZen coupon comes with it, on top of every free upgrade.</span></li></ul></div>' + formHtml() + '</div>';
     document.body.appendChild(d); document.body.style.overflow = 'hidden';
     var close = function () { d.remove(); document.body.style.overflow = ''; document.removeEventListener('keydown', k1); };
     var k1 = function (e) { if (e.key === 'Escape') close(); };
@@ -724,23 +724,25 @@
   // kept, a free delivery assessment, a stock heads-up, everything to learn about hot tubs, and the $500 coupon.
   // Only the headline rotates (sticky per browser), so we learn which value people care about most. ----------
   // Every line moves them toward the sale (Shaun, Dec 14, 2026: never hand them a reason to wait).
+  // Value-led capture experiment (Dec 23, 2026, approved by Shaun under the Arbutus cards LEAD-VALUE-001, SELL-NEXT-STEP-001,
+  // READINESS-GROUPS-001, LEAD-STAGES-001): lead with what's useful (their two, their real price, honest tips), the $500 kept
+  // as a bonus, no call unless they ask. One clean arm (save_v 'value') so the low-volume result is readable.
   var SAVE_HEADS = {
+    value: { h: 'Your two hot tubs, and your real price, saved for you.', p: 'We’ll email your two with today’s full price and package, and a few honest tips while you decide. No pressure, and no calls unless you ask for one.' },
     coupon: { h: 'Take $500 off your hot tub.', p: 'Create your free AquaZen profile and $500 comes off, on top of every upgrade we’re including this season.' },
     lock: { h: 'Lock in today’s price and package.', p: 'Every available upgrade, steps, a cover lifter and delivery at $0, plus $500 off. It’s the season of giving back, for a limited time. Lock it into your profile now.' },
     guide: { h: 'Get the right hot tub, at the best price, with Shaun and Tovi.', p: 'Your profile holds your two, your cart and your $500 off, and puts Shaun and Tovi in your corner from choosing to delivery day.' }
   };
-  var saveV = (function () {
-    try { var v = localStorage.getItem('az-save-v3'); if (SAVE_HEADS[v]) return v; v = Object.keys(SAVE_HEADS)[Math.floor(Math.random() * 3)]; localStorage.setItem('az-save-v3', v); return v; } catch (e) { return 'coupon'; }
-  })();
+  var saveV = 'value';
   function saveList() {
     var two = picks.length > 1 ? 'your two' : 'your hot tub';
     var items = [
-      ['$500 off your hot tub', 'Your own AquaZen coupon, on top of every free upgrade. It comes off the moment your profile is made.'],
-      ['Today’s price and package, locked in', 'Every available upgrade, steps, a cover lifter and delivery at $0, held in your profile. Delivery timing depends on stock.'],
-      ['First in line for stock', 'These are shared by every AquaSolus dealer in North America. If ' + two + ' start selling out, you hear first, so you don’t miss yours.'],
-      ['A free delivery assessment', 'Send photos of your spot and Shaun plans exactly how your hot tub gets there, which means delivery day goes smoothly.'],
-      ['Your cart, ready to order', 'Build it, save it, and order online or with Shaun the moment you say go, from any device.'],
-      ['Shaun and Tovi in your corner', 'Help choosing the right one, help ordering it, and looked after long after it’s in your backyard.']
+      ['Your two and your real price, in your inbox', 'Both your matches with every number: today’s price, what’s included and what you save, so you can weigh it on your own time.'],
+      ['A few honest tips while you decide', 'From Shaun and Tovi: what actually matters when you choose a hot tub, and what to ignore. Worth having even if you never buy.'],
+      ['Saved to any device', 'Your two and your build are held for you, so you can pick up on your phone or your computer whenever it suits.'],
+      ['First in line for stock', 'These are shared by every AquaSolus dealer in North America. If ' + two + ' start selling out, you hear first.'],
+      ['Shaun and Tovi in your corner', 'Real help when you want it, from choosing to delivery day, and never a call you didn’t ask for.'],
+      ['Plus $500 off when you’re ready', 'Your own AquaZen coupon comes with your profile, on top of every free upgrade, waiting on your price for whenever you decide.']
     ];
     return '<ul class="yh-sv-list">' + items.map(function (x) { return '<li><b>' + x[0] + '</b><span>' + x[1] + '</span></li>'; }).join('') + '</ul>';
   }
@@ -775,15 +777,21 @@
     g.addEventListener('click', function () { track('SeeTwoTapped', { where: 'under video' }); });
   })();
   function formHtml() {
-    return '<form class="yh-sv-r" novalidate><p class="yh-sv-for">Create your free AquaZen profile</p>' +
+    return '<form class="yh-sv-r" novalidate><p class="yh-sv-for">Where should we send your two?</p>' +
       '<div class="yh-cp-f"><input name="first" autocomplete="given-name" placeholder="First name" aria-label="First name">' +
       '<input name="email" type="email" autocomplete="email" placeholder="Email" aria-label="Email">' +
       '<input name="phone" type="tel" autocomplete="tel" placeholder="Phone (optional)" aria-label="Phone, optional"></div>' +
-      '<p class="yh-sv-why"><b>Why a profile?</b> So your $500 off, today’s package and your two are held for you, and Shaun can help you get the right one at the best price. No password: one tap from your email brings you back on any phone or computer.</p>' +
+      // Optional readiness question (READINESS-GROUPS-001): asked to help, never required, and it never blocks seeing the hot tubs.
+      '<fieldset class="yh-rdy"><legend>When are you hoping to be enjoying it? <span>Optional</span></legend>' +
+      '<label><input type="radio" name="rdy" value="active"> <span>Within a couple of weeks</span></label>' +
+      '<label><input type="radio" name="rdy" value="future"> <span>In the next few months</span></label>' +
+      '<label><input type="radio" name="rdy" value="exploring"> <span>Just looking for now</span></label></fieldset>' +
+      '<p class="yh-sv-why"><b>Why send them?</b> So your two, your price and your $500 off are held for you, and you can come back on any device with one tap from your email. No pressure, and no calls unless you ask below.</p>' +
       '<div class="yh-ok"><p class="yh-ok-h">So we can help you, may we stay in touch?</p><p class="yh-ok-p">In order for Shaun, Tovi and Noah to assist you, we need your permission to email you and text you.</p>' +
       '<label><input type="checkbox" name="ok"> <span>' + CONSENT + '</span></label></div>' +
-      '<button class="pill" type="submit">Save to my profile</button><p class="yh-cp-err" role="alert"></p>' +
-      '<p class="yh-sv-small">Free, no spam. One email from Shaun with your two, then only what helps you choose. <button type="button" class="link-btn" data-signin>Already have a profile? Get back in</button></p></form>';
+      '<label class="yh-callme"><input type="checkbox" name="callme"> <span>Yes, I’d like Shaun to call me about these.</span></label>' +
+      '<button class="pill" type="submit">Email me my two</button><p class="yh-cp-err" role="alert"></p>' +
+      '<p class="yh-sv-small">Free, no spam. Just your two, your price, and a few honest tips. <button type="button" class="link-btn" data-signin>Already have a profile? Get back in</button></p></form>';
   }
   // Permission to email and text (Dec 14, 2026, Shaun). Unticked to start, never pre-ticked: Canada's anti-spam law
   // (CASL) needs a clear yes. The exact words they agreed to are saved with the date.
@@ -829,9 +837,11 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return (er.textContent = 'Add your email, so we can send you your two.');
     if (ph && ph.replace(/\D/g, '').length < 10) return (er.textContent = 'Add your phone number with the area code, or leave it blank.');
     var ok = !!(f.ok && f.ok.checked);
+    var rdy = (f.querySelector('input[name=rdy]:checked') || {}).value || '';
+    var callme = !!(f.callme && f.callme.checked);
     if (!ok && !f.dataset.asked) {
       f.dataset.asked = '1'; f.querySelector('.yh-ok').classList.add('ask');
-      return (er.textContent = 'In order for us to assist you, please tick the box so we can email and text you. Or tap Save again to continue without it.');
+      return (er.textContent = 'In order for us to assist you, please tick the box so we can email and text you. Or tap again to continue without it.');
     }
     if (!window.AZ) return (er.textContent = 'Saving isn’t available right now. Please try again in a moment.');
     btn.disabled = true; btn.textContent = 'Saving…';
@@ -841,11 +851,17 @@
     if (colour) a.build_colour = colour;
     a.picks = picks.slice(0, 2);
     a.save_v = saveV;
+    a.readiness = rdy || 'unknown';
+    a.wants_call = callme;
     if ((M.looked || []).length) a.also_looked = M.looked.slice(0, 6);
+    var RDY = { active: 'Within a couple of weeks', future: 'In the next few months', exploring: 'Just looking for now' };
     var rd = JSON.parse(JSON.stringify(M.readable || {}));
     if (chosen) rd['Customizing'] = T[chosen].name + (colour ? ' in ' + colour : '');
     if ((M.looked || []).length) rd['Also looked at'] = M.looked.join(', ');
-    rd['Registered by'] = 'Save my two: created their AquaZen profile ' + (SAVE_PAGE ? 'before seeing their two (headline: ' + saveV + ')' : 'from the builder' + (chosen ? ', saving the ' + T[chosen].name : '')) + (ph ? ', left a phone number' : '');
+    if (rdy) rd['When they hope to enjoy it'] = RDY[rdy];
+    // LEAD-STAGES-001: a value-led opt-in is a nurture contact, not a sales inquiry, unless they asked for a call.
+    rd['Wants a call'] = callme ? 'Yes, asked Shaun to call them' : 'No, just wants their two emailed (nurture, do not cold-call)';
+    rd['Registered by'] = 'Value-led capture (' + (SAVE_PAGE ? 'Your matches' : 'the builder') + ')' + (rdy ? ', readiness: ' + RDY[rdy].toLowerCase() : '') + (callme ? ', asked for a call' : ', nurture, no call requested') + (ph ? ', left a phone number' : '');
     var nm = fn.split(/\s+/)[0].slice(0, 60);
     // 1. The lead (Shaun's email, the coupon, the delivery assessment link). 2. The account. 3. Sign them in.
     fetch(LEAD, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
@@ -881,7 +897,7 @@
         afterAccount(nm);
         try { if (!SAVE_PAGE && window.AZNoah && window.AZNoah.back) window.AZNoah.back('Your profile is set up, ' + first + '. Everything’s saved, and your $500 coupon is on its way to your inbox.\n\nWhich one are you leaning towards' + (picks.length > 1 ? ', the ' + T[picks[0]].name + ' or the ' + T[picks[1]].name : '') + '?'); } catch (e) {}
       })
-      .catch(function (e) { if (e && e.quiet) return; btn.disabled = false; btn.textContent = f.dataset.mode === 'signin' ? 'Sign in and save' : 'Save to my profile'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + (f.dataset.mode === 'signin' ? '' : 'It didn’t go through. Try again, or call or text 236-304-4424.'); });
+      .catch(function (e) { if (e && e.quiet) return; btn.disabled = false; btn.textContent = f.dataset.mode === 'signin' ? 'Sign in and save' : 'Email me my two'; er.textContent = (e && e.message && e.message !== 'failed' ? e.message + '. ' : '') + (f.dataset.mode === 'signin' ? '' : 'It didn’t go through. Try again, or call or text 236-304-4424.'); });
   }
   // Already signed in (or signing in from another tab): load their profile and keep it in step.
   function profileStart() {
