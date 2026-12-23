@@ -1067,8 +1067,7 @@ def build_yours():
     vid = os.path.join(ROOT, "assets/video/noah-save.mp4")
     noah_vid = ('<section class="yh-vid"><div class="wrap yh-vid-in"><video id="yhNoahVid" src="/assets/video/noah-save.mp4?v=' + str(int(os.path.getmtime(vid))) +
                 '" autoplay muted playsinline preload="auto" poster="/assets/video/noah-save.jpg" aria-label="Noah on your free AquaZen profile"></video>'
-                '<button type="button" class="yh-vid-snd" id="yhVidSnd">&#128266; Tap for sound</button></div>'
-                '<div class="wrap yh-go"><a class="yh-go-btn" id="yhGoTwo" href="/your-hot-tub/"><b>Show me my two hot tubs</b><span>Your matches, with today&rsquo;s price</span></a></div></section>\n') if os.path.exists(vid) else ""
+                '<button type="button" class="yh-vid-snd" id="yhVidSnd">&#128266; Tap for sound</button></div></section>\n') if os.path.exists(vid) else ""
     sb = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>\n<script src="/assets/js/app.js"></script>\n'
     none = """<section class="yh-none" id="yhNone" hidden><div class="wrap center">
 <h1 class="display">Let&rsquo;s find yours first.</h1>
@@ -1086,7 +1085,7 @@ def build_yours():
 <section class="yh-hero yh-hero-sm"><div class="wrap center">
 <img class="find-mark" src="/assets/img/logo-mark.png" alt="" width="217" height="91">
 <h1 class="display" id="yhTitle">Your two are ready.</h1>
-<p class="lede" id="yhLede">Before you see them, here&rsquo;s how to keep everything you find today.</p>
+<p class="lede" id="yhLede">Tell us where to send them and we&rsquo;ll email your two with your price and a few honest tips. Prefer to look first? There&rsquo;s a link for that right below.</p>
 </div></section>
 """ + noah_vid + '<section class="yh-cp-sec" id="yhCp" hidden><div class="wrap" id="yhCpIn"></div></section>\n' + none + foot
     write("your-matches/index.html", mp)
