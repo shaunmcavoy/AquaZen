@@ -929,6 +929,8 @@
   function segOf(c) { return (c.sales || []).some(function (x) { return SIGNED.indexOf(x.status) >= 0; }) ? 'owner' : c.user_id ? 'shopper' : 'lead'; }
   function segPill(k) { return k === 'owner' ? '<span class="pill pill-green">Owner</span>' : k === 'shopper' ? '<span class="pill pill-teal" title="Has an AquaZen profile: saved their hot tubs, hasn\u2019t bought yet">Shopper</span>' : ''; }
   function stagePill(k) { var st = STAGES[k]; return '<span class="pill pill-' + st[1] + '">' + st[0] + '</span>'; }
+  // Delivery window text for a sold customer: 'asap' or the Monday that starts a two-week window.
+  function windowText(w) { if (!w) return ''; if (w === 'asap') return 'ASAP (about 3 weeks)'; var d = new Date(w + 'T00:00:00'); if (isNaN(d)) return w; var e = new Date(d); e.setDate(e.getDate() + 13); return AZ.date(d.toISOString()) + ' to ' + AZ.date(e.toISOString()); }
   var custCache = [], custStage = 'all';
   // Team members who can own customers (admins and salespeople), for assigning leads.
   var teamCache = null;
@@ -1003,7 +1005,7 @@
     $('#custDeals').hidden = true; $('#custDanger').hidden = true; $('#custNewSale').hidden = true; $('#custStage').innerHTML = ''; $('#custSteps').hidden = true; $('#custTries').hidden = true; $('#custAccess').hidden = true; $('#custAssign').hidden = true; $('#assignMsg').textContent = '';
     var del = $('#custDelete'); del.dataset.confirm = ''; del.textContent = 'Delete customer';
     if (!id) { CFIELDS.forEach(function (k) { cform[k].value = ''; }); $('#custHeading').textContent = 'New lead'; show('customer'); cform.name.focus(); return; }
-    sb.from('customers').select('*, sales(id,number,status,total,balance,deposit,balance_paid_at,product_type,tub_model,sauna_model,created_at,updated_at)').eq('id', id).maybeSingle().then(function (r) {
+    sb.from('customers').select('*, sales(id,number,status,total,balance,deposit,balance_paid_at,delivery_window,delivery_date,delivered_at,product_type,tub_model,sauna_model,created_at,updated_at)').eq('id', id).maybeSingle().then(function (r) {
       if (!r.data) { AZ.toast("That customer wasn't found."); location.hash = 'customers'; return; }
       var c = currentCust = r.data, st = stageOf(c);
       CFIELDS.forEach(function (k) { cform[k].value = c[k] || ''; });
@@ -1012,10 +1014,19 @@
         (ct && ct.model ? '. In their cart: the ' + AZ.esc(ct.model) + (ct.colour ? ' in ' + AZ.esc(ct.colour) : '') + (ct.price ? ' at ' + AZ.money(ct.price - (ct.coupon ? 500 : 0)) : '') : '') + '.</p>' : '';
       // Permission to email and text (Dec 14, 2026), from when they made their profile.
       if (c.email_ok != null || c.sms_ok != null) prof += '<p class="muted" style="margin:6px 0 0">' + (c.email_ok ? '✓ OK to email' : '✗ No marketing emails') + ' · ' + (c.sms_ok ? '✓ OK to text' : '✗ No texts') + (c.consent_at ? ' (agreed ' + AZ.date(c.consent_at) + ')' : '') + '</p>';
-      $('#custHeading').textContent = c.name; $('#custStage').innerHTML = stagePill(st.key) + ' ' + segPill(segOf(c)) + prof + (c.coupon ? ' <span class="pill coupon-pill" title="$500 off any Series Two or Series Three hot tub">$500 coupon ' + AZ.esc(c.coupon) + '</span>' : '');
+      // A sold customer (owner) shows their delivery status, not the lead-chasing cards.
+      var isOwner = segOf(c) === 'owner', dl = st.deal, delLine = '';
+      if (isOwner && dl) {
+        var txt = dl.delivered_at ? 'Delivered ' + AZ.date(dl.delivered_at)
+          : dl.delivery_date ? 'Delivery booked for ' + AZ.date(dl.delivery_date)
+            : dl.delivery_window ? 'Delivery window: ' + windowText(dl.delivery_window)
+              : 'No delivery window set yet';
+        delLine = '<p class="muted" style="margin:8px 0 0">' + txt + '</p>';
+      }
+      $('#custHeading').textContent = c.name; $('#custStage').innerHTML = stagePill(st.key) + ' ' + segPill(segOf(c)) + prof + delLine + (c.coupon ? ' <span class="pill coupon-pill" title="$500 off any Series Two or Series Three hot tub">$500 coupon ' + AZ.esc(c.coupon) + '</span>' : '');
       $('#custNewSale').href = '#new-c-' + c.id; $('#custNewSale').hidden = false;
-      renderSteps(c);
-      renderTries(c);
+      if (isOwner) { $('#custSteps').hidden = true; $('#custTries').hidden = true; }
+      else { renderSteps(c); renderTries(c); }
       custAccess.open({ customer_id: c.id });
       var deals = (c.sales || []).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
       if (deals.length) {
